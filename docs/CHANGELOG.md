@@ -1,5 +1,19 @@
 # CHANGELOG — mmbrowser
 
+## Phase 3.1 — session restore (2026-09-01)
+
+- Startup rebuilds the tab strip from the DB as suspended SnapshotPanes
+  (no WebView, no load): zero web+network processes until a tab is clicked.
+  Restore runs before connect_signals; `resume_armed` one-shot idle gate
+  makes GTK's show_all auto-switch_page(0) a non-event — only real user
+  clicks resume (§5: never auto-live).
+- §5 invariant enforced at restore: leftover live=1 rows (previous run
+  SIGKILLed) are normalized to suspended in the DB.
+- Bug fix (found by 2.4 regression on cold cache): scroll restore hook
+  moved LoadEvent::Committed -> Finished. At COMMITTED a big page is still
+  growing; scrollTo(1500) clamped to 577 on Wikipedia. Now delta 0px cold.
+- main.rs: CLI seeding only on fresh profile or explicit --tabs (labs).
+
 ## Phase 2.5 — crash isolation (2026-09-01)
 
 - `web-process-terminated` handler per view: on crash, that tab alone paints

@@ -78,6 +78,11 @@ pub struct BrowserApp {
     tabs: RefCell<HashMap<i64, Tab>>,
     page_to_id: RefCell<HashMap<u32, i64>>,
     focused: RefCell<Option<i64>>,
+    /// False until the startup realization storm settles (one-shot idle).
+    /// switch_page during startup must NOT resume — restored tabs stay
+    /// suspended thumbnails until the USER clicks one (Phase 3.1: zero
+    /// network at startup).
+    resume_armed: Rc<std::cell::Cell<bool>>,
 }
 
 impl BrowserApp {
@@ -106,9 +111,86 @@ impl BrowserApp {
             tabs: RefCell::new(HashMap::new()),
             page_to_id: RefCell::new(HashMap::new()),
             focused: RefCell::new(None),
+            resume_armed: Rc::new(std::cell::Cell::new(false)),
         });
+        // Phase 3.1: restore BEFORE connect_signals — appending pages fires
+        // switch_page(-1 -> 0), and with signals live that would resume tab 1
+        // at startup. Acceptance: restored tabs are NEVER auto-live.
+        let restored = app.restore_tabs();
+        if restored > 0 {
+            println!("[app] restored {restored} tabs as suspended snapshots");
+        }
         app.connect_signals();
         Ok(app)
+    }
+
+    /// Phase 3.1 (§5): rebuild the tab strip from the DB as suspended tabs
+    /// showing their snapshot PNG. No WebView is created, no URI loaded —
+    /// zero network at startup. Returns the number of restored tabs.
+    fn restore_tabs(&self) -> usize {
+        let rows = match self.store.borrow().all() {
+            Ok(r) => r,
+            Err(e) => {
+                eprintln!("[restore] store read failed: {e}");
+                return 0;
+            }
+        };
+        let mut n = 0;
+        for row in rows {
+            if self.tabs.borrow().contains_key(&row.id) {
+                continue; // already open (defensive; startup has none yet)
+            }
+            let label_text = match &row.title {
+                Some(t) if !t.is_empty() => format!("~{t}"),
+                _ => format!("~{}", row_url_display(&row.url)),
+            };
+            let label = gtk::Label::new(Some(&label_text));
+            let stack = gtk::Stack::new();
+            stack.set_vexpand(true);
+            stack.set_hexpand(true);
+            let snap = row
+                .snapshot_path
+                .map(PathBuf::from)
+                .unwrap_or_default();
+            stack.add_named(&snapshot_pane(&snap), "sus");
+            stack.set_visible_child_name("sus");
+
+            let page_num = self.notebook.append_page(&stack, Some(&label));
+            self.page_to_id.borrow_mut().insert(page_num, row.id);
+            self.tabs.borrow_mut().insert(
+                row.id,
+                Tab {
+                    url: row.url.clone(),
+                    stack,
+                    view: None,
+                    label,
+                    shown: PageShown::Sus,
+                    alive: Rc::new(std::cell::Cell::new(false)),
+                },
+            );
+            // Invariant §5: never persist live=1. A row can be live=1 here if
+            // the previous run died (SIGKILL/SIGTERM) before its suspend
+            // write. We restore it as suspended, so make the DB agree.
+            if row.live {
+                let now = now_ms();
+                let mut store = self.store.borrow_mut();
+                if let Err(e) = store.mark_suspended(row.id, row.scroll_y, None, now) {
+                    eprintln!("[restore] normalize live tab {}: {e}", row.id);
+                }
+            }
+            n += 1;
+        }
+        // No page selected at startup: the first click on ANY tab (including
+        // the leftmost) then fires switch_page -> resume. If page 0 stayed
+        // current, clicking it would be a no-op dead thumbnail (§5: user
+        // clicks what they need; startup must stay zero-network).
+        self.notebook.set_current_page(None);
+        n
+    }
+
+    /// True if the tab strip already has tabs (restored or opened).
+    pub fn has_tabs(&self) -> bool {
+        !self.tabs.borrow().is_empty()
     }
 
     pub fn default_snap_dir() -> PathBuf {
@@ -165,7 +247,11 @@ impl BrowserApp {
                 me.store.borrow_mut().touch_focus(id, now).ok();
                 // UX rule: the tab you are looking at is never a dead
                 // thumbnail — switching to a suspended tab resumes it (§3).
-                if me.tabs.borrow().get(&id).is_some_and(|t| t.shown == PageShown::Sus) {
+                // Gated until after startup: GTK auto-selects page 0 during
+                // show_all, which must NOT count as a user click (3.1).
+                if me.resume_armed.get()
+                    && me.tabs.borrow().get(&id).is_some_and(|t| t.shown == PageShown::Sus)
+                {
                     let me2 = Rc::clone(&me);
                     glib::MainContext::default().spawn_local(async move {
                         me2.resume(id).await;
@@ -204,6 +290,11 @@ impl BrowserApp {
 
     pub fn run(&self) {
         self.window.show_all();
+        // show_all() makes the notebook auto-select page 0 (switch_page
+        // storm). Arm resume only after that settles: from the next main-loop
+        // iteration on, switch_page means a real user click (§3 UX rule).
+        let armed = Rc::clone(&self.resume_armed);
+        glib::idle_add_local_once(move || armed.set(true));
         gtk::main();
     }
 
@@ -381,8 +472,12 @@ impl BrowserApp {
         let has_fragment = url.contains('#');
         {
             let v = view.clone();
+            // FINISHED, not COMMITTED: at COMMITTED a big cold page (e.g.
+            // Wikipedia) is still growing, so scrollTo(1500) clamps to the
+            // current height (measured: 577). At FINISHED subresources are
+            // in and the document has its full height.
             view.connect_load_changed(move |_, ev| {
-                if ev == LoadEvent::Committed && !has_fragment && scroll_y > 0 {
+                if ev == LoadEvent::Finished && !has_fragment && scroll_y > 0 {
                     let js = format!("window.scrollTo(0, {scroll_y})");
                     v.evaluate_javascript(&js, None, None, gio::Cancellable::NONE, |_| {});
                 }
@@ -437,13 +532,18 @@ impl BrowserApp {
 
 impl Tab {
     fn url_display(&self) -> String {
-        let mut s = self.url.clone();
-        if s.len() > 28 {
-            s.truncate(27);
-            s.push('…');
-        }
-        s.replace("https://", "").replace("http://", "")
+        row_url_display(&self.url)
     }
+}
+
+/// Short, scheme-less URL text for tab labels (restore path has no Tab yet).
+fn row_url_display(url: &str) -> String {
+    let mut s = url.to_string();
+    if s.len() > 28 {
+        s.truncate(27);
+        s.push('…');
+    }
+    s.replace("https://", "").replace("http://", "")
 }
 
 /// Evaluate `window.scrollY` + title, 2s timeout. None on timeout/error — we

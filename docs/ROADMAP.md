@@ -98,10 +98,18 @@ building anything else.
 
 ## Phase 3 — Session persistence (1 week)
 
-- [ ] 3.1 Startup restores tab strip as suspended-with-snapshots (never
+- [x] 3.1 Startup restores tab strip as suspended-with-snapshots (never
       auto-live). Verify: kill browser (SIGTERM), relaunch, all 10 tabs
       present as thumbnails, zero network requests fired (check with
       `webkit_web_context` network logs or wireshark/tshark count).
+      DONE 2026-09-01 — lab (isolated XDG_DATA_HOME): 4 tabs, SIGTERM with
+      tab1 live -> relaunch: `[app] restored 4 tabs as suspended snapshots`,
+      0 WebKitWebProcess + 0 WebKitNetworkProcess at startup, no [resume]
+      line, DB live sum=0 (live=1 rows normalized at restore, §5 invariant).
+      Gate: `resume_armed` Cell — show_all's auto switch_page(0) must not
+      count as a user click. Side fix found by regression: scroll restore
+      moved COMMITTED -> FINISHED (cold Wikipedia clamped 1500->577 before;
+      now 1500->1500 delta 0px).
 - [ ] 3.2 config.toml §6 loading + validation (unknown key = warn, not
       panic). Verify: `cargo test config::` + launch with garbage config.
 - [ ] 3.3 History table populated on COMMITTED loads; `Ctrl+L` typeahead

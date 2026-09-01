@@ -31,7 +31,7 @@ LIVE ──idle > suspend_after_secs──▶ SUSPENDING ──snapshot+state sa
   │                                    │  SUSPENDED, log warning)           │
   └────────── user clicks tab ──────────────────────────────────────────────┘
              (show snapshot PNG immediately → load_uri in background →
-              on load-changed=COMMITTED: run_javascript restore scrollY)
+              on load-changed=FINISHED: run_javascript restore scrollY)
 ```
 
 States: `Live`, `Suspending`, `Suspended`, `Loading`. One tab may be
@@ -72,7 +72,10 @@ leaking a process is not).
 ### Resume path
 1. Swap SnapshotPane PNG in (instant, <16ms).
 2. `webkit_web_view_load_uri(saved_url)` on a fresh view.
-3. On `load-changed == COMMITTED`: `run_javascript("window.scrollTo(0, Y)")`.
+3. On `load-changed == FINISHED`: `run_javascript("window.scrollTo(0, Y)")`.
+   (Was COMMITTED in the first draft — wrong: a big cold page is still
+   growing at COMMITTED, so scrollTo clamps to the partial height. Measured
+   2026-09-01: 1500 -> 577 on cold Wikipedia; FINISHED restores exactly.)
 4. Fade out overlay. If URL had a `#fragment`, WebKit restores it itself —
    do NOT double-scroll (guard: skip JS restore when fragment present).
 

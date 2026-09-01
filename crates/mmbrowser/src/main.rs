@@ -44,15 +44,18 @@ fn main() {
     let snap_dir = app::BrowserApp::default_snap_dir();
     let app = app::BrowserApp::new(cfg, snap_dir).expect("open store");
 
-    // Seed tabs from `--tabs N --url U [--url2 U2]` (default single
-    // about:blank). The lab/test path relies on seeding N tabs then letting
-    // the tick suspend the idle ones after suspend_after_ms. `--url2` is for
+    // Phase 3.1: BrowserApp::new already restored any tabs in the DB as
+    // suspended snapshots. Seed from CLI only on a fresh profile (or when
+    // --tabs is passed explicitly, which labs rely on). `--url2` is for
     // the 2.4 resume lab: tab A loads a long page, tab B stays blank.
-    let tabs: usize = util::arg("--tabs", "1").parse().unwrap_or(1);
+    let tabs: usize = util::arg("--tabs", "0").parse().unwrap_or(0);
     let url = util::arg("--url", "about:blank");
     let url2 = util::arg("--url2", &url);
-    for i in 0..tabs {
-        app.open_tab(if i == 0 { &url } else { &url2 });
+    if tabs > 0 || !app.has_tabs() {
+        let n = tabs.max(1);
+        for i in 0..n {
+            app.open_tab(if i == 0 { &url } else { &url2 });
+        }
     }
 
     // `--run-for SECS` quits deterministically (needed for automated mem test
