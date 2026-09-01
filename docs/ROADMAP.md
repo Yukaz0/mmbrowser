@@ -1,0 +1,134 @@
+# ROADMAP — mmbrowser
+
+Every task has: concrete steps, **verification command** (output must be
+pasted into commit/PR — no "seems to work"), and **stop condition**.
+Estimates assume one developer + AI agent, evenings pace.
+Rule: a task is NOT done until its verification command produced real output.
+
+---
+
+## Phase 0 — Toolchain bootstrap (blocking, ~1 evening)
+
+- [ ] 0.1 Install Rust via rustup (minimal profile, stable).
+      **Owner consent required** (installs to ~/.cargo, modifies ~/.profile).
+      Verify: `cargo --version` prints 1.8x+.
+- [ ] 0.2 `cargo new crates/mmbrowser` + workspace files.
+      Verify: `cargo build` succeeds with empty main.
+- [ ] 0.3 Add pinned deps (see DEPENDENCIES.md): gtk 0.18, webkit2gtk 2.0,
+      rusqlite 0.40 (bundled), toml, dirs.
+      Verify: `cargo tree` shows them; `cargo build` links against system
+      webkit2gtk-4.1 (check: `ldd target/debug/mmbrowser | grep webkit`).
+- [ ] 0.4 `scripts/mem_probe.sh` exists and prints RSS of running browser.
+      Verify: run against Brave, sanity-check numbers vs `brave://memory`.
+- **Stop condition:** build fails on system libs → resolve package deps
+  before ANY feature work. Do not "work around" with stubs.
+
+## Phase 1 — Spike: prove the memory model (1 week) ← most important phase
+
+The whole project rests on ONE unverified assumption: *destroying a
+WebKitWebView terminates its web process and returns RAM*. Prove it before
+building anything else.
+
+- [ ] 1.1 Window + URL entry + one WebKitWebView, loads any URI.
+      Verify: screenshot in commit; `ldd` shows webkit linked.
+- [ ] 1.2 MULTIPLE_SECONDARY_PROCESSES set at context creation; open 3
+      views → `ps -o pid,rss,comm -C WebKitWebProces` shows ≥2 web processes.
+      Verify: paste ps output.
+- [ ] 1.3 Tab strip (gtk Notebook or custom box) — add/close/switch tabs.
+      Verify: manual smoke checklist in commit body.
+- [ ] 1.4 **THE SPIKE**: with 3 live tabs, record total RSS (UI + web
+      procs), destroy one view, wait 5s, re-measure.
+      PASS: RSS drops by ≥80% of that tab's contribution.
+      FAIL: process lingers → STOP, write findings to DECISIONS.md,
+      evaluate: (a) WebKit reuses pooled process (acceptable? measure
+      ceiling), (b) GTK4/webkitgtk-6.0 has real suspend API (needs owner
+      to install packages), (c) pivot scope to "fewer live tabs" UX only.
+- [ ] 1.5 `get_snapshot` → PNG file on disk.
+      Verify: `file snapshots/*.png` + open one.
+- **Exit criteria:** spike 1.4 PASS + snapshot 1.5 works → proceed.
+  This phase either green-lights or kills the project cheaply. That is its
+  purpose. Do not skip to Phase 2 "because it obviously works".
+
+## Phase 2 — Scheduler + real suspend/resume (2 weeks)
+
+- [ ] 2.1 `store.rs`: schema §5 of IMPLEMENTATION.md, WAL, unit tests for
+      insert/suspend/resume-row transitions. Verify: `cargo test store::`.
+- [ ] 2.2 `scheduler.rs`: pure `decide(&[TabMeta], now, cfg) -> Vec<Cmd>`.
+      Unit tests for invariants I1–I3 (cap, keep-alive, focused-never-dies).
+      Verify: `cargo test scheduler::` green, incl. edge cases:
+      all tabs keep-alive; cap=1; clock skew (last_focus in future).
+- [ ] 2.3 Wire tick → suspend path §3 (capture JS state → snapshot → DB →
+      destroy → SnapshotPane). Verify: open 4 tabs, wait 90s, ps shows 1
+      web process + RSS log from mem_probe before/after in commit.
+- [ ] 2.4 Resume path §3 incl. scroll restore + fragment guard.
+      Verify: on a long page (e.g. news), suspend mid-scroll, resume,
+      scroll position within ±50px. Record screen or before/after shots.
+- [ ] 2.5 Crash-isolation check: `kill -9` a web process from terminal →
+      UI must show error page in that tab only, other tabs unaffected.
+      Verify: manual test logged; if UI process dies too → BUG P0, fix
+      before anything else.
+- **Exit criteria:** mem_probe shows ≤500MB with 10 tabs / 5 live for a
+  30-min real session. Miss → tune (timeout, cap) before Phase 3.
+
+## Phase 3 — Session persistence (1 week)
+
+- [ ] 3.1 Startup restores tab strip as suspended-with-snapshots (never
+      auto-live). Verify: kill browser (SIGTERM), relaunch, all 10 tabs
+      present as thumbnails, zero network requests fired (check with
+      `webkit_web_context` network logs or wireshark/tshark count).
+- [ ] 3.2 config.toml §6 loading + validation (unknown key = warn, not
+      panic). Verify: `cargo test config::` + launch with garbage config.
+- [ ] 3.3 History table populated on COMMITTED loads; `Ctrl+L` typeahead
+      from history. Verify: manual smoke.
+- [ ] 3.4 Crash-recovery: SIGKILL mid-suspend (worst timing: after
+      destroy, before DB write) → relaunch → tab restored from URL alone.
+      Verify: scripted kill loop (10 iterations), no lost URLs.
+
+## Phase 4 — Daily-driver polish (2 weeks)
+
+- [ ] 4.1 Keyboard-driven: Ctrl+T/W/Tab/L, Alt+1..9, `gi`-style quick
+      switcher (rofi-friendly: expose `--tab-list` CLI printing JSON).
+- [ ] 4.2 Adblock: ship one compiled content-filter set (EasyList CSS),
+      load via UserContentFilterStore at startup. Verify: ads blocked on
+      3 test sites + mem_probe delta vs no-filter (expect ~0, filters live
+      in web process).
+- [ ] 4.3 Dark theme CSS (system-ui font, no emoji, square 4px — AGENTS.md
+      §4), consistent card widths in any HTML chrome (error pages).
+- [ ] 4.4 Downloads (WebKitDownload signal → progress in headerbar).
+      Scope-limit: no download manager UI in v1.
+- [ ] 4.5 Zoom per tab (Ctrl +/-), persisted in tabs table.
+- **Exit criteria:** owner uses it as PRIMARY browser for 5 working days.
+  Bugs found → fix list gates Phase 5 (no new features while daily-driver
+  bugs open).
+
+## Phase 5 — Stretch (only after Phase 4 burn-in)
+
+- [ ] 5.1 Memory backpressure: MemAvailable < 1.5GB → aggressive tick.
+- [ ] 5.2 Audio/video playing = never auto-suspend (detect via JS probe).
+- [ ] 5.3 Form-field snapshot (text inputs survive reload) — capture.js
+      extension; security review: values stored plaintext in $XDG_DATA_HOME
+      → chmod 700, document, consider secret-service later.
+- [ ] 5.4 Servo benchmark comparison (DECISIONS D1 revisit trigger).
+- [ ] 5.5 Wayland/xdg-portal file picker check under Hyprland.
+
+## Explicit non-goals (v1)
+
+Extensions/add-on system. Sync. Password manager (use external:
+pass/bitwarden-cli). PDF viewer (open in external). Multi-window.
+Windows/macOS. JS API for tabs. Private mode (deferred: real isolation
+needs separate data dir + process model work).
+
+## Anti-hallucination protocol (applies to every task, every agent)
+
+1. Before using ANY webkit/gtk symbol: check `docs/VERIFIED-API.md`.
+   Not listed? grep the header, add the line there, only then code it.
+2. Before claiming a number (RSS, ms, %): run the measurement, paste raw
+   output. "Estimated ~300MB" in a commit body = automatic rejection.
+3. Before "it works now": run the task's verification command. No command
+   defined? Write the command into this file first — the gap is a roadmap
+   bug, fix it visibly.
+4. Crate API drift: gtk-rs 0.18 signal-closure signatures differ from
+   0.17 tutorials found online. When a tutorial's code won't compile,
+   read the pinned crate's docs.rs page, not another tutorial.
+5. Every phase exit is a checkpoint with the owner (Indonesian-language
+   summary + measured numbers). No silent multi-phase runs.
