@@ -2,6 +2,9 @@
 // (verified against vendored source, lib.rs:39).
 use webkit2gtk::WebViewExt;
 
+pub mod scheduler;
+pub mod store;
+
 fn main() {
     // Phase 0.3 link check: exercise gtk + webkit2gtk symbols so the linker
     // must resolve against system webkit2gtk-4.1 / gtk-3. Real UI arrives in

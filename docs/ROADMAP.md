@@ -56,12 +56,19 @@ building anything else.
 
 ## Phase 2 — Scheduler + real suspend/resume (2 weeks)
 
-- [ ] 2.1 `store.rs`: schema §5 of IMPLEMENTATION.md, WAL, unit tests for
+- [x] 2.1 `store.rs`: schema §5 of IMPLEMENTATION.md, WAL, unit tests for
       insert/suspend/resume-row transitions. Verify: `cargo test store::`.
-- [ ] 2.2 `scheduler.rs`: pure `decide(&[TabMeta], now, cfg) -> Vec<Cmd>`.
+      DONE 2026-09-01 — 8 tests green, incl. WAL-mode-on-file and reopen
+      persistence check. Gotchas: rusqlite 0.40 `Error` has NO `ModuleError`
+      variant (do not invent error variants); `io::Error` needs its own
+      `#[from]` arm. Vec<i64> vs `vec![]` inference breaks under glib's
+      PartialEq<ILong> — annotate empty vecs.
+- [x] 2.2 `scheduler.rs`: pure `decide(&[TabMeta], now, cfg) -> Vec<Cmd>`.
       Unit tests for invariants I1–I3 (cap, keep-alive, focused-never-dies).
       Verify: `cargo test scheduler::` green, incl. edge cases:
       all tabs keep-alive; cap=1; clock skew (last_focus in future).
+      DONE 2026-09-01 — 9 tests green. Precedence decision I2/I3 > I1
+      (pinned/focused tabs survive cap bust) documented in file header.
 - [ ] 2.3 Wire tick → suspend path §3 (capture JS state → snapshot → DB →
       destroy → SnapshotPane). Verify: open 4 tabs, wait 90s, ps shows 1
       web process + RSS log from mem_probe before/after in commit.

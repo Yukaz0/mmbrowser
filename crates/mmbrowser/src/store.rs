@@ -1,0 +1,372 @@
+// TabStore — SQLite persistence for tab state (docs/IMPLEMENTATION.md §5).
+//
+// Invariants enforced here (schema level):
+//   - `live` is only ever written 0 by mark_suspended / insert; resume-row
+//     writes live=1 but a restored session NEVER auto-lives (Phase 3.1 reads
+//     rows with live=0 semantics at startup — see ROADMAP 3.1).
+//   - WAL mode: crash mid-write must not corrupt the tab graph (Phase 3.4).
+use std::path::Path;
+
+use rusqlite::{params, Connection, OptionalExtension};
+use thiserror::Error;
+
+#[derive(Debug, Error)]
+pub enum StoreError {
+    #[error("sqlite: {0}")]
+    Sqlite(#[from] rusqlite::Error),
+    #[error("io: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("tab {0} not found")]
+    NotFound(i64),
+    #[error("{0}: invalid transition for tab {1} (already in target state)")]
+    BadTransition(&'static str, i64),
+}
+
+/// One row of `tabs`. Mirrors IMPLEMENTATION.md §5 exactly.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TabRow {
+    pub id: i64,
+    pub url: String,
+    pub title: Option<String>,
+    pub scroll_y: i64,
+    pub snapshot_path: Option<String>,
+    pub keep_alive: bool,
+    pub last_focus_ms: i64,
+    pub created_ms: i64,
+    pub suspended_ms: Option<i64>,
+    pub live: bool,
+}
+
+const SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS tabs (
+  id INTEGER PRIMARY KEY,
+  url TEXT NOT NULL,
+  title TEXT,
+  scroll_y INTEGER DEFAULT 0,
+  snapshot_path TEXT,
+  keep_alive INTEGER DEFAULT 0,
+  last_focus_ms INTEGER,
+  created_ms INTEGER,
+  suspended_ms INTEGER,
+  live INTEGER DEFAULT 0        -- restored as suspended; never persist live=1
+);
+CREATE TABLE IF NOT EXISTS history (url TEXT, title TEXT, visited_ms INTEGER);
+CREATE INDEX IF NOT EXISTS idx_tabs_last_focus ON tabs(last_focus_ms);
+";
+
+pub struct Store {
+    conn: Connection,
+}
+
+impl Store {
+    /// Open (or create) the state DB at `path` with WAL + busy_timeout.
+    pub fn open(path: &Path) -> Result<Self, StoreError> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let conn = Connection::open(path)?;
+        Self::init(conn)
+    }
+
+    /// In-memory DB for unit tests.
+    pub fn open_in_memory() -> Result<Self, StoreError> {
+        Self::init(Connection::open_in_memory()?)
+    }
+
+    fn init(conn: Connection) -> Result<Self, StoreError> {
+        // busy_timeout: scheduler tick and UI writes may collide on WAL
+        // checkpoint moments. 5s matches "never lose a tab row" priority.
+        conn.busy_timeout(std::time::Duration::from_secs(5))?;
+        conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")?;
+        conn.execute_batch(SCHEMA)?;
+        Ok(Self { conn })
+    }
+
+    /// Insert a fresh tab as live (it was just created in the UI).
+    /// Returns its id. `now_ms` is injected (no wall-clock in tests).
+    pub fn insert(&mut self, url: &str, now_ms: i64) -> Result<i64, StoreError> {
+        self.conn.execute(
+            "INSERT INTO tabs(url, live, last_focus_ms, created_ms) VALUES (?1, 1, ?2, ?2)",
+            params![url, now_ms],
+        )?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    pub fn get(&self, id: i64) -> Result<TabRow, StoreError> {
+        self.conn
+            .query_row(
+                "SELECT id, url, title, scroll_y, snapshot_path, keep_alive,
+                        COALESCE(last_focus_ms,0), COALESCE(created_ms,0),
+                        suspended_ms, live
+                 FROM tabs WHERE id = ?1",
+                params![id],
+                |r| {
+                    Ok(TabRow {
+                        id: r.get(0)?,
+                        url: r.get(1)?,
+                        title: r.get(2)?,
+                        scroll_y: r.get(3)?,
+                        snapshot_path: r.get(4)?,
+                        keep_alive: r.get::<_, i64>(5)? != 0,
+                        last_focus_ms: r.get(6)?,
+                        created_ms: r.get(7)?,
+                        suspended_ms: r.get(8)?,
+                        live: r.get::<_, i64>(9)? != 0,
+                    })
+                },
+            )
+            .optional()?
+            .ok_or(StoreError::NotFound(id))
+    }
+
+    pub fn all(&self) -> Result<Vec<TabRow>, StoreError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, url, title, scroll_y, snapshot_path, keep_alive,
+                    COALESCE(last_focus_ms,0), COALESCE(created_ms,0),
+                    suspended_ms, live
+             FROM tabs ORDER BY id",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(TabRow {
+                id: r.get(0)?,
+                url: r.get(1)?,
+                title: r.get(2)?,
+                scroll_y: r.get(3)?,
+                snapshot_path: r.get(4)?,
+                keep_alive: r.get::<_, i64>(5)? != 0,
+                last_focus_ms: r.get(6)?,
+                created_ms: r.get(7)?,
+                suspended_ms: r.get(8)?,
+                live: r.get::<_, i64>(9)? != 0,
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Suspend transition (§3 step 3): persist captured state, live=0.
+    /// Snapshot path may arrive async after the row write — separate setter.
+    pub fn mark_suspended(
+        &mut self,
+        id: i64,
+        scroll_y: i64,
+        title: Option<&str>,
+        now_ms: i64,
+    ) -> Result<(), StoreError> {
+        let n = self.conn.execute(
+            "UPDATE tabs SET live=0, scroll_y=?2, title=COALESCE(?3,title),
+                    suspended_ms=?4 WHERE id=?1 AND live=1",
+            params![id, scroll_y, title, now_ms],
+        )?;
+        if n == 0 {
+            return Err(self.check_exists(id, "suspend"));
+        }
+        Ok(())
+    }
+
+    /// Resume transition: live=1, clear suspended stamp. Snapshot stays on
+    /// disk until the new paint replaces it (SnapshotPane fade, §3 resume).
+    pub fn mark_live(&mut self, id: i64, now_ms: i64) -> Result<(), StoreError> {
+        let n = self.conn.execute(
+            "UPDATE tabs SET live=1, suspended_ms=NULL, last_focus_ms=?2
+             WHERE id=?1 AND live=0",
+            params![id, now_ms],
+        )?;
+        if n == 0 {
+            return Err(self.check_exists(id, "resume"));
+        }
+        Ok(())
+    }
+
+    pub fn set_snapshot(&mut self, id: i64, path: &str) -> Result<(), StoreError> {
+        self.conn.execute(
+            "UPDATE tabs SET snapshot_path=?2 WHERE id=?1",
+            params![id, path],
+        )?;
+        Ok(())
+    }
+
+    pub fn set_keep_alive(&mut self, id: i64, on: bool) -> Result<(), StoreError> {
+        self.conn.execute(
+            "UPDATE tabs SET keep_alive=?2 WHERE id=?1",
+            params![id, on as i64],
+        )?;
+        Ok(())
+    }
+
+    pub fn touch_focus(&mut self, id: i64, now_ms: i64) -> Result<(), StoreError> {
+        self.conn.execute(
+            "UPDATE tabs SET last_focus_ms=?2 WHERE id=?1",
+            params![id, now_ms],
+        )?;
+        Ok(())
+    }
+
+    pub fn close(&mut self, id: i64) -> Result<Option<String>, StoreError> {
+        // Return snapshot path so caller can unlink the file.
+        let snap: Option<Option<String>> = self
+            .conn
+            .query_row(
+                "SELECT snapshot_path FROM tabs WHERE id=?1",
+                params![id],
+                |r| r.get(0),
+            )
+            .optional()?;
+        let Some(snap) = snap else {
+            return Err(StoreError::NotFound(id));
+        };
+        self.conn
+            .execute("DELETE FROM tabs WHERE id=?1", params![id])?;
+        Ok(snap)
+    }
+
+    pub fn record_history(
+        &mut self,
+        url: &str,
+        title: Option<&str>,
+        now_ms: i64,
+    ) -> Result<(), StoreError> {
+        self.conn.execute(
+            "INSERT INTO history(url, title, visited_ms) VALUES (?1, ?2, ?3)",
+            params![url, title, now_ms],
+        )?;
+        Ok(())
+    }
+
+    fn check_exists(&self, id: i64, what: &'static str) -> StoreError {
+        let exists: i64 = self
+            .conn
+            .query_row("SELECT COUNT(*) FROM tabs WHERE id=?1", params![id], |r| {
+                r.get(0)
+            })
+            .unwrap_or(0);
+        if exists == 0 {
+            StoreError::NotFound(id)
+        } else {
+            // row exists but transition guard (live=1 / live=0) rejected it
+            StoreError::BadTransition(what, id)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn store() -> Store {
+        Store::open_in_memory().unwrap()
+    }
+
+    #[test]
+    fn insert_then_get_is_live() {
+        let mut s = store();
+        let id = s.insert("https://example.com", 1000).unwrap();
+        let row = s.get(id).unwrap();
+        assert_eq!(row.url, "https://example.com");
+        assert!(row.live);
+        assert_eq!(row.last_focus_ms, 1000);
+        assert_eq!(row.created_ms, 1000);
+        assert_eq!(row.suspended_ms, None);
+        assert!(!row.keep_alive);
+    }
+
+    #[test]
+    fn suspend_resume_cycle() {
+        let mut s = store();
+        let id = s.insert("https://a.test", 1000).unwrap();
+
+        s.mark_suspended(id, 4200, Some("A page"), 5000).unwrap();
+        let row = s.get(id).unwrap();
+        assert!(!row.live);
+        assert_eq!(row.scroll_y, 4200);
+        assert_eq!(row.title.as_deref(), Some("A page"));
+        assert_eq!(row.suspended_ms, Some(5000));
+
+        s.mark_live(id, 9000).unwrap();
+        let row = s.get(id).unwrap();
+        assert!(row.live);
+        assert_eq!(row.suspended_ms, None);
+        assert_eq!(row.last_focus_ms, 9000);
+        // scroll survives until next suspend overwrites it
+        assert_eq!(row.scroll_y, 4200);
+    }
+
+    #[test]
+    fn double_suspend_is_invalid_transition() {
+        let mut s = store();
+        let id = s.insert("https://a.test", 1000).unwrap();
+        s.mark_suspended(id, 0, None, 2000).unwrap();
+        let err = s.mark_suspended(id, 0, None, 3000).unwrap_err();
+        assert!(format!("{err}").contains("invalid transition"), "{err}");
+    }
+
+    #[test]
+    fn suspend_missing_row_is_not_found() {
+        let mut s = store();
+        assert!(matches!(
+            s.mark_suspended(999, 0, None, 1).unwrap_err(),
+            StoreError::NotFound(999)
+        ));
+    }
+
+    #[test]
+    fn snapshot_and_keepalive_and_focus() {
+        let mut s = store();
+        let id = s.insert("https://a.test", 1000).unwrap();
+        s.set_snapshot(id, "/tmp/x.png").unwrap();
+        s.set_keep_alive(id, true).unwrap();
+        s.touch_focus(id, 7777).unwrap();
+        let row = s.get(id).unwrap();
+        assert_eq!(row.snapshot_path.as_deref(), Some("/tmp/x.png"));
+        assert!(row.keep_alive);
+        assert_eq!(row.last_focus_ms, 7777);
+    }
+
+    #[test]
+    fn close_returns_snapshot_path_for_unlink() {
+        let mut s = store();
+        let id = s.insert("https://a.test", 1000).unwrap();
+        s.set_snapshot(id, "/tmp/y.png").unwrap();
+        assert_eq!(s.close(id).unwrap().as_deref(), Some("/tmp/y.png"));
+        assert!(s.all().unwrap().is_empty());
+        assert!(matches!(s.close(id).unwrap_err(), StoreError::NotFound(_)));
+    }
+
+    #[test]
+    fn all_orders_by_id_and_history_appends() {
+        let mut s = store();
+        let a = s.insert("https://a.test", 1).unwrap();
+        let b = s.insert("https://b.test", 2).unwrap();
+        assert_eq!(
+            s.all().unwrap().iter().map(|r| r.id).collect::<Vec<_>>(),
+            vec![a, b]
+        );
+        s.record_history("https://a.test", Some("A"), 3).unwrap();
+        s.record_history("https://a.test", Some("A"), 4).unwrap();
+        let n: i64 = s
+            .conn
+            .query_row("SELECT COUNT(*) FROM history", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 2);
+    }
+
+    #[test]
+    fn wal_mode_is_active_on_file_db() {
+        let dir = std::env::temp_dir().join(format!("mmb-store-test-{}", std::process::id()));
+        let mut s = Store::open(&dir.join("state.db")).unwrap();
+        let mode: String = s
+            .conn
+            .query_row("PRAGMA journal_mode", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(mode, "wal");
+        let id = s.insert("https://persist.test", 10).unwrap();
+        s.mark_suspended(id, 55, None, 20).unwrap();
+        drop(s);
+        // reopen: suspended state survived the file round-trip
+        let s2 = Store::open(&dir.join("state.db")).unwrap();
+        let row = s2.get(id).unwrap();
+        assert!(!row.live);
+        assert_eq!(row.scroll_y, 55);
+        drop(row);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+}
