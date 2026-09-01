@@ -29,7 +29,9 @@ use std::time::Duration;
 
 use gtk::prelude::*;
 use javascriptcore::ValueExt;
-use webkit2gtk::{gio, glib, LoadEvent, SnapshotRegion, SnapshotOptions, WebViewExt};
+use webkit2gtk::{
+    gio, glib, LoadEvent, SnapshotRegion, SnapshotOptions, WebViewExt,
+};
 
 use crate::procstat;
 use crate::scheduler;
@@ -92,10 +94,17 @@ pub struct BrowserApp {
     pub(crate) url_bar: gtk::Entry,
     /// Its (model, completion), built once on first open.
     url_completion: RefCell<Option<(gtk::ListStore, gtk::EntryCompletion)>>,
+    /// Task 4.2: compiled content filters; attached to every view's
+    /// UserContentManager BEFORE its first load.
+    pub(crate) adblock: Rc<crate::adblock::Adblock>,
 }
 
 impl BrowserApp {
-    pub fn new(cfg: scheduler::SchedCfg, snap_dir: PathBuf) -> Result<Rc<Self>, StoreError> {
+    pub fn new(
+        cfg: scheduler::SchedCfg,
+        snap_dir: PathBuf,
+        adblock: Rc<crate::adblock::Adblock>,
+    ) -> Result<Rc<Self>, StoreError> {
         let db_path = dirs::data_dir()
             .unwrap_or_else(|| PathBuf::from("/tmp"))
             .join("mmbrowser")
@@ -143,6 +152,7 @@ impl BrowserApp {
             resume_armed: Rc::new(std::cell::Cell::new(false)),
             url_bar,
             url_completion: RefCell::new(Some((url_completion_model, url_completion))),
+            adblock,
         });
         // Phase 3.1: restore BEFORE connect_signals — appending pages fires
         // switch_page(-1 -> 0), and with signals live that would resume tab 1
@@ -223,6 +233,21 @@ impl BrowserApp {
     /// True if the tab strip already has tabs (restored or opened).
     pub fn has_tabs(&self) -> bool {
         !self.tabs.borrow().is_empty()
+    }
+
+    /// Task 4.2 (lab): navigate the tab's CURRENT view to the row URL again.
+    /// The --lab-adblock driver uses this to reload after filters are ready
+    /// (first load at open_tab necessarily races filter compilation).
+    pub fn reload_tab(&self, id: i64) {
+        let view = self.tabs.borrow().get(&id).and_then(|t| t.view.clone());
+        let url = self
+            .tabs
+            .borrow()
+            .get(&id)
+            .map(|t| t.url.clone());
+        if let (Some(view), Some(url)) = (view, url) {
+            view.load_uri(&url);
+        }
     }
 
     pub fn default_snap_dir() -> PathBuf {
@@ -373,15 +398,20 @@ impl BrowserApp {
     /// Run JS in a live tab and print the JSON result tagged `tag` (or
     /// TIMEOUT). Used by the lab to set/read scrollY across suspend/resume.
     pub async fn eval_probe(&self, id: i64, js: &str, tag: &str) {
-        let view = self.tabs.borrow().get(&id).and_then(|t| t.view.clone());
-        let Some(view) = view else {
-            eprintln!("[lab] {tag}: NO LIVE VIEW for tab {id}");
-            return;
-        };
+        match self.eval_probe_value(id, js).await {
+            Some(v) => eprintln!("[lab] {tag}: {v}"),
+            None => eprintln!("[lab] {tag}: TIMEOUT/ERR"),
+        }
+    }
+
+    /// eval_probe that RETURNS the JS string result (None = no live view /
+    /// timeout) so a lab can build a boolean verdict from page state.
+    pub async fn eval_probe_value(&self, id: i64, js: &str) -> Option<String> {
+        let view = self.tabs.borrow().get(&id).and_then(|t| t.view.clone())?;
         let fut = view.evaluate_javascript_future(js, None, None);
         match with_timeout(fut, Duration::from_secs(3)).await {
-            Some(Ok(v)) => eprintln!("[lab] {tag}: {}", v.to_str()),
-            _ => eprintln!("[lab] {tag}: TIMEOUT/ERR"),
+            Some(Ok(v)) => Some(v.to_str().to_string()),
+            _ => None,
         }
     }
 
@@ -469,6 +499,10 @@ impl BrowserApp {
         let id = self.store.borrow_mut().insert(url, now).expect("insert tab");
 
         let view = webkit2gtk::WebView::new();
+        // 4.2: content filters must be on the manager before the first load.
+        if let Some(mgr) = view.user_content_manager() {
+            self.adblock.attach(&mgr);
+        }
         view.load_uri(url);
         let label = gtk::Label::new(Some("loading"));
         let alive = Rc::new(std::cell::Cell::new(true));
@@ -709,6 +743,9 @@ impl BrowserApp {
         // Safe: view no longer in the widget tree (stack shows "sus"), we hold
         // the only ref — same pattern spike.rs proved terminates the process.
         alive.set(false); // our teardown, not a crash -> no error page
+        if let Some(mgr) = view.user_content_manager() {
+            self.adblock.detach(&mgr);
+        }
         unsafe { view.destroy() };
         if let Some(t) = self.tabs.borrow_mut().get_mut(&id) {
             t.view = None;
@@ -754,6 +791,10 @@ impl BrowserApp {
             .unwrap_or((fallback_url, 0));
 
         let view = webkit2gtk::WebView::new();
+        // 4.2: same rule as open_tab — filters before the first load.
+        if let Some(mgr) = view.user_content_manager() {
+            self.adblock.attach(&mgr);
+        }
         let alive = Rc::new(std::cell::Cell::new(true));
         // History + row-URL persistence must cover EVERY view we ever create.
         // 4.1 review bug: resume rebuilt the view WITHOUT wire_history, so a
@@ -832,6 +873,9 @@ impl BrowserApp {
         }
         if let Some(view) = &tab.view {
             tab.alive.set(false); // intentional close, not a crash
+            if let Some(mgr) = view.user_content_manager() {
+                self.adblock.detach(&mgr);
+            }
             unsafe { view.destroy() };
         }
         self.store.borrow_mut().delete(id).ok();

@@ -1,5 +1,30 @@
 # CHANGELOG — mmbrowser
 
+## Phase 4.2 — adblock (2026-09-02)
+
+- Content filtering via `WebKitUserContentFilterStore` (raw FFI: the
+  webkit2gtk 2.0.2 crate does not generate the type; signatures grep-proven
+  into docs/VERIFIED-API.md first). Filters compile once into WebKit's
+  binary cache on first launch (save_from_file), later starts load the
+  compiled form.
+- Filter source: EasyList + EasyPrivacy network rules converted to
+  WebKitGTK content-blocker JSON by scripts/easylist_convert.py
+  (105k rules; elemhide + option rules skipped in v1). Fetch/refresh via
+  scripts/fetch-filters.sh -> $XDG_DATA_HOME/mmbrowser/filters/.
+- Attach order invariant: filter attached to each view's
+  user_content_manager BEFORE the first load_uri (open_tab AND the
+  resume-rebuilt view path).
+- Discovery recorded in VERIFIED-API.md: WebKit enforces content-filter
+  blocks SILENTLY (no WebResource::failed / PolicyError signal), so the
+  acceptance lab reads page state instead: --lab-adblock serves 3 local
+  pages that load blocked.js and sets a flag from the script's onload;
+  blocked-run 3/3 PASS (page=ok script=never) + MM_LAB_BLOCK=none control
+  run (script=loaded) proves the block comes from the filter.
+- mem_probe A/B (probe during steady state, filter state proven from
+  stderr): adblock OFF 747 MB, ON 723 MB — delta ~0, within the
+  AGENTS.md §3 budget (filter compiles in the web process).
+- 30 tests green, clippy clean.
+
 ## Phase 4.1 — keyboard-driven tabs (2026-09-02)
 
 - Pure keymap `map_key` + `handle_key_action` dispatch shared by the

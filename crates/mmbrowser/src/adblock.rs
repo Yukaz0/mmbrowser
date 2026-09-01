@@ -1,0 +1,319 @@
+// UserContentFilterStore driver (task 4.2 adblock).
+//
+// The webkit2gtk 2.0.2 high-level crate does NOT generate
+// UserContentFilterStore/Filter bindings (see docs/VERIFIED-API.md
+// "UserContentFilterStore facts"), so this module drives the C API through
+// the webkit2gtk-sys FFI directly. Everything used here is grep-proven
+// against the installed headers and the vendored sys crate.
+//
+// Flow at startup: ask the shared filter store (storage dir
+// $XDG_DATA_HOME/mmbrowser/filters/) for its identifiers. "easylist" is
+// load()-ed from WebKit's compiled binary cache when present, otherwise
+// compiled once from the content-blocker JSON produced by
+// scripts/fetch-filters.sh (+easylist_convert.py). Extra (id, json) pairs
+// — used by the --lab-adblock acceptance driver — always compile fresh.
+// The resulting WebKitUserContentFilter(s) are attached to every
+// UserContentManager before any network load happens.
+
+use std::cell::RefCell;
+use std::ffi::CString;
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use glib::translate::{FromGlibPtrFull, ToGlibPtr};
+use glib::gobject_ffi;
+
+use webkit2gtk::ffi as wk;
+use webkit2gtk::{gio, glib, UserContentManager};
+
+type GMainPtr = glib::ffi::gpointer;
+
+/// WebKitUserContentFilter boxed wrapper: ref'd on wrap, unref'd on drop
+/// (unref verified: webkit2gtk-sys lib.rs:3950, WebKitAutocleanups.h:95).
+#[derive(Debug)]
+pub struct ContentFilter(*mut wk::WebKitUserContentFilter);
+
+impl ContentFilter {
+    unsafe fn from_raw_full(ptr: *mut wk::WebKitUserContentFilter) -> Self {
+        wk::webkit_user_content_filter_ref(ptr);
+        Self(ptr)
+    }
+
+    fn as_ptr(&self) -> *mut wk::WebKitUserContentFilter {
+        self.0
+    }
+}
+
+impl Drop for ContentFilter {
+    fn drop(&mut self) {
+        unsafe { wk::webkit_user_content_filter_unref(self.0) }
+    }
+}
+
+// SAFETY: WebKitUserContentFilter is an immutable compiled rule set; WebKit
+// itself shares one compiled filter across all web processes internally.
+unsafe impl Send for ContentFilter {}
+unsafe impl Sync for ContentFilter {}
+
+/// Raw-pointer entry in the live-manager table. We do NOT own a ref: the
+/// widget owns its manager; entries are removed via detach() when the view
+/// is destroyed.
+#[derive(Clone, Copy)]
+struct MgrEntry(*mut wk::WebKitUserContentManager);
+
+/// Shared adblock state: every compiled filter + the managers it must reach.
+pub struct Adblock {
+    filters: RefCell<Vec<Rc<ContentFilter>>>,
+    live_managers: RefCell<Vec<MgrEntry>>,
+    /// How many filters we expect (1 + extra lab filters).
+    expected: usize,
+    /// (identifier, rules JSON) pairs beyond "easylist".
+    extra: Vec<(String, PathBuf)>,
+}
+
+unsafe fn box_rc(a: &Rc<Adblock>) -> GMainPtr {
+    Box::into_raw(Box::new(Rc::clone(a))) as *mut _ as GMainPtr
+}
+
+unsafe fn unbox_rc(p: GMainPtr) -> Rc<Adblock> {
+    *Box::from_raw(p as *mut Rc<Adblock>)
+}
+
+fn err_msg(err: *mut glib::ffi::GError) -> String {
+    if err.is_null() {
+        "(no error detail)".to_string()
+    } else {
+        unsafe { glib::Error::from_glib_full(err) }.to_string()
+    }
+}
+
+// ---- C callbacks (extern "C": no panics, no unwinding across FFI) ----------
+
+unsafe extern "C" fn on_fetch(
+    _source: *mut gobject_ffi::GObject,
+    res: *mut gio::ffi::GAsyncResult,
+    ud: GMainPtr,
+) {
+    let a = unbox_rc(ud);
+    // fetch_identifiers_finish has NO error out-param (2 args, verified in
+    // the sys crate); NULL = no identifiers.
+    let ids = wk::webkit_user_content_filter_store_fetch_identifiers_finish(store_get(), res);
+    let have_cache = if ids.is_null() {
+        eprintln!("[adblock] fetch_identifiers returned NULL (empty store)");
+        false
+    } else {
+        let mut found = false;
+        let mut it = ids;
+        while !(*it).is_null() {
+            if std::ffi::CStr::from_ptr(*it).to_string_lossy() == "easylist" {
+                found = true;
+            }
+            it = it.add(1);
+        }
+        glib::ffi::g_strfreev(ids);
+        found
+    };
+    // EasyList: binary cache when we have one, else compile once.
+    if have_cache {
+        start_load(&a, "easylist");
+    } else {
+        start_compile(&a, "easylist", &rules_json_path());
+    }
+    // Lab extras: always compile fresh (tiny, may change between runs).
+    for (id, path) in a.extra.clone() {
+        start_compile(&a, &id, &path);
+    }
+}
+
+unsafe extern "C" fn on_load(
+    _source: *mut gobject_ffi::GObject,
+    res: *mut gio::ffi::GAsyncResult,
+    ud: GMainPtr,
+) {
+    let a = unbox_rc(ud);
+    let mut err: *mut glib::ffi::GError = std::ptr::null_mut();
+    let f = wk::webkit_user_content_filter_store_load_finish(store_get(), res, &mut err);
+    if f.is_null() {
+        eprintln!("[adblock] load failed: {}", err_msg(err));
+        return;
+    }
+    on_filter_ready(&a, f);
+}
+
+unsafe extern "C" fn on_compile(
+    _source: *mut gobject_ffi::GObject,
+    res: *mut gio::ffi::GAsyncResult,
+    ud: GMainPtr,
+) {
+    let a = unbox_rc(ud);
+    let mut err: *mut glib::ffi::GError = std::ptr::null_mut();
+    let f = wk::webkit_user_content_filter_store_save_from_file_finish(store_get(), res, &mut err);
+    if f.is_null() {
+        eprintln!(
+            "[adblock] compile (save_from_file) failed: {}",
+            err_msg(err)
+        );
+        return;
+    }
+    on_filter_ready(&a, f);
+}
+
+/// Shared tail of load/compile: keep one ref, attach to every live manager.
+unsafe fn on_filter_ready(a: &Rc<Adblock>, f: *mut wk::WebKitUserContentFilter) {
+    let filter = Rc::new(ContentFilter::from_raw_full(f));
+    let n = a.live_managers.borrow().len();
+    for m in a.live_managers.borrow().iter() {
+        wk::webkit_user_content_manager_add_filter(m.0, filter.as_ptr());
+    }
+    a.filters.borrow_mut().push(filter);
+    eprintln!(
+        "[adblock] filter {}/{} ready (attached to {n} manager(s))",
+        a.filters.borrow().len(),
+        a.expected
+    );
+}
+
+// ---- process-level singleton store ------------------------------------------
+
+thread_local! {
+    /// One storage dir, one compiled cache per process. Raw pointer, never
+    /// dropped (lives as long as GTK itself).
+    static STORE: std::cell::Cell<*mut wk::WebKitUserContentFilterStore> =
+        const { std::cell::Cell::new(std::ptr::null_mut()) };
+}
+
+fn store_get() -> *mut wk::WebKitUserContentFilterStore {
+    STORE.with(|s| {
+        if s.get().is_null() {
+            let dir = filter_dir();
+            let _ = std::fs::create_dir_all(&dir);
+            // Leak the CString on purpose: WebKit keeps the path pointer.
+            let path = CString::new(dir.to_string_lossy().into_owned())
+                .expect("filter dir path has no NUL")
+                .into_raw();
+            let st = unsafe { wk::webkit_user_content_filter_store_new(path) };
+            assert!(!st.is_null(), "WebKitUserContentFilterStore alloc failed");
+            s.set(st);
+        }
+        s.get()
+    })
+}
+
+pub fn filter_dir() -> PathBuf {
+    dirs::data_dir()
+        .unwrap_or_else(|| PathBuf::from("/tmp"))
+        .join("mmbrowser")
+        .join("filters")
+}
+
+fn rules_json_path() -> PathBuf {
+    // Generated rules live in the user data dir, written by
+    // scripts/fetch-filters.sh to $XDG_DATA_HOME/mmbrowser/filters/ —
+    // the same dir WebKit's compiled-filter store uses. Overridable via
+    // MM_RULES for tests/labs.
+    if let Ok(p) = std::env::var("MM_RULES") {
+        return PathBuf::from(p);
+    }
+    filter_dir().join("easylist-rules.json")
+}
+
+// ---- kick-off helpers -------------------------------------------------------
+
+unsafe fn start_compile(a: &Rc<Adblock>, id: &str, json: &PathBuf) {
+    if !json.exists() {
+        eprintln!(
+            "[adblock] rules JSON missing ({}), skipping filter '{id}'",
+            json.display()
+        );
+        return;
+    }
+    let gfile = gio::File::for_path(json);
+    let cid = CString::new(id).expect("filter id has no NUL");
+    wk::webkit_user_content_filter_store_save_from_file(
+        store_get(),
+        cid.as_ptr(),
+        gfile.to_glib_none().0,
+        std::ptr::null_mut(), // cancellable
+        Some(on_compile),
+        box_rc(a),
+    );
+    eprintln!("[adblock] compiling '{id}' from {}", json.display());
+}
+
+unsafe fn start_load(a: &Rc<Adblock>, id: &str) {
+    let cid = CString::new(id).expect("filter id has no NUL");
+    wk::webkit_user_content_filter_store_load(
+        store_get(),
+        cid.as_ptr(),
+        std::ptr::null_mut(), // cancellable
+        Some(on_load),
+        box_rc(a),
+    );
+    eprintln!("[adblock] loading compiled '{id}' cache");
+}
+
+// ---- public API ------------------------------------------------------------
+
+/// No-filter instance for config `adblock = false`: attach() still
+/// registers managers but never adds filters; is_ready() is trivially true.
+pub fn disabled() -> Rc<Adblock> {
+    Rc::new(Adblock {
+        filters: RefCell::new(Vec::new()),
+        live_managers: RefCell::new(Vec::new()),
+        expected: 0,
+        extra: Vec::new(),
+    })
+}
+
+/// Create the Adblock state and start the async cache-or-compile chain.
+/// `extra` carries additional (identifier, JSON) filters (lab driver).
+pub fn start(extra: Vec<(&'static str, PathBuf)>) -> Rc<Adblock> {
+    let a = Rc::new(Adblock {
+        filters: RefCell::new(Vec::new()),
+        live_managers: RefCell::new(Vec::new()),
+        expected: 1 + extra.len(),
+        extra: extra
+            .into_iter()
+            .map(|(id, p)| (id.to_string(), p))
+            .collect(),
+    });
+    unsafe {
+        let st = store_get();
+        wk::webkit_user_content_filter_store_fetch_identifiers(
+            st,
+            std::ptr::null_mut(), // cancellable
+            Some(on_fetch),
+            box_rc(&a),
+        );
+    }
+    a
+}
+
+impl Adblock {
+    /// Register a manager and attach every ready filter. Must be called
+    /// BEFORE the view loads anything; late-arriving filters reach the
+    /// manager through the live table.
+    pub fn attach(&self, mgr: &UserContentManager) {
+        let raw = mgr.to_glib_none().0;
+        {
+            let mut live = self.live_managers.borrow_mut();
+            live.retain(|m| m.0 != raw);
+            live.push(MgrEntry(raw));
+        }
+        for f in self.filters.borrow().iter() {
+            unsafe { wk::webkit_user_content_manager_add_filter(raw, f.as_ptr()) }
+        }
+    }
+
+    /// Drop a destroyed view's manager from the table.
+    pub fn detach(&self, mgr: &UserContentManager) {
+        let raw = mgr.to_glib_none().0;
+        self.live_managers.borrow_mut().retain(|m| m.0 != raw);
+    }
+
+    /// True when every expected filter (easylist + extras) is compiled and
+    /// attached. The lab waits on this before navigating.
+    pub fn is_ready(&self) -> bool {
+        self.filters.borrow().len() >= self.expected
+    }
+}

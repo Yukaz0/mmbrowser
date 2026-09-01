@@ -564,6 +564,7 @@ dependencies = [
  "cairo-rs",
  "dirs",
  "futures-util",
+ "gio",
  "gtk",
  "javascriptcore-rs",
  "rusqlite",

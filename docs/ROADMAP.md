@@ -167,10 +167,17 @@ building anything else.
       appended after show_all invisible (show_all page+label before
       select), RefCell borrow-scope hardening (close_tab/commit_url_bar/
       switch_page), wire_history now on every view incl. resume-rebuilt.
-- [ ] 4.2 Adblock: ship one compiled content-filter set (EasyList CSS),
-      load via UserContentFilterStore at startup. Verify: ads blocked on
-      3 test sites + mem_probe delta vs no-filter (expect ~0, filters live
-      in web process).
+- [x] 4.2 Adblock: DONE 2026-09-02 — UserContentFilterStore via raw FFI
+      (webkit2gtk-sys v2_24; high-level crate does not generate the type).
+      EasyList+EasyPrivacy network rules -> WebKit content-blocker JSON
+      (scripts/fetch-filters.sh + easylist_convert.py; elemhide & option
+      rules skipped in v1), compiled once to $XDG_DATA_HOME/mmbrowser/
+      filters/ and attached to every user_content_manager BEFORE first
+      load (open_tab + resume). Acceptance: --lab-adblock blocked-run
+      3/3 PASS (page loads, blocked.js never executes; WebKit blocks
+      silently — see VERIFIED-API.md) + MM_LAB_BLOCK=none control run
+      proves the filter (not the server) blocks. mem A/B: OFF 747 MB vs
+      ON 723 MB (delta ~0).
 - [ ] 4.3 Dark theme CSS (system-ui font, no emoji, square 4px — AGENTS.md
       §4), consistent card widths in any HTML chrome (error pages).
 - [ ] 4.4 Downloads (WebKitDownload signal → progress in headerbar).

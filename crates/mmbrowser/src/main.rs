@@ -1,10 +1,12 @@
 // webkit2gtk 2.0 has no `prelude` module; traits re-export at crate root
 // (verified against vendored source, lib.rs:39).
+use std::path::PathBuf;
 use std::rc::Rc;
 
 use gtk::prelude::*; // EntryExt etc for the lab drivers
 use webkit2gtk::{glib, WebViewExt};
 
+pub mod adblock;
 pub mod app;
 pub mod config;
 pub mod procstat;
@@ -57,7 +59,44 @@ fn main() {
     let cfg = scheduler::SchedCfg { suspend_after_ms, max_live };
 
     let snap_dir = app::BrowserApp::default_snap_dir();
-    let app = app::BrowserApp::new(cfg, snap_dir).expect("open store");
+
+    // Task 4.2: compile/load content filters BEFORE any view exists, so
+    // every manager attaches before its first load. config.adblock = false
+    // runs the no-filter stub (managers still registered, no filters).
+    let extra_filters: Vec<(&'static str, PathBuf)> =
+        if util::arg("--lab-adblock", "") == "1" {
+            let lab = std::env::temp_dir().join("mmb-lab-filter.json");
+            // MM_LAB_BLOCK=blocked (default): rule targets the lab's test
+            // asset exactly. MM_LAB_BLOCK=none: rule targets a path no page
+            // requests — CONTROL run, the script must load normally. The
+            // pair proves the block comes from the filter, not the server.
+            let target = if std::env::var("MM_LAB_BLOCK").as_deref() == Ok("none") {
+                r"never-requested\.js"
+            } else {
+                r"blocked\.js"
+            };
+            // Regex in Rust string form (single backslashes)...
+            let pattern = format!(r".*://127\.0\.0\.1:[0-9]+/{target}");
+            // ...then JSON-escape it (\ -> \\) so WebKit's parser decodes
+            // back to the exact regex. (A raw-string with pre-escaped
+            // backslashes plus format! double-escapes — seen as "Failed to
+            // parse the JSON String" in the first lab run.)
+            let json = format!(
+                "[{{\"trigger\":{{\"url-filter\":\"{}\"}},\"action\":{{\"type\":\"block\"}}}}]",
+                pattern.replace('\\', "\\\\")
+            );
+            std::fs::write(&lab, json).expect("write lab filter json");
+            vec![("labtest", lab)]
+        } else {
+            Vec::new()
+        };
+    let adblock = if file_cfg.adblock || !extra_filters.is_empty() {
+        adblock::start(extra_filters)
+    } else {
+        adblock::disabled()
+    };
+
+    let app = app::BrowserApp::new(cfg, snap_dir, Rc::clone(&adblock)).expect("open store");
 
     // Phase 3.1: BrowserApp::new already restored any tabs in the DB as
     // suspended snapshots. Seed from CLI only on a fresh profile (or when
@@ -216,6 +255,68 @@ fn main() {
             println!("[lab-keys] SUMMARY: {}", if pass { "PASS" } else { "FAIL" });
             gtk::main_quit();
             glib::ControlFlow::Break
+        });
+    }
+
+    // `--lab-adblock` — Phase 4.2 acceptance: with filters attached, a
+    // locally-served blocked asset must never execute while the page itself
+    // loads fine, on all three test tabs. Deterministic: the blocked rule
+    // targets 127.0.0.1:<port>/blocked.js (no DNS). WebKit enforces the
+    // block SILENTLY (no WebResource::failed signal — see VERIFIED-API.md);
+    // the verdict reads page state via eval_probe_value instead.
+    if util::arg("--lab-adblock", "") == "1" {
+        let app2 = Rc::clone(&app);
+        let ab = Rc::clone(&adblock);
+        glib::MainContext::default().spawn_local(async move {
+            let sleep = |d: u64| glib::timeout_future(std::time::Duration::from_secs(d));
+            // Wait for every filter (easylist + labtest) to be ready.
+            for _ in 0..30 {
+                if ab.is_ready() {
+                    break;
+                }
+                sleep(1).await;
+            }
+            if !ab.is_ready() {
+                println!("[lab-adblock] filters never became ready: FAIL");
+                gtk::main_quit();
+                return;
+            }
+            sleep(2).await; // let the tabs' first load settle
+            let ids = app2.tab_ids();
+            // First load raced filter compilation (view.load_uri fires at
+            // open_tab, before save_from_file finishes) — reload so every
+            // request happens with the filters active.
+            for id in ids.iter() {
+                app2.reload_tab(*id);
+            }
+            sleep(4).await; // reload + subresources + filter rejections
+            let mut pass = true;
+            for (i, id) in ids.iter().enumerate() {
+                // onPageError -> the page must exist (server up, doc loaded);
+                // blockedOk   -> the blocked script never ran its onload.
+                let page_ok = app2
+                    .eval_probe_value(
+                        *id,
+                        "String(window.__pageError || 'ok')",
+                    )
+                    .await
+                    .unwrap_or_else(|| "no-view".into());
+                let blocked_ok = app2
+                    .eval_probe_value(*id, "String(window.__loaded || 'never')")
+                    .await
+                    .unwrap_or_else(|| "no-view".into());
+                let ok = blocked_ok == "never" && page_ok == "ok";
+                println!(
+                    "[lab-adblock] tab{i}: page={page_ok} script={blocked_ok} {}",
+                    if ok { "PASS" } else { "FAIL" }
+                );
+                pass &= ok;
+            }
+            println!(
+                "[lab-adblock] SUMMARY: {}",
+                if pass { "PASS" } else { "FAIL" }
+            );
+            gtk::main_quit();
         });
     }
 

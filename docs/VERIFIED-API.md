@@ -90,4 +90,21 @@ Re-run as regression probe: `cargo run --bin spike -- --tabs 3` (20s, auto).
 | Marginal cost tab ke-2+: ~104MB PSS heavy page, ~66MB light page; floor (empty-ish process) ~60MB | PSS samples above | promising <60MB/tab live |
 | `cache_model()` getter is `WebContextExt::cache_model` (no `get_` prefix) | auto/web_context.rs:253 | E0599 |
 
+## UserContentFilterStore facts (grep-proven 2026-09-02, task 4.2)
+
+| Fact | Location | Trap it avoids |
+|---|---|---|
+| `WebKitUserContentFilterStore` type/class/fns exist in 4.1 headers but the webkit2gtk **high-level crate 2.0.2 does NOT generate it** (no `auto/user_content_filter_store.rs`; `grep -r FilterStore` over the crate = zero) | webkit/WebKitUserContentFilterStore.h:60-122 vs webkit2gtk-2.0.2/src/auto/ | assuming `webkit2gtk::UserContentFilterStore` exists (E0433) |
+| Full **FFI** IS available in webkit2gtk-sys 2.0.2, gated `v2_24`: `_new(storage_path)`, `_save(store,id,bytes,cb,ud)`, `_save_from_file(store,id,file,cancel,cb,ud)`, `_load(store,id,cancel,cb,ud)`, `_load_finish(store,res,err)->*mut WebKitUserContentFilter`, `_remove`, `_fetch_identifiers`, `_get_path` | webkit2gtk-sys-2.0.2/src/lib.rs:5404-5470 | using wrong arg order (cancellable before callback) |
+| `WebKitUserContentFilter` is a **boxed type with ref/unref** (`webkit_user_content_filter_ref/unref`, `G_DEFINE_AUTOPTR_CLEANUP_FUNC`), `WEBKIT_TYPE_USER_CONTENT_FILTER` GType exists | webkit/WebKitUserContent.h:139-153; WebKitAutocleanups.h:95 | treating it as GObject / never unref |
+| `webkit_user_content_manager_add_filter(manager, filter)` — plain C void, no transfer of the filter; manager does NOT own/ref it | webkit/WebKitUserContentManager.h | g_boxed_copy confusion; leak if assumed owned |
+| `glib::translate::FromGlibPtrNone`/`Full` + `glib::boxed::Boxed` are the supported route to wrap raw boxed types; `ffi` and `gio` are re-exported at `webkit2gtk::{ffi, gio, glib}` | webkit2gtk-2.0.2/src/lib.rs:5-9 | E0433 `webkit2gtk::sys::` |
+| `Cargo.toml` already pins `features = ["v2_40"]` → all `v2_24` FFI fns compile | crates/mmbrowser/Cargo.toml:10 | "is the feature on?" |
+| save_from_file params (header order): `(store, identifier, GFile*, GCancellable*, GAsyncReadyCallback, gpointer)` | webkit/WebKitUserContentFilterStore.h:79-87 | arg transposition |
+| `webkit_user_content_filter_store_fetch_identifiers_finish(store, res)` — **2 args, NO GError out-param** (returns newly-allocated strv, NULL = no identifiers) | webkit2gtk-sys-2.0.2/src/lib.rs:5460-5466 | adding `&mut GError` -> E0061 |
+| Content-filter blocks are **SILENT**: a blocked subresource neither fires `WebResource::failed`/`resource-load-failed` nor surfaces `WEBKIT_POLICY_ERROR_CANNOT_SHOW_URI` (empirically established by the 4.2 lab A/B: blocked-run counter stayed 0 with zero failed signals while the asset provably never executed, control-run loaded it) | lab run 2026-09-02 (scripts/serve_adblock_lab.py + MM_LAB_BLOCK=none control) | wiring a block counter via PolicyError (dead code — verified: never fired) |
+| Block-detection consequence: acceptance labs must read page state (flag set by asset `onload`, via `evaluate_javascript`) instead of GTK error signals | main.rs `--lab-adblock` | verdict from signals that never fire |
+
+
+
 

@@ -142,8 +142,13 @@ crates/mmbrowser/
   src/snapshot.rs    -- cairo surface -> PNG io
   src/capture.rs     -- run_javascript state extraction
   src/config.rs      -- TOML
-  src/filters.rs     -- adblock content filters (Phase 4)
+  src/adblock.rs     -- UserContentFilterStore FFI driver (Phase 4.2);
+                        rules JSON via scripts/fetch-filters.sh ->
+                        $XDG_DATA_HOME/mmbrowser/filters/
 scripts/mem_probe.sh -- RSS sampler for acceptance numbers
+scripts/fetch-filters.sh -- EasyList+EasyPrivacy -> content-blocker JSON
+scripts/easylist_convert.py -- ABP rules -> WebKit content-blocker JSON
+scripts/serve_adblock_lab.py -- local pages for the --lab-adblock lab
 ```
 
 `scheduler.rs` holds policy as pure functions over `&[TabMeta] -> Vec<Suspend>`
