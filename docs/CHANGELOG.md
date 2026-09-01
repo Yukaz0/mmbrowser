@@ -1,5 +1,22 @@
 # CHANGELOG — mmbrowser
 
+## Phase 4.1 — keyboard-driven tabs (2026-09-02)
+
+- Pure keymap `map_key` + `handle_key_action` dispatch shared by the
+  toplevel key handler and the `--lab-keys` driver. Ctrl+T/W/L,
+  Ctrl+Tab(+Shift) cycles, Alt+1..9 jumps, Escape hides url bar.
+- `--tab-list 1`: JSON lines {id,page,title,url,live} on stdout, read
+  from the tabs table (no widgets needed); all app diagnostics moved to
+  stderr so rofi/jq get clean data: `mmbrowser --tab-list 1 | jq -r .url`.
+- Lab fixes found on the way: seeded-tab focus never set (switch_page
+  fired before page_to_id was populated; set_current_page no-op) —
+  open_tab now sets focus + touch_focus explicitly; GTK3 page appended
+  after show_all is invisible until shown; RefCell borrow scopes
+  tightened in close_tab/commit_url_bar/switch_page; wire_history now
+  attached to every view including resume-rebuilt ones.
+- 30 unit tests green (incl. 6 keymap tests), clippy clean, --lab-keys
+  6/6 PASS, --lab-urlbar regression PASS (uri-after-commit + history).
+
 ## Phase 3.4 — kill-loop crash recovery (2026-09-01)
 
 - Verified (no code change needed): suspend persists the DB row BEFORE

@@ -214,9 +214,20 @@ impl Store {
         let Some(snap) = snap else {
             return Err(StoreError::NotFound(id));
         };
-        self.conn
-            .execute("DELETE FROM tabs WHERE id=?1", params![id])?;
+        self.delete(id)?;
         Ok(snap)
+    }
+
+    /// Phase 4.1: remove the row only (no snapshot readback) — --tab-list
+    /// needs a close that works without widgets.
+    pub fn delete(&mut self, id: i64) -> Result<(), StoreError> {
+        let n = self
+            .conn
+            .execute("DELETE FROM tabs WHERE id=?1", params![id])?;
+        if n == 0 {
+            return Err(StoreError::NotFound(id));
+        }
+        Ok(())
     }
 
     pub fn record_history(
@@ -423,6 +434,7 @@ mod tests {
         assert_eq!(c_rows, vec![Some("C".into()), None]);
     }
 
+    #[test]
     fn wal_mode_is_active_on_file_db() {
         let dir = std::env::temp_dir().join(format!("mmb-store-test-{}", std::process::id()));
         let mut s = Store::open(&dir.join("state.db")).unwrap();

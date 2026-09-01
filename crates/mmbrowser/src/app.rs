@@ -149,7 +149,7 @@ impl BrowserApp {
         // at startup. Acceptance: restored tabs are NEVER auto-live.
         let restored = app.restore_tabs();
         if restored > 0 {
-            println!("[app] restored {restored} tabs as suspended snapshots");
+            eprintln!("[app] restored {restored} tabs as suspended snapshots");
         }
         app.connect_signals();
         Ok(app)
@@ -254,18 +254,134 @@ impl BrowserApp {
         }
     }
 
+    /// Phase 4.1: cycle tab pages (Ctrl+Tab). Wraps at both ends; no-op with
+    /// fewer than 2 tabs.
+    pub(crate) fn cycle_tab(&self, dir: i32) {
+        let n = self.notebook.n_pages();
+        if n < 2 {
+            return;
+        }
+        let cur = self.notebook.current_page().unwrap_or(0);
+        let next = (cur as i32 + dir).rem_euclid(n as i32) as u32;
+        self.notebook.set_current_page(Some(next));
+    }
+
+    /// Phase 4.1: Alt+N jumps to the Nth page (1-based). Out-of-range N is
+    /// ignored (a dead key beats a surprising focus change).
+    pub(crate) fn jump_tab(&self, n: u32) {
+        if n == 0 || n > self.notebook.n_pages() {
+            return;
+        }
+        self.notebook.set_current_page(Some(n - 1));
+    }
+
+    /// Phase 4.1 `--tab-list`: one JSON object per line,
+    /// {id, page, title, url, live}. live=1 means a web process exists.
+    /// Widget-free: reads the tabs table, so it also works before app.run()
+    /// (query mode never shows a window; page_to_id may still be empty).
+    pub fn tab_list_json(&self) -> String {
+        let rows = match self.store.borrow().all() {
+            Ok(rows) => rows,
+            Err(e) => {
+                eprintln!("[tab-list] store read failed: {e}");
+                return String::new();
+            }
+        };
+        let mut out = String::new();
+        for row in rows {
+            let page = self.page_to_id_from_store(row.id);
+            // Borrow of tabs must END before the next loop iteration's
+            // borrow in page_to_id_from_store (same RefCell class as the
+            // close_tab panic).
+            let live = {
+                let tabs = self.tabs.borrow();
+                tabs.get(&row.id).is_some_and(|t| t.view.is_some())
+            };
+            out.push_str(&format!(
+                "{{\"id\":{},\"page\":{},\"title\":\"{}\",\"url\":\"{}\",\"live\":{}}}\n",
+                row.id,
+                page,
+                json_escape(&row.title.unwrap_or_default()),
+                json_escape(&row.url),
+                live as u8
+            ));
+        }
+        out
+    }
+
+    /// Notebook page for tab `id` without touching the widget tree: the
+    /// page_to_id map when the window has been built, else tab order in the
+    /// tabs table (id ASC == page order at startup).
+    fn page_to_id_from_store(&self, id: i64) -> u32 {
+        let page = self
+            .page_to_id
+            .borrow()
+            .iter()
+            .find(|(_, v)| **v == id)
+            .map(|(p, _)| *p);
+        if let Some(page) = page {
+            return page;
+        }
+        self.store
+            .borrow()
+            .all()
+            .ok()
+            .and_then(|rows| rows.iter().position(|r| r.id == id))
+            .map(|p| p as u32)
+            .unwrap_or(0)
+    }
+
+    /// Lab hook: currently shown notebook page.
+    pub(crate) fn current_page_num(&self) -> Option<u32> {
+        self.notebook.current_page()
+    }
+
+    /// Phase 4.1: carry out one mapped KeyAction. Shared by the toplevel
+    /// key handler and the --lab-keys driver so both exercise the identical
+    /// dispatch path. Returns false when the action is a no-op in the
+    /// current state (handler then lets GTK proceed).
+    pub(crate) fn handle_key_action(self: &Rc<Self>, action: KeyAction) -> bool {
+        match action {
+            KeyAction::NewTab => {
+                self.open_tab("about:blank");
+            }
+            KeyAction::CloseTab => {
+                // let-else drops the borrow at the statement end; a match
+                // scrutinee would hold it across close_tab -> borrow_mut
+                // panic ("RefCell already borrowed").
+                let Some(id) = *self.focused.borrow() else {
+                    return false;
+                };
+                self.close_tab(id);
+            }
+            KeyAction::UrlBar => self.open_url_bar(),
+            KeyAction::Cycle(dir) => self.cycle_tab(dir),
+            KeyAction::Jump(n) => self.jump_tab(n),
+            KeyAction::HideUrlBar => {
+                // Escape closes the url bar without navigating (no ctrl
+                // needed); when the bar is hidden the key is not ours.
+                if gtk::prelude::WidgetExt::is_visible(&self.url_bar) {
+                    self.url_bar.hide();
+                } else {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
     /// Run JS in a live tab and print the JSON result tagged `tag` (or
     /// TIMEOUT). Used by the lab to set/read scrollY across suspend/resume.
     pub async fn eval_probe(&self, id: i64, js: &str, tag: &str) {
         let view = self.tabs.borrow().get(&id).and_then(|t| t.view.clone());
         let Some(view) = view else {
-            println!("[lab] {tag}: NO LIVE VIEW for tab {id}");
+            eprintln!("[lab] {tag}: NO LIVE VIEW for tab {id}");
             return;
         };
         let fut = view.evaluate_javascript_future(js, None, None);
         match with_timeout(fut, Duration::from_secs(3)).await {
-            Some(Ok(v)) => println!("[lab] {tag}: {}", v.to_str()),
-            _ => println!("[lab] {tag}: TIMEOUT/ERR"),
+            Some(Ok(v)) => eprintln!("[lab] {tag}: {}", v.to_str()),
+            _ => eprintln!("[lab] {tag}: TIMEOUT/ERR"),
         }
     }
 
@@ -273,22 +389,25 @@ impl BrowserApp {
         let nb = self.notebook.clone();
         let me = Rc::clone(self);
         nb.connect_switch_page(move |_, _, page_num| {
-            if let Some(&id) = me.page_to_id.borrow().get(&page_num) {
-                *me.focused.borrow_mut() = Some(id);
-                let now = now_ms();
-                me.store.borrow_mut().touch_focus(id, now).ok();
-                // UX rule: the tab you are looking at is never a dead
-                // thumbnail — switching to a suspended tab resumes it (§3).
-                // Gated until after startup: GTK auto-selects page 0 during
-                // show_all, which must NOT count as a user click (3.1).
-                if me.resume_armed.get()
-                    && me.tabs.borrow().get(&id).is_some_and(|t| t.shown == PageShown::Sus)
-                {
-                    let me2 = Rc::clone(&me);
-                    glib::MainContext::default().spawn_local(async move {
-                        me2.resume(id).await;
-                    });
-                }
+            // Copy the id out and drop the borrow before anything can
+            // borrow page_to_id again (same class as the close_tab panic).
+            let Some(&id) = me.page_to_id.borrow().get(&page_num) else {
+                return;
+            };
+            *me.focused.borrow_mut() = Some(id);
+            let now = now_ms();
+            me.store.borrow_mut().touch_focus(id, now).ok();
+            // UX rule: the tab you are looking at is never a dead
+            // thumbnail — switching to a suspended tab resumes it (§3).
+            // Gated until after startup: GTK auto-selects page 0 during
+            // show_all, which must NOT count as a user click (3.1).
+            if me.resume_armed.get()
+                && me.tabs.borrow().get(&id).is_some_and(|t| t.shown == PageShown::Sus)
+            {
+                let me2 = Rc::clone(&me);
+                glib::MainContext::default().spawn_local(async move {
+                    me2.resume(id).await;
+                });
             }
         });
 
@@ -300,35 +419,16 @@ impl BrowserApp {
 
         let me = Rc::clone(self);
         self.window.connect_key_press_event(move |_, ev| {
-            let ctrl = ev.state().contains(gtk::gdk::ModifierType::CONTROL_MASK);
-            if ctrl {
-                match ev.keyval() {
-                    gtk::gdk::keys::constants::w => {
-                        if let Some(id) = *me.focused.borrow() {
-                            me.close_tab(id);
-                        }
-                        return glib::Propagation::Stop;
-                    }
-                    gtk::gdk::keys::constants::t => {
-                        me.open_tab("about:blank");
-                        return glib::Propagation::Stop;
-                    }
-                    // Phase 3.3: Ctrl+L — open the url bar over the content.
-                    gtk::gdk::keys::constants::l => {
-                        me.open_url_bar();
-                        return glib::Propagation::Stop;
-                    }
-                    _ => {}
-                }
+            // Phase 4.1: pure mapping (unit-tested in app.rs tests) keeps this
+            // dispatch thin — the handler only carries out the action.
+            let Some(action) = map_key(*ev.keyval(), ev.state().bits()) else {
+                return glib::Propagation::Proceed;
+            };
+            if me.handle_key_action(action) {
+                glib::Propagation::Stop
+            } else {
+                glib::Propagation::Proceed
             }
-            // Escape closes the url bar without navigating (no ctrl needed).
-            if ev.keyval() == gtk::gdk::keys::constants::Escape
-                && gtk::prelude::WidgetExt::is_visible(&me.url_bar)
-            {
-                me.url_bar.hide();
-                return glib::Propagation::Stop;
-            }
-            glib::Propagation::Proceed
         });
 
         // Phase 3.3: Enter in the url bar navigates; picking a completion
@@ -393,6 +493,13 @@ impl BrowserApp {
         }
 
         let page_num = self.notebook.append_page(&stack, Some(&label));
+        // GTK3 gotcha (found by --lab-keys): a page appended after the
+        // initial show_all() is invisible, and real_switch_page silently
+        // ignores invisible children — the tab would exist but never become
+        // current (set_current_page dropped on the floor). Show the page
+        // subtree and its tab label before selecting it.
+        stack.show_all();
+        label.show();
         self.page_to_id.borrow_mut().insert(page_num, id);
         self.tabs.borrow_mut().insert(
             id,
@@ -407,6 +514,14 @@ impl BrowserApp {
             },
         );
         self.notebook.set_current_page(Some(page_num));
+        // Focus invariant must not depend on GTK signal ordering: for the
+        // seeded page, switch_page fires (append/show_all) BEFORE page_to_id
+        // is populated, and set_current_page above is then a no-op (page
+        // already current) — the handler would never run and focused would
+        // stay None (found by --lab-urlbar after the 4.1 show_all move).
+        // The tab open_tab just created IS the page now shown.
+        *self.focused.borrow_mut() = Some(id);
+        self.store.borrow_mut().touch_focus(id, now).ok();
         id
     }
 
@@ -472,11 +587,21 @@ impl BrowserApp {
         } else {
             format!("https://duckduckgo.com/?q={}", text.replace(' ', "+"))
         };
-        if let Some(t) = self.tabs.borrow().get(&id) {
-            t.pending_scroll.set(0); // fresh navigation: no scroll restore
-            if let Some(view) = &t.view {
-                view.load_uri(&target);
-            } else {
+        // Borrow of tabs must END before the borrow_mut below (panics were
+        // real here: "RefCell already borrowed" on Ctrl+L of a suspended tab).
+        let live = {
+            let tabs = self.tabs.borrow();
+            match tabs.get(&id) {
+                Some(t) => {
+                    t.pending_scroll.set(0); // fresh navigation: no scroll restore
+                    t.view.clone()
+                }
+                None => return,
+            }
+        };
+        match live {
+            Some(view) => view.load_uri(&target),
+            None => {
                 // suspended tab: full resume with the new URL
                 if let Some(tmut) = self.tabs.borrow_mut().get_mut(&id) {
                     tmut.url = target.clone();
@@ -591,7 +716,7 @@ impl BrowserApp {
         }
 
         let (n, web_rss, web_pss) = procstat::web_processes();
-        println!(
+        eprintln!(
             "[suspend] tab {id} suspended. web_processes={n} web_rss={}MB web_pss={}MB",
             web_rss / 1024,
             web_pss / 1024
@@ -630,6 +755,11 @@ impl BrowserApp {
 
         let view = webkit2gtk::WebView::new();
         let alive = Rc::new(std::cell::Cell::new(true));
+        // History + row-URL persistence must cover EVERY view we ever create.
+        // 4.1 review bug: resume rebuilt the view WITHOUT wire_history, so a
+        // resumed tab wrote no history rows and in-page navigation never
+        // updated tabs.url (the 3.3 audit fix only reached open_tab's views).
+        wire_history(&view, Rc::clone(&self.store), id);
         {
             let lbl = label.clone();
             view.connect_notify_local(Some("title"), move |v2, _| {
@@ -679,19 +809,23 @@ impl BrowserApp {
             }
         }
         label.set_text("loading");
-        println!("[resume] tab {id} resumed (scroll_y={scroll_y}, fragment={has_fragment})");
+        eprintln!("[resume] tab {id} resumed (scroll_y={scroll_y}, fragment={has_fragment})");
     }
 
     pub fn close_tab(&self, id: i64) {
         let Some(tab) = self.tabs.borrow_mut().remove(&id) else {
             return;
         };
-        if let Some((&page, _)) = self
+        // Compute the page number FIRST and drop the borrow: the borrow_mut
+        // below panicked ("RefCell already borrowed") when the scrutinee's
+        // temporary outlived the if-let body. Found by --lab-keys Ctrl+W.
+        let page = self
             .page_to_id
             .borrow()
             .iter()
             .find(|(_, v)| **v == id)
-        {
+            .map(|(p, _)| *p);
+        if let Some(page) = page {
             let pos = self.notebook.page_num(&tab.stack).unwrap();
             self.notebook.remove_page(Some(pos));
             self.page_to_id.borrow_mut().remove(&page);
@@ -700,8 +834,11 @@ impl BrowserApp {
             tab.alive.set(false); // intentional close, not a crash
             unsafe { view.destroy() };
         }
-        self.store.borrow_mut().close(id).ok();
-        if *self.focused.borrow() == Some(id) {
+        self.store.borrow_mut().delete(id).ok();
+        // Same class as the page_to_id panic: the condition's borrow() must
+        // end before the borrow_mut() in the body.
+        let was_focused = *self.focused.borrow() == Some(id);
+        if was_focused {
             *self.focused.borrow_mut() = None;
         }
     }
@@ -751,6 +888,61 @@ fn wire_history(view: &webkit2gtk::WebView, store: Rc<RefCell<Store>>, id: i64) 
             }
         });
     }
+}
+
+/// Phase 4.1: an action produced by the keymap. The toplevel key-press
+/// handler and the --lab-keys driver both execute these via
+/// App::handle_key_action.
+#[derive(Debug, PartialEq)]
+pub(crate) enum KeyAction {
+    NewTab,
+    CloseTab,
+    UrlBar,
+    /// Cycle notebook pages; +1 forward, -1 backward (wraps).
+    Cycle(i32),
+    /// Jump to the Nth page (1-based).
+    Jump(u32),
+    HideUrlBar,
+}
+
+/// Phase 4.1 keymap: (keyval, modifier state) -> action. Pure function so
+/// the mapping is unit-tested without a running GTK loop.
+pub(crate) fn map_key(keyval: u32, state: u32) -> Option<KeyAction> {
+    use gtk::gdk::keys::constants as kc;
+    use gtk::gdk::ModifierType as MT;
+
+    let m = MT::from_bits_truncate(state);
+    if m.contains(MT::CONTROL_MASK) {
+        if keyval == *kc::t {
+            return Some(KeyAction::NewTab);
+        }
+        if keyval == *kc::w {
+            return Some(KeyAction::CloseTab);
+        }
+        if keyval == *kc::l {
+            return Some(KeyAction::UrlBar);
+        }
+        if keyval == *kc::Tab {
+            let back = m.contains(MT::SHIFT_MASK);
+            return Some(KeyAction::Cycle(if back { -1 } else { 1 }));
+        }
+    }
+    if m.contains(MT::MOD1_MASK) {
+        let digits = [kc::_1, kc::_2, kc::_3, kc::_4, kc::_5, kc::_6, kc::_7, kc::_8, kc::_9];
+        if let Some(i) = digits.iter().position(|k| keyval == **k) {
+            return Some(KeyAction::Jump((i + 1) as u32));
+        }
+    }
+    if keyval == *kc::Escape {
+        return Some(KeyAction::HideUrlBar);
+    }
+    None
+}
+
+/// Minimal JSON string escaping for tab_list_json (quotes + backslashes;
+/// GString is UTF-8, so no other control chars in practice).
+fn json_escape(s: &str) -> String {
+    s.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
 /// Short, scheme-less URL text for tab labels (restore path has no Tab yet).
@@ -866,4 +1058,55 @@ fn attach_crash_handler(
         );
         v.load_html(&page, Some(&crash_url));
     });
+}
+
+#[cfg(test)]
+mod keymap_tests {
+    use super::{map_key, KeyAction};
+    use gtk::gdk::keys::constants as kc;
+    use gtk::gdk::ModifierType as MT;
+
+    // fns, not consts: bitflags .bits() is not const-evaluable here.
+    fn ctrl() -> u32 {
+        MT::CONTROL_MASK.bits()
+    }
+    fn alt() -> u32 {
+        MT::MOD1_MASK.bits()
+    }
+    fn ctrl_shift() -> u32 {
+        (MT::CONTROL_MASK | MT::SHIFT_MASK).bits()
+    }
+
+    #[test]
+    fn ctrl_letters_map_to_actions() {
+        assert_eq!(map_key(*kc::t, ctrl()), Some(KeyAction::NewTab));
+        assert_eq!(map_key(*kc::w, ctrl()), Some(KeyAction::CloseTab));
+        assert_eq!(map_key(*kc::l, ctrl()), Some(KeyAction::UrlBar));
+    }
+
+    #[test]
+    fn ctrl_tab_cycles_forward_and_shift_backward() {
+        assert_eq!(map_key(*kc::Tab, ctrl()), Some(KeyAction::Cycle(1)));
+        assert_eq!(map_key(*kc::Tab, ctrl_shift()), Some(KeyAction::Cycle(-1)));
+    }
+
+    #[test]
+    fn alt_digits_1_to_9_jump() {
+        assert_eq!(map_key(*kc::_1, alt()), Some(KeyAction::Jump(1)));
+        assert_eq!(map_key(*kc::_9, alt()), Some(KeyAction::Jump(9)));
+        assert_eq!(map_key(*kc::_5, alt()), Some(KeyAction::Jump(5)));
+    }
+
+    #[test]
+    fn escape_hides_url_bar_without_modifiers() {
+        assert_eq!(map_key(*kc::Escape, 0), Some(KeyAction::HideUrlBar));
+    }
+
+    #[test]
+    fn unbound_keys_are_none() {
+        assert_eq!(map_key(*kc::a, 0), None);
+        assert_eq!(map_key(*kc::_1, 0), None); // Alt required
+        assert_eq!(map_key(*kc::_0, alt()), None); // only 1..=9
+        assert_eq!(map_key(*kc::t, 0), None); // Ctrl required
+    }
 }

@@ -71,6 +71,10 @@ Proven against the vendored sources in `~/.cargo/registry` + a real
 | gdk 0.18 key constants live in gdk (re-exported as `gtk::gdk::keys::constants::{w,t,l,Return,Escape}`) — e.g. `l` is gdk-0.18.2/src/keys.rs:954, NOT in gtk crate | gdk-0.18.2/src/keys.rs:954,133,141 | — |
 | `view.connect_web_process_terminated(\|v, WebProcessTerminationReason\|)` fires per-view on renderer death (reason `Crashed` for kill -9); `load_html(content, base_uri)` repaints the dead view in place | web_view.rs:2853,1394; enums.rs:4360 | — |
 | `WidgetExtManual::destroy` is `unsafe` in gtk 0.18 | compile-proven | E0133 |
+| gtk 0.18 `NotebookExtManual` (in prelude): `n_pages() -> u32`, `current_page() -> Option<u32>`, `set_current_page(Option<u32>)` — the auto trait has NO page getters | gtk-0.18.2/src/notebook.rs:54,67,208 | E0599 "no method n_pages" |
+| `gdk::test_simulate_key(&gdk::Window, x, y, keyval: u32, mods, EventType::KeyPress) -> bool` (gdk_test_simulate_key). `gdk::Event::new` CANNOT build key events — no keyval setter | gdk-0.18.2/src/auto/functions.rs:428; event.rs:313+ only screen/device setters | keyboard lab that tries Event::new fails |
+| gdk digits are `keys::constants::_1.._9` (NOT Key_1); `Tab` and lowercase letters exist; `Key` derefs to u32 via `*key` | gdk-0.18.2/src/keys.rs:842-851,127,11 | wrong const names |
+| `WidgetExt::window() -> Option<gdk::Window>` (needs a realized window) | gtk-0.18.2/src/auto/widget.rs:1100 | — |
 
 ## Spike result (task 1.4, 2026-09-01): destroy-view returns RAM — PASS
 3 Wikipedia tabs: `web_processes=3 web_rss=701MB ui_rss=153MB` → destroy

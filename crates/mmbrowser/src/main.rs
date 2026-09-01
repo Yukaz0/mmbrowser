@@ -30,7 +30,7 @@ fn main() {
     {
         let v = webkit2gtk::WebView::new();
         let _ = v.uri();
-        println!(
+        eprintln!(
             "link-ok: gtk {}.{}.{} / webkit2gtk-4.1",
             gtk::major_version(),
             gtk::minor_version(),
@@ -122,7 +122,104 @@ fn main() {
         });
     }
 
-    println!(
+    // Phase 4.1 --tab-list: print open tabs as JSON lines and exit before
+    // the GTK main loop (rofi/jq quick-switcher integration). All app
+    // diagnostics go to stderr, so stdout carries JSON data only.
+    if util::arg("--tab-list", "") == "1" {
+        print!("{}", app.tab_list_json());
+        use std::io::Write as _;
+        let _ = std::io::stdout().flush();
+        return;
+    }
+
+    // `--lab-keys` — Phase 4.1 acceptance: drive the SAME dispatch the
+    // toplevel key handler uses (map_key -> handle_key_action) against a
+    // live app and assert each action took effect. (gdk test_simulate_key is
+    // XTest — it needs a focused X window and only works on the X11 backend,
+    // so the lab drives the dispatch directly; the keymap itself is
+    // unit-tested in app.rs keymap_tests.)
+    if util::arg("--lab-keys", "") == "1" {
+        use gtk::gdk::keys::constants::{_3, Escape, l, t, Tab, w};
+        let app2 = Rc::clone(&app);
+        glib::MainContext::default().spawn_local(async move {
+            let sleep = |d: u64| glib::timeout_future(std::time::Duration::from_secs(d));
+            sleep(2).await; // show_all + realize (run() already called)
+            let ctrl = gtk::gdk::ModifierType::CONTROL_MASK.bits();
+            let alt = gtk::gdk::ModifierType::MOD1_MASK.bits();
+            let mut pass = true;
+            let check = |name: &str, ok: bool, pass: &mut bool| {
+                println!("[lab-keys] {name}: {}", if ok { "PASS" } else { "FAIL" });
+                if !ok {
+                    *pass = false;
+                }
+            };
+            let act = |kv: u32, m: u32| {
+                app2.handle_key_action(app::map_key(kv, m).expect("key must map"));
+            };
+
+            // Ctrl+T twice -> two new tabs.
+            let n0 = app2.tab_ids().len();
+            act(*t, ctrl);
+            sleep(1).await;
+            act(*t, ctrl);
+            sleep(1).await;
+            check(
+                "ctrl+t x2 adds 2 tabs",
+                app2.tab_ids().len() == n0 + 2,
+                &mut pass,
+            );
+
+            // Ctrl+Tab from the last page wraps to page 0.
+            act(*Tab, ctrl);
+            sleep(1).await;
+            check(
+                "ctrl+tab wraps to page 0",
+                app2.current_page_num() == Some(0),
+                &mut pass,
+            );
+
+            // Alt+3 jumps to page 2 (1-based).
+            act(*_3, alt);
+            sleep(1).await;
+            check(
+                "alt+3 focuses page 2",
+                app2.current_page_num() == Some(2),
+                &mut pass,
+            );
+
+            // Ctrl+W closes the focused tab.
+            let n1 = app2.tab_ids().len();
+            act(*w, ctrl);
+            sleep(1).await;
+            check(
+                "ctrl+w closes tab",
+                app2.tab_ids().len() == n1 - 1,
+                &mut pass,
+            );
+
+            // Ctrl+L shows the url bar; Escape hides it again.
+            act(*l, ctrl);
+            sleep(1).await;
+            check(
+                "ctrl+l shows url bar",
+                gtk::prelude::WidgetExt::is_visible(&app2.url_bar),
+                &mut pass,
+            );
+            act(*Escape, 0);
+            sleep(1).await;
+            check(
+                "escape hides url bar",
+                !gtk::prelude::WidgetExt::is_visible(&app2.url_bar),
+                &mut pass,
+            );
+
+            println!("[lab-keys] SUMMARY: {}", if pass { "PASS" } else { "FAIL" });
+            gtk::main_quit();
+            glib::ControlFlow::Break
+        });
+    }
+
+    eprintln!(
         "[app] started: config={} suspend_after_ms={suspend_after_ms} max_live={max_live}",
         cfg_path
             .as_deref()

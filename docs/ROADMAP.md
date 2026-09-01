@@ -151,8 +151,22 @@ building anything else.
 
 ## Phase 4 — Daily-driver polish (2 weeks)
 
-- [ ] 4.1 Keyboard-driven: Ctrl+T/W/Tab/L, Alt+1..9, `gi`-style quick
+- [x] 4.1 Keyboard-driven: Ctrl+T/W/Tab/L, Alt+1..9, `gi`-style quick
       switcher (rofi-friendly: expose `--tab-list` CLI printing JSON).
+      DONE 2026-09-02 — map_key() pure keymap + handle_key_action dispatch
+      (unit-tested: 6 keymap tests, suite 30/30, clippy clean). --lab-keys
+      drives the SAME dispatch on a live app: 6/6 PASS (ctrl+t x2 adds 2,
+      ctrl+tab wraps to page 0, alt+3 focuses page 2, ctrl+w closes,
+      ctrl+l shows bar, escape hides). --tab-list: widget-free JSON lines
+      {id,page,title,url,live} on pure stdout (all app logs moved to
+      stderr); `mmbrowser --tab-list 1 | jq -e .` parses; switching =
+      Ctrl+Tab/Alt+N, rofi reads --tab-list. Bugs found & fixed by labs:
+      seeded-tab focus never set (switch_page fired before page_to_id was
+      populated and final set_current_page was a no-op -> Ctrl+L dead on
+      tab 1; open_tab now sets focus + touch_focus explicitly), GTK3 page
+      appended after show_all invisible (show_all page+label before
+      select), RefCell borrow-scope hardening (close_tab/commit_url_bar/
+      switch_page), wire_history now on every view incl. resume-rebuilt.
 - [ ] 4.2 Adblock: ship one compiled content-filter set (EasyList CSS),
       load via UserContentFilterStore at startup. Verify: ads blocked on
       3 test sites + mem_probe delta vs no-filter (expect ~0, filters live
