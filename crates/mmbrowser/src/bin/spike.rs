@@ -12,7 +12,10 @@
 use std::time::Duration;
 
 use gtk::prelude::*;
-use webkit2gtk::{gio, glib, LoadEvent, SnapshotOptions, SnapshotRegion, WebViewExt};
+use webkit2gtk::{
+    gio, glib, CacheModel, LoadEvent, SnapshotOptions, SnapshotRegion, WebContext, WebContextExt,
+    WebViewExt,
+};
 
 fn rss_kb_self() -> u64 {
     let s = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
@@ -24,12 +27,15 @@ fn rss_kb_self() -> u64 {
     0
 }
 
-/// (count, total_kb) of WebKit web processes currently alive.
-fn web_processes() -> (usize, u64) {
+/// (count, total_rss_kb, total_pss_kb) of WebKit web processes currently alive.
+/// PSS counts shared pages fairly (split between sharers) — the honest metric
+/// for marginal per-tab cost. RSS is what the process maps, not what it owns.
+fn web_processes() -> (usize, u64, u64) {
     let mut count = 0usize;
-    let mut total = 0u64;
+    let mut rss = 0u64;
+    let mut pss = 0u64;
     let Ok(entries) = std::fs::read_dir("/proc") else {
-        return (0, 0);
+        return (0, 0, 0);
     };
     for e in entries.flatten() {
         let name = e.file_name();
@@ -49,7 +55,19 @@ fn web_processes() -> (usize, u64) {
         if let Ok(status) = std::fs::read_to_string(format!("/proc/{pid}/status")) {
             for line in status.lines() {
                 if let Some(v) = line.strip_prefix("VmRSS:") {
-                    total += v
+                    rss += v
+                        .trim()
+                        .trim_end_matches(" kB")
+                        .trim()
+                        .parse::<u64>()
+                        .unwrap_or(0);
+                }
+            }
+        }
+        if let Ok(sm) = std::fs::read_to_string(format!("/proc/{pid}/smaps_rollup")) {
+            for line in sm.lines() {
+                if let Some(v) = line.strip_prefix("Pss:") {
+                    pss += v
                         .trim()
                         .trim_end_matches(" kB")
                         .trim()
@@ -59,17 +77,17 @@ fn web_processes() -> (usize, u64) {
             }
         }
     }
-    (count, total)
+    (count, rss, pss)
 }
 
 fn report(tag: &str) {
-    let (n, web_kb) = web_processes();
+    let (n, web_rss, web_pss) = web_processes();
     let ui_kb = rss_kb_self();
     println!(
-        "[{tag}] web_processes={n} web_rss={} MB ui_rss={} MB TOTAL={} MB",
-        web_kb / 1024,
-        ui_kb / 1024,
-        (web_kb + ui_kb) / 1024
+        "[{tag}] web_processes={n} web_rss={} MB web_pss={} MB ui_rss={} MB",
+        web_rss / 1024,
+        web_pss / 1024,
+        ui_kb / 1024
     );
 }
 
@@ -87,6 +105,22 @@ fn main() {
     let url = arg("--url", "https://en.wikipedia.org/wiki/Browser_engine");
 
     gtk::init().expect("gtk init");
+
+    // --cache-model viewer|browser (default: browser = WebKit's own default).
+    // Must run BEFORE any WebView is realized so all views share the setting.
+    let model = arg("--cache-model", "browser");
+    let ctx = WebContext::default().expect("default web context");
+    match model.as_str() {
+        "viewer" => ctx.set_cache_model(CacheModel::DocumentViewer),
+        "browser" => ctx.set_cache_model(CacheModel::WebBrowser),
+        other => panic!("--cache-model must be viewer|browser, got {other}"),
+    }
+    println!(
+        "[cfg] cache_model={model} readback={:?} compositing_env={:?}",
+        ctx.cache_model(),
+        std::env::var("WEBKIT_DISABLE_COMPOSITING_MODE").ok()
+    );
+
     let window = gtk::Window::new(gtk::WindowType::Toplevel);
     window.set_default_size(1100, 720);
     window.set_title(&format!("mmb spike: {tabs} tabs"));

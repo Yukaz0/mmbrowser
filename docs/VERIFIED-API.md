@@ -69,3 +69,13 @@ Proven against the vendored sources in `~/.cargo/registry` + a real
 tab 2 → `web_processes=2 web_rss=470MB ui_rss=154MB`. -231MB, process died.
 Re-run as regression probe: `cargo run --bin spike -- --tabs 3` (20s, auto).
 
+## Memory-metric + knob facts (2026-09-01, release build, controlled A/B)
+| Fact | Evidence | Trap avoided |
+|---|---|---|
+| RSS double-counts shared libs (~150MB/process); PSS is the honest marginal-tab metric | 3-tab wiki: RSS 249/220/219 vs PSS 133/104/104 MB (smaps_rollup) | quoting 250MB/tab as real cost |
+| `set_cache_model(DocumentViewer)` — NO measurable memory effect on wiki workload | 4-cell A/B, readback-confirmed applied: PSS 342 (WebBrowser) vs 343 (DocumentViewer) MB | believing doc claims of cache savings without readback |
+| `WEBKIT_DISABLE_COMPOSITING_MODE=1` — NO measurable effect (earlier 7% "win" was run variance; RSS spread 640-690MB across runs) | same 4-cell A/B: RSS 639/641/641/639 | single-run comparisons |
+| Marginal cost tab ke-2+: ~104MB PSS heavy page, ~66MB light page; floor (empty-ish process) ~60MB | PSS samples above | promising <60MB/tab live |
+| `cache_model()` getter is `WebContextExt::cache_model` (no `get_` prefix) | auto/web_context.rs:253 | E0599 |
+
+
