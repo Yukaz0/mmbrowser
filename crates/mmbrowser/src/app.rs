@@ -321,6 +321,13 @@ impl BrowserApp {
                     _ => {}
                 }
             }
+            // Escape closes the url bar without navigating (no ctrl needed).
+            if ev.keyval() == gtk::gdk::keys::constants::Escape
+                && gtk::prelude::WidgetExt::is_visible(&me.url_bar)
+            {
+                me.url_bar.hide();
+                return glib::Propagation::Stop;
+            }
             glib::Propagation::Proceed
         });
 
@@ -366,7 +373,7 @@ impl BrowserApp {
         let label = gtk::Label::new(Some("loading"));
         let alive = Rc::new(std::cell::Cell::new(true));
         attach_crash_handler(&view, url, &alive);
-        wire_history(&view, Rc::clone(&self.store));
+        wire_history(&view, Rc::clone(&self.store), id);
 
         let stack = gtk::Stack::new();
         stack.set_vexpand(true);
@@ -447,6 +454,9 @@ impl BrowserApp {
     pub(crate) fn commit_url_bar(self: &Rc<Self>) {
         let raw = self.url_bar.text().trim().to_string();
         self.url_bar.hide();
+        if raw.is_empty() {
+            return; // empty commit = close the bar, never "search empty"
+        }
         // A picked completion row carries "title — url"; strip to the URL.
         // Plain typed text (no separator) passes through unchanged.
         let text = Self::url_from_row_text(&raw);
@@ -547,11 +557,24 @@ impl BrowserApp {
         drop(store);
 
         // 4. swap to SnapshotPane + destroy (web process exits -> RAM back)
-        let (stack, label, url_disp, alive) = {
+        let (stack, label, fallback_disp, alive) = {
             let tabs = self.tabs.borrow();
             let t = tabs.get(&id).unwrap();
-            (t.stack.clone(), t.label.clone(), t.url_display(), t.alive.clone())
+            (
+                t.stack.clone(),
+                t.label.clone(),
+                t.url_display(),
+                t.alive.clone(),
+            )
         };
+        // Label shows where the page actually is (row URL follows the last
+        // COMMITTED page via wire_history), not where the tab was opened.
+        let url_disp = self
+            .store
+            .borrow()
+            .get(id)
+            .map(|r| row_url_display(&r.url))
+            .unwrap_or(fallback_disp);
         label.set_text(&format!("~{url_disp}"));
 
         let sus = snapshot_pane(&snap_path);
@@ -587,18 +610,23 @@ impl BrowserApp {
                 _ => return,
             }
         }
-        let (stack, label, url, pending) = {
+        let (stack, label, pending, fallback_url) = {
             let tabs = self.tabs.borrow();
             let t = tabs.get(&id).unwrap();
             (
                 t.stack.clone(),
                 t.label.clone(),
-                t.url.clone(),
                 Rc::clone(&t.pending_scroll),
+                t.url.clone(),
             )
         };
         let row = self.store.borrow().get(id).ok();
-        let scroll_y = row.map(|r| r.scroll_y).unwrap_or(0);
+        // The row URL is the fresh one: wire_history rewrites it on every
+        // COMMITTED, so a resume after in-page navigation loads where the
+        // user IS. fallback_url only covers a missing row (defensive).
+        let (url, scroll_y) = row
+            .map(|r| (r.url, r.scroll_y))
+            .unwrap_or((fallback_url, 0));
 
         let view = webkit2gtk::WebView::new();
         let alive = Rc::new(std::cell::Cell::new(true));
@@ -691,14 +719,20 @@ impl Tab {
 /// <title> later arrives, backfill it. about:blank and crash error pages
 /// (load_html) are excluded. Scroll-restore zeroing for fresh navigations
 /// lives on Tab.pending_scroll (see commit_url_bar / resume), not here.
-fn wire_history(view: &webkit2gtk::WebView, store: Rc<RefCell<Store>>) {
+fn wire_history(view: &webkit2gtk::WebView, store: Rc<RefCell<Store>>, id: i64) {
     {
         let store = Rc::clone(&store);
         view.connect_load_changed(move |v, ev| {
             if ev == LoadEvent::Committed {
                 if let Some(uri) = v.uri() {
                     if uri.starts_with("http") {
-                        store.borrow_mut().record_history(&uri, None, now_ms()).ok();
+                        let mut s = store.borrow_mut();
+                        s.record_history(&uri, None, now_ms()).ok();
+                        // AUDIT FIX (3.x): the tab row URL follows the last
+                        // committed page. Without this, an in-page link
+                        // click + suspend + relaunch resurrects the tab at
+                        // the URL it OPENED with, not where the user was.
+                        s.set_url(id, &uri).ok();
                     }
                 }
             }
