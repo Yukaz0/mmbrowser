@@ -9,17 +9,20 @@ Rule: a task is NOT done until its verification command produced real output.
 
 ## Phase 0 — Toolchain bootstrap (blocking, ~1 evening)
 
-- [ ] 0.1 Install Rust via rustup (minimal profile, stable).
-      **Owner consent required** (installs to ~/.cargo, modifies ~/.profile).
-      Verify: `cargo --version` prints 1.8x+.
-- [ ] 0.2 `cargo new crates/mmbrowser` + workspace files.
-      Verify: `cargo build` succeeds with empty main.
-- [ ] 0.3 Add pinned deps (see DEPENDENCIES.md): gtk 0.18, webkit2gtk 2.0,
-      rusqlite 0.40 (bundled), toml, dirs.
-      Verify: `cargo tree` shows them; `cargo build` links against system
-      webkit2gtk-4.1 (check: `ldd target/debug/mmbrowser | grep webkit`).
-- [ ] 0.4 `scripts/mem_probe.sh` exists and prints RSS of running browser.
-      Verify: run against Brave, sanity-check numbers vs `brave://memory`.
+- [x] 0.1 Install Rust via rustup (minimal profile, stable). DONE 2026-09-01
+      (owner consented). Verify: `cargo --version` → `cargo 1.98.0 (797e8a9bc
+      2026-08-05)`; PATH works in fish login shell too.
+- [x] 0.2 `cargo new crates/mmbrowser` + workspace files. DONE —
+      `cargo build` succeeds (empty main compiled).
+- [x] 0.3 Add pinned deps (see DEPENDENCIES.md): gtk 0.18 (feature v3_24),
+      webkit2gtk 2.0 (feature v2_40), rusqlite 0.40 (bundled), toml, dirs,
+      serde, thiserror. DONE — link-check binary printed
+      `link-ok: gtk 3.24.52 / webkit2gtk-4.1` and
+      `ldd` shows libwebkit2gtk-4.1.so.0, libgtk-3.so.0, libsoup-3.0.so.0
+      from /usr/lib. Crate-API gotchas recorded in VERIFIED-API.md.
+- [x] 0.4 `scripts/mem_probe.sh` exists and prints RSS of running browser.
+      DONE — verified: baseline Brave run printed `TOTAL: 2930 MB`;
+      ad-hoc tests (empty pattern, sum consistency, default args) all pass.
 - **Stop condition:** build fails on system libs → resolve package deps
   before ANY feature work. Do not "work around" with stubs.
 

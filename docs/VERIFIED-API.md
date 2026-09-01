@@ -45,3 +45,18 @@ state (URL/scroll/snapshot) persisted.** WebKitGTK's web process exits when
 its last view is destroyed (MULTIPLE_SECONDARY_PROCESSES), which is how RAM
 actually returns to the OS — verified behavior to re-confirm in Phase 1
 spike (ROADMAP task 1.4).
+
+## Rust crate API facts (verified by compiling, 2026-09-01)
+
+Proven against the vendored sources in `~/.cargo/registry` + a real
+`cargo build` (link-check binary printed `link-ok: gtk 3.24.52`):
+
+| Fact | Location | Trap it avoids |
+|---|---|---|
+| `webkit2gtk` 2.0 has NO `prelude` module; traits re-exported at crate root: `use webkit2gtk::{WebContextExt, WebViewExt};` | webkit2gtk-2.0.2/src/lib.rs:39 | `use webkit2gtk::prelude::*` = E0603/E0432 |
+| `auto` module is private — never write `webkit2gtk::auto::traits::` | lib.rs | E0603 |
+| `WebView::with_context(&ctx)` exists; `WebView::builder().context()` does NOT satisfy trait bounds | auto/web_view.rs:76 | builder pattern from webkitgtk-6.0 tutorials |
+| gtk 0.18 version fns are `gtk::major_version()` etc., NOT `get_major_version()` | gtk-0.18.2/src/auto/functions.rs:336 | gtk4-style names |
+| gtk crate feature is `v3_24` (no `v3_22`) | gtk-0.18.2/Cargo.toml | resolver error at first build |
+| webkit2gtk 2.0.2 depends on `gtk ^0.18.0` — compatible pin, no duplicate gtk | its Cargo.toml | two-gtk-versions link disaster |
+

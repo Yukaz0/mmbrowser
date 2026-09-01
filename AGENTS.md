@@ -26,7 +26,7 @@ Goal: 10+ open tabs while active RAM stays ~350–500MB by treating tabs as
 
 | Component | Choice | Verified on this machine |
 |---|---|---|
-| Language | Rust (stable, minimal profile) | NOT yet installed — needs owner consent |
+| Language | Rust (stable, minimal profile) | installed: cargo 1.98.0 (2026-09-01) |
 | GUI | `gtk` crate 0.18.x (GTK3) | gtk+-3.0 3.24.52 present |
 | Engine | `webkit2gtk` crate 2.0.x ↔ system webkit2gtk-4.1 | 2.52.6 installed |
 | State | `rusqlite` 0.40.x (bundled) | n/a |

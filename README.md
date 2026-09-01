@@ -11,4 +11,5 @@ vs >1GB in Brave with memory-saver on.
 - Facts the code may rely on: `docs/VERIFIED-API.md` (grep-proven, not remembered)
 - Why choices are choices: `docs/DECISIONS.md`
 
-Status: Phase 0 (toolchain) pending. Engine: WebKitGTK (system). Language: Rust.
+Status: Phase 0 done (toolchain + link check verified). Next: Phase 1 spike — prove destroying a view returns RAM (task 1.4).
+Engine: WebKitGTK (system). Language: Rust.
