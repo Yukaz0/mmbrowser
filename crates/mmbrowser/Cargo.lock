@@ -561,6 +561,7 @@ dependencies = [
 name = "mmbrowser"
 version = "0.1.0"
 dependencies = [
+ "cairo-rs",
  "dirs",
  "gtk",
  "rusqlite",

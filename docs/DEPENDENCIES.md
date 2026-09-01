@@ -10,6 +10,7 @@
 | dirs | 6 | XDG paths | manual env parsing |
 | toml + serde | 0.9 / 1 | config | — |
 | thiserror | 2 | error plumbing | anyhow — library-style error needed in store/scheduler |
+| cairo-rs | 0.18 (feature png) | snapshot Surface -> PNG file (Phase 1 spike 1.5); version MUST equal gtk 0.18's transitive cairo (0.18.5) so cargo unifies to one crate | write own FFI to cairo_surface_write_to_png — pointless |
 
 ## System packages (already present — do NOT reinstall/upgrade casually)
 

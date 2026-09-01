@@ -13,3 +13,4 @@ dirs = "6"
 toml = "0.9"
 serde = { version = "1", features = ["derive"] }
 thiserror = "2"
+cairo = { package = "cairo-rs", version = "0.18", features = ["png"] }

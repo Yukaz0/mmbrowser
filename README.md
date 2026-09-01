@@ -11,5 +11,6 @@ vs >1GB in Brave with memory-saver on.
 - Facts the code may rely on: `docs/VERIFIED-API.md` (grep-proven, not remembered)
 - Why choices are choices: `docs/DECISIONS.md`
 
-Status: Phase 0 done (toolchain + link check verified). Next: Phase 1 spike — prove destroying a view returns RAM (task 1.4).
+Status: Phase 0-1 done. Spike PASS: destroy-view returns -231MB/tab (D6).
+Next: Phase 2 — scheduler + real suspend/resume.
 Engine: WebKitGTK (system). Language: Rust.

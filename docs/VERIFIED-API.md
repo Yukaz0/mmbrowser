@@ -59,4 +59,13 @@ Proven against the vendored sources in `~/.cargo/registry` + a real
 | gtk 0.18 version fns are `gtk::major_version()` etc., NOT `get_major_version()` | gtk-0.18.2/src/auto/functions.rs:336 | gtk4-style names |
 | gtk crate feature is `v3_24` (no `v3_22`) | gtk-0.18.2/Cargo.toml | resolver error at first build |
 | webkit2gtk 2.0.2 depends on `gtk ^0.18.0` — compatible pin, no duplicate gtk | its Cargo.toml | two-gtk-versions link disaster |
+| snapshot method is `view.snapshot(SnapshotRegion::Visible, SnapshotOptions::NONE, None::<&gio::Cancellable>, cb)` — NOT `get_snapshot`; `gio`/`glib` reachable via `webkit2gtk::{gio, glib}` re-exports | auto/web_view.rs:1125, lib.rs:8-9 | C-name from header; missing-crate import error |
+| cairo `Surface::write_to_png(&self, &mut W)` gated behind cairo-rs feature `png`; cairo-rs 0.18.5 unifies with gtk's transitive dep (verified `cargo tree -i cairo-rs`) | cairo-rs-0.18.5/src/surface_png.rs:117-125 | E0599 "no method write_to_png" |
+| `gtk::ApplicationWindow::new` requires a real app (`new::<&Application>`); standalone spike uses `gtk::Window::new(Toplevel)` | gtk-0.18.2/src/application_window.rs:12 | E0308 with None |
+| `WidgetExtManual::destroy` is `unsafe` in gtk 0.18 | compile-proven | E0133 |
+
+## Spike result (task 1.4, 2026-09-01): destroy-view returns RAM — PASS
+3 Wikipedia tabs: `web_processes=3 web_rss=701MB ui_rss=153MB` → destroy
+tab 2 → `web_processes=2 web_rss=470MB ui_rss=154MB`. -231MB, process died.
+Re-run as regression probe: `cargo run --bin spike -- --tabs 3` (20s, auto).
 

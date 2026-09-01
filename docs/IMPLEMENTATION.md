@@ -143,7 +143,7 @@ so eviction logic is unit-tested without any GTK/WebKit runtime.
 
 | Risk | Mitigation |
 |---|---|
-| Web process may linger after last view destroyed (pool reuse) | Phase-1 spike 1.4 measures it; if it lingers, `webkit_web_context` has no public kill → fallback: accept + document, or file upstream issue. This is the project's #1 unknown. |
+| ~~Web process may linger after last view destroyed~~ | **RESOLVED by spike 1.4 (D6): process dies, -231MB measured.** spike.rs kept as regression probe for WebKit upgrades. |
 | Snapshot of very tall pages = huge PNG | Cap snapshot to viewport size (default options already do viewport-only). |
 | run_javascript on hung page blocks suspend | 2s timeout, suspend anyway (§3). |
 | Sites that detect reload (session loss) | keep-alive checkbox per tab; user decides. |

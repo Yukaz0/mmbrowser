@@ -1,5 +1,13 @@
 # DECISIONS — architecture decision records (newest first)
 
+## D6 — Spike result: destroy-view suspend CONFIRMED (2026-09-01)
+Measured on this machine (3 tabs Wikipedia, destroy one): web RSS
+701→470 MB, process count 3→2, UI process flat. The web process dies with
+its view and RAM returns — no pooled-process lingering despite the header
+caveat "allowing some of them to share a process". D3 architecture stands.
+Spike code kept at src/bin/spike.rs as regression probe (re-run after any
+WebKit system upgrade: `cargo run --bin spike -- --tabs 3`).
+
 ## D5 — State store: SQLite via rusqlite (bundled)
 **Why:** tab graph + snapshot metadata + keep-alive flags are relational and
 need crash-safe writes. `bundled` feature avoids system sqlite dev headers.
