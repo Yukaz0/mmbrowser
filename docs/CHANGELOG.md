@@ -1,5 +1,18 @@
 # CHANGELOG — mmbrowser
 
+## Phase 3.2 — config.toml (2026-09-01)
+
+- New `src/config.rs`: parses `$XDG_CONFIG_HOME/mmbrowser/config.toml`
+  (max_live_tabs, suspend_after_secs, restore_mode, adblock). Pure
+  `parse_str` returns (Config, warnings) — unit-testable; `load()` prints
+  warnings to stderr. Missing file = silent defaults; unknown key / wrong
+  type / out-of-range / invalid TOML = warn + default for that key, never
+  a panic. restore_mode "last-session"/"empty" parse but warn as not
+  implemented (Snapshots is the only wired mode).
+- Layering: config file < CLI flags (`--max-live`, `--suspend-after`
+  override the file when given) so labs keep working unchanged.
+- Startup log now prints the config path actually used.
+
 ## Phase 3.1 — session restore (2026-09-01)
 
 - Startup rebuilds the tab strip from the DB as suspended SnapshotPanes

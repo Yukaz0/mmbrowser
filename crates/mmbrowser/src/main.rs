@@ -5,6 +5,7 @@ use std::rc::Rc;
 use webkit2gtk::{glib, WebViewExt};
 
 pub mod app;
+pub mod config;
 pub mod procstat;
 pub mod scheduler;
 pub mod store;
@@ -36,9 +37,22 @@ fn main() {
         );
     }
 
-    // Config: suspend_after_secs (default 90), max_live_tabs (default 5).
-    let suspend_after_ms: i64 = util::arg("--suspend-after", "90").parse().unwrap_or(90) * 1000;
-    let max_live: usize = util::arg("--max-live", "5").parse().unwrap_or(5);
+    // Config layering (§6): file < CLI override (labs rely on --max-live /
+    // --suspend-after beating config.toml). CLI still wins when present.
+    let cfg_path = dirs::config_dir().map(|d| d.join("mmbrowser/config.toml"));
+    let file_cfg = config::Config::load();
+    let cli_suspend: i64 = util::arg("--suspend-after", "").parse().unwrap_or(0);
+    let cli_max_live: usize = util::arg("--max-live", "").parse().unwrap_or(0);
+    let suspend_after_ms: i64 = if cli_suspend > 0 {
+        cli_suspend * 1000
+    } else {
+        file_cfg.suspend_after_secs * 1000
+    };
+    let max_live: usize = if cli_max_live > 0 {
+        cli_max_live
+    } else {
+        file_cfg.max_live_tabs
+    };
     let cfg = scheduler::SchedCfg { suspend_after_ms, max_live };
 
     let snap_dir = app::BrowserApp::default_snap_dir();
@@ -90,6 +104,12 @@ fn main() {
         });
     }
 
-    println!("[app] started: tabs={tabs} suspend_after_ms={suspend_after_ms} max_live={max_live}");
+    println!(
+        "[app] started: config={} suspend_after_ms={suspend_after_ms} max_live={max_live}",
+        cfg_path
+            .as_deref()
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|| "(no config dir)".into())
+    );
     app.run();
 }

@@ -123,6 +123,13 @@ restore_mode = "snapshots"   # snapshots | last-session | empty
 adblock = true
 ```
 
+Loading (Phase 3.2): missing file = silent defaults (first run). Unknown
+key, wrong type, out-of-range value, or invalid TOML = `[config]` warning
+on stderr and the default for that key — a bad config never takes the
+browser down. Layering: file < CLI flag (`--max-live` / `--suspend-after`
+override the file; labs depend on this). Unknown keys are reported, not
+dropped silently, so typos surface.
+
 ## 7. Crate layout
 
 ```

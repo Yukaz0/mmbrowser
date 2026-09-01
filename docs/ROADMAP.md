@@ -110,8 +110,16 @@ building anything else.
       count as a user click. Side fix found by regression: scroll restore
       moved COMMITTED -> FINISHED (cold Wikipedia clamped 1500->577 before;
       now 1500->1500 delta 0px).
-- [ ] 3.2 config.toml §6 loading + validation (unknown key = warn, not
+- [x] 3.2 config.toml §6 loading + validation (unknown key = warn, not
       panic). Verify: `cargo test config::` + launch with garbage config.
+      DONE 2026-09-01 — 7 unit tests (`cargo test config::`, suite 24/24).
+      Smoke (isolated XDG): garbage file `max_live_tabs = "six"` +
+      `bogus_key` -> `[config] unknown key 'bogus_key' ignored`,
+      `[config] max_live_tabs must be an integer; using 6`, valid key still
+      applied (suspend_after_secs=45), exit 0. Layering verified: file
+      only -> 30000/3; CLI flags beat file -> 7000/8; no file -> defaults
+      90000/6. Behaviour lab: max_live_tabs=1 + suspend_after_secs=3 ->
+      1 `[suspend]` event, DB SUM(live)=1 (focused tab holds the budget).
 - [ ] 3.3 History table populated on COMMITTED loads; `Ctrl+L` typeahead
       from history. Verify: manual smoke.
 - [ ] 3.4 Crash-recovery: SIGKILL mid-suspend (worst timing: after
