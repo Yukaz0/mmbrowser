@@ -11,6 +11,8 @@
 | toml + serde | 0.9 / 1 | config | — |
 | thiserror | 2 | error plumbing | anyhow — library-style error needed in store/scheduler |
 | cairo-rs | 0.18 (feature png) | snapshot Surface -> PNG file (Phase 1 spike 1.5); version MUST equal gtk 0.18's transitive cairo (0.18.5) so cargo unifies to one crate | write own FFI to cairo_surface_write_to_png — pointless |
+| javascriptcore-rs | 1.1 (alias `javascriptcore`) | read the value returned by `evaluate_javascript`/`run_javascript` (Phase 2.3 scroll capture via `window.scrollY`). BOTH async callbacks hand back a `javascriptcore::Value`; `to_double`/`to_str` are `ValueExt` trait methods, unreachable without the crate. Already a transitive dep of webkit2gtk 2.0.2 (unified to 1.1.2) so adds no new compiled code. | "use run_javascript strings instead" (old DEPENDENCIES line) — WRONG: run_javascript also returns javascriptcore::ValueRef (javascript_result.rs:41), so it needs the crate too. |
+| futures-util | 0.3 | `FutureExt::timeout()` to bound the per-capture 2s timeout in the suspend path (IMPLEMENTATION.md §3: timeout capture, never leak a process). `glib::timeout_future` only sleeps — it cannot race a future. Already a transitive dep of glib/gio (unified to 0.3.34) so no new compiled code. | `tokio::time::timeout` — tokio on a GTK main loop is a known footgun (D). |
 
 ## System packages (already present — do NOT reinstall/upgrade casually)
 
@@ -19,7 +21,6 @@
 
 ## Deliberately absent
 
-- JavaScriptCore crate (use run_javascript strings instead)
 - any async runtime (tokio etc.) — glib main loop is the runtime; adding
   tokio to a GTK app is a known footgun (thread-safety violations).
 - chromium/CEF — 300MB+ baseline, defeats D0.

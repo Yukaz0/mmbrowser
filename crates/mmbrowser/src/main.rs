@@ -1,26 +1,92 @@
 // webkit2gtk 2.0 has no `prelude` module; traits re-export at crate root
 // (verified against vendored source, lib.rs:39).
-use webkit2gtk::WebViewExt;
+use std::rc::Rc;
 
+use webkit2gtk::{glib, WebViewExt};
+
+pub mod app;
+pub mod procstat;
 pub mod scheduler;
 pub mod store;
 
+mod util {
+    /// Read a CLI arg that has a value (`--key value`), or a default.
+    pub fn arg(flag: &str, default: &str) -> String {
+        let a: Vec<String> = std::env::args().collect();
+        a.iter()
+            .position(|x| x == flag)
+            .and_then(|i| a.get(i + 1))
+            .cloned()
+            .unwrap_or(default.into())
+    }
+}
+
 fn main() {
-    // Phase 0.3 link check: exercise gtk + webkit2gtk symbols so the linker
-    // must resolve against system webkit2gtk-4.1 / gtk-3. Real UI arrives in
-    // Phase 1.1.
-    //
-    // NOTE: no set_process_model() call. Since WebKitGTK 2.40 one web process
-    // per WebView is the DEFAULT (the whole ProcessModel API is deprecated);
-    // our system runs 2.52, so crash isolation + per-tab process death come
-    // for free. See docs/VERIFIED-API.md.
+    // Keep the Phase 0 link-check line for the smoke test, then hand over to
+    // the real app.
     gtk::init().expect("gtk init");
-    let view = webkit2gtk::WebView::new();
-    let _ = view.uri();
-    println!(
-        "link-ok: gtk {}.{}.{} / webkit2gtk-4.1",
-        gtk::major_version(),
-        gtk::minor_version(),
-        gtk::micro_version()
-    );
+    {
+        let v = webkit2gtk::WebView::new();
+        let _ = v.uri();
+        println!(
+            "link-ok: gtk {}.{}.{} / webkit2gtk-4.1",
+            gtk::major_version(),
+            gtk::minor_version(),
+            gtk::micro_version()
+        );
+    }
+
+    // Config: suspend_after_secs (default 90), max_live_tabs (default 5).
+    let suspend_after_ms: i64 = util::arg("--suspend-after", "90").parse().unwrap_or(90) * 1000;
+    let max_live: usize = util::arg("--max-live", "5").parse().unwrap_or(5);
+    let cfg = scheduler::SchedCfg { suspend_after_ms, max_live };
+
+    let snap_dir = app::BrowserApp::default_snap_dir();
+    let app = app::BrowserApp::new(cfg, snap_dir).expect("open store");
+
+    // Seed tabs from `--tabs N --url U [--url2 U2]` (default single
+    // about:blank). The lab/test path relies on seeding N tabs then letting
+    // the tick suspend the idle ones after suspend_after_ms. `--url2` is for
+    // the 2.4 resume lab: tab A loads a long page, tab B stays blank.
+    let tabs: usize = util::arg("--tabs", "1").parse().unwrap_or(1);
+    let url = util::arg("--url", "about:blank");
+    let url2 = util::arg("--url2", &url);
+    for i in 0..tabs {
+        app.open_tab(if i == 0 { &url } else { &url2 });
+    }
+
+    // `--run-for SECS` quits deterministically (needed for automated mem test
+    // without a loop waiting on a human to close the window).
+    let run_for: u64 = util::arg("--run-for", "0").parse().unwrap_or(0);
+    if run_for > 0 {
+        gtk::glib::timeout_add_local(std::time::Duration::from_secs(run_for), || {
+            gtk::main_quit();
+            glib::ControlFlow::Break
+        });
+    }
+
+    // `--lab-resume` — Phase 2.4 acceptance: scroll a long page to Y, let the
+    // scheduler suspend it, resume via the normal switch_page path, read
+    // scrollY back. Prints LAB-PASS/LAB-FAIL with the measured delta.
+    if util::arg("--lab-resume", "") == "1" {
+        let app2 = Rc::clone(&app);
+        glib::MainContext::default().spawn_local(async move {
+            let ids = app2.tab_ids(); // [A=long page, B=blank]
+            let (a, _b) = (ids[0], ids[1]);
+            let sleep = |d: u64| glib::timeout_future(std::time::Duration::from_secs(d));
+            sleep(6).await; // let A finish loading
+            app2.eval_probe(a, "window.scrollTo(0,1500); String(window.scrollY)", "A.set-scroll").await;
+            app2.focus_tab(_b); // A goes idle -> scheduler will suspend it
+            sleep(18).await; // suspend_after + tick margin
+            app2.eval_probe(a, "String(window.scrollY)", "A.suspended-check").await;
+            app2.focus_tab(a); // switch_page -> resume()
+            sleep(10).await; // reload + COMMITTED + scrollTo
+            app2.eval_probe(a, "String(window.scrollY)", "A.after-resume").await;
+            gtk::main_quit();
+            glib::ControlFlow::Break
+        });
+    }
+
+    println!("[app] started: tabs={tabs} suspend_after_ms={suspend_after_ms} max_live={max_live}");
+    app.run();
 }

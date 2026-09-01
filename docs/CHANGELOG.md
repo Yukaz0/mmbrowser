@@ -1,0 +1,35 @@
+# CHANGELOG — mmbrowser
+
+## Phase 2.3–2.4 — real suspend/resume (2026-09-01)
+
+- `app.rs`: BrowserApp — notebook pages are `gtk::Stack` (live view XOR
+  snapshot pane, invariant I4). Scheduler tick (5s) drives the §3 suspend
+  path: capture scrollY+title via `evaluate_javascript_future` (2s timeout),
+  snapshot to PNG, persist row (live=0), destroy view. Lab: 4 tabs -> 1 web
+  process, TOTAL 413 MB (mem_probe), 3 PNGs + DB rows verified.
+- Resume path (§3): switching to a suspended tab loads a fresh view;
+  on `load-changed == COMMITTED` restores scroll via JS, skipped when the
+  URL has a `#fragment` (WebKit restores anchors itself). Lab: scrollY
+  1500 -> suspend -> resume -> 1500 (delta 0px, target ±50px).
+- `procstat.rs`: /proc PSS/RSS readers for the in-app memory log.
+- New deps (see DEPENDENCIES.md): javascriptcore-rs 1.1, futures-util 0.3
+  (both unify with existing transitive deps — no new compiled code).
+- Lab hooks in main.rs: `--tabs/--url/--url2/--suspend-after/--max-live/
+  --run-for/--lab-resume`.
+- API gotchas recorded in VERIFIED-API.md (Option<Result<..>> folding).
+
+## Phase 2.1–2.2 — store + scheduler (2026-09-01)
+
+- `store.rs`: rusqlite WAL, tabs/history schema (§5), 8 tests.
+- `scheduler.rs`: pure `decide(&[TabMeta], now, cfg)`, invariants I1–I3,
+  9 tests. I2/I3 > I1 precedence documented.
+
+## Phase 1 — spike (2026-09-01)
+
+- Destroy-view returns RAM: web RSS 701->470 MB, procs 3->2. Green-lit.
+- Snapshot -> PNG proven. PSS added as honest per-tab metric.
+
+## Phase 0 — toolchain (2026-09-01)
+
+- Rust + workspace scaffold, pinned deps link-checked vs system
+  webkit2gtk-4.1 / gtk 3.24.52. `scripts/mem_probe.sh`.

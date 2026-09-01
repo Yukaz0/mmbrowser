@@ -62,6 +62,8 @@ Proven against the vendored sources in `~/.cargo/registry` + a real
 | snapshot method is `view.snapshot(SnapshotRegion::Visible, SnapshotOptions::NONE, None::<&gio::Cancellable>, cb)` — NOT `get_snapshot`; `gio`/`glib` reachable via `webkit2gtk::{gio, glib}` re-exports | auto/web_view.rs:1125, lib.rs:8-9 | C-name from header; missing-crate import error |
 | cairo `Surface::write_to_png(&self, &mut W)` gated behind cairo-rs feature `png`; cairo-rs 0.18.5 unifies with gtk's transitive dep (verified `cargo tree -i cairo-rs`) | cairo-rs-0.18.5/src/surface_png.rs:117-125 | E0599 "no method write_to_png" |
 | `gtk::ApplicationWindow::new` requires a real app (`new::<&Application>`); standalone spike uses `gtk::Window::new(Toplevel)` | gtk-0.18.2/src/application_window.rs:12 | E0308 with None |
+| `view.evaluate_javascript_future(script, world_name, source_uri)` -> `Future<Output = Result<javascriptcore::Value, glib::Error>>` (3 args, NOT 5 like the C fn); `view.snapshot_future(region, options)` -> `Future<Result<cairo::Surface, Error>>`; both resolve to Result, so racing them with `glib::timeout_future` yields `Option<Result<..>>` — fold with `res?.ok()?` | webkit2gtk-2.0.2/src/auto/web_view.rs:849,1175 | E0599 `flatten`/`to_str` on Result (hit in 2.3) |
+| `connect_load_changed(|view, LoadEvent|)` — match `LoadEvent::Committed` for the scroll-restore hook (resume path §3) | webkit2gtk-2.0.2/src/auto/web_view.rs:2287 | — |
 | `WidgetExtManual::destroy` is `unsafe` in gtk 0.18 | compile-proven | E0133 |
 
 ## Spike result (task 1.4, 2026-09-01): destroy-view returns RAM — PASS

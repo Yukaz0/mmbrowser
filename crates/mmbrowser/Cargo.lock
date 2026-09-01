@@ -563,7 +563,9 @@ version = "0.1.0"
 dependencies = [
  "cairo-rs",
  "dirs",
+ "futures-util",
  "gtk",
+ "javascriptcore-rs",
  "rusqlite",
  "serde",
  "thiserror 2.0.20",

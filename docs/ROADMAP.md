@@ -69,12 +69,20 @@ building anything else.
       all tabs keep-alive; cap=1; clock skew (last_focus in future).
       DONE 2026-09-01 — 9 tests green. Precedence decision I2/I3 > I1
       (pinned/focused tabs survive cap bust) documented in file header.
-- [ ] 2.3 Wire tick → suspend path §3 (capture JS state → snapshot → DB →
+- [x] 2.3 Wire tick → suspend path §3 (capture JS state → snapshot → DB →
       destroy → SnapshotPane). Verify: open 4 tabs, wait 90s, ps shows 1
       web process + RSS log from mem_probe before/after in commit.
-- [ ] 2.4 Resume path §3 incl. scroll restore + fragment guard.
+      DONE 2026-09-01 — lab run (4x example.com, --suspend-after 20):
+      `[t+30s] TOTAL: 413 MB (mmbrowser 174 + 1 web proc 167)`; log shows
+      `[suspend] tab 2/3/4 suspended`, DB rows live=0 + snapshot_path set,
+      3 PNGs (20 KB each) on disk. Exactly 1 web process remained.
+- [x] 2.4 Resume path §3 incl. scroll restore + fragment guard.
       Verify: on a long page (e.g. news), suspend mid-scroll, resume,
       scroll position within ±50px. Record screen or before/after shots.
+      DONE 2026-09-01 — `--lab-resume 1` on Wikipedia Rust page:
+      set scrollY=1500 → suspend (scroll persisted to DB) → resume via
+      switch_page → scrollY after resume = 1500 (delta 0px). Fragment
+      guard: JS scrollTo skipped when URL contains '#'.
 - [ ] 2.5 Crash-isolation check: `kill -9` a web process from terminal →
       UI must show error page in that tab only, other tabs unaffected.
       Verify: manual test logged; if UI process dies too → BUG P0, fix
