@@ -1,5 +1,16 @@
 # CHANGELOG — mmbrowser
 
+## Phase 3.4 — kill-loop crash recovery (2026-09-01)
+
+- Verified (no code change needed): suspend persists the DB row BEFORE
+  destroying the view, so the classic "killed between destroy and DB
+  write" window does not exist. The real worst case — SIGKILL before
+  mark_suspended — leaves live=1 rows, which the 3.1 restore normalizes
+  and restores from URL alone.
+- Scripted kill loop: 10x SIGKILL at 3-14s (pre- and post-suspend), same
+  DB across relaunches: no lost URLs, final relaunch restores all tabs as
+  suspended snapshots with zero auto-resume.
+
 ## Phase 3.3 — history + Ctrl+L typeahead (2026-09-01)
 
 - History table fills on every COMMITTED load (http only; about:blank and

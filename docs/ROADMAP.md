@@ -136,9 +136,18 @@ building anything else.
       from baked closure value to Tab.pending_scroll (one hook serves all
       navigations; fresh navigation zeroes it) — 2.4 regression still
       1500->1500 delta 0px cold.
-- [ ] 3.4 Crash-recovery: SIGKILL mid-suspend (worst timing: after
+- [x] 3.4 Crash-recovery: SIGKILL mid-suspend (worst timing: after
       destroy, before DB write) → relaunch → tab restored from URL alone.
       Verify: scripted kill loop (10 iterations), no lost URLs.
+      DONE 2026-09-01 — kill loop (isolated XDG): 10x `timeout -s KILL` at
+      3-14s across pre-suspend and post-suspend timing, relaunch on the
+      same DB each time. Every iteration: rows=3, url1=1, url2=2 (nothing
+      lost; live=1 leftovers normalized at restore per 3.1). Final relaunch
+      restored all 3 as suspended snapshots, no auto-resume, SUM(live)=0.
+      Structural note: suspend writes the DB row BEFORE destroying the
+      view, so the "after destroy, before DB write" window does not exist;
+      the worst real gap is "killed before mark_suspended" -> live=1 row ->
+      restored from URL alone (exactly what the loop exercises).
 
 ## Phase 4 — Daily-driver polish (2 weeks)
 
