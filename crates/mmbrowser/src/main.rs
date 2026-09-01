@@ -2,6 +2,7 @@
 // (verified against vendored source, lib.rs:39).
 use std::rc::Rc;
 
+use gtk::prelude::*; // EntryExt etc for the lab drivers
 use webkit2gtk::{glib, WebViewExt};
 
 pub mod app;
@@ -101,6 +102,23 @@ fn main() {
             app2.eval_probe(a, "String(window.scrollY)", "A.after-resume").await;
             gtk::main_quit();
             glib::ControlFlow::Break
+        });
+    }
+
+    // `--lab-urlbar` — Phase 3.3 acceptance: navigate tab A via the url bar
+    // commit path (typed domain -> https), then read back its URI. History
+    // rows are asserted via sqlite3 around the run.
+    if util::arg("--lab-urlbar", "") == "1" {
+        let app2 = Rc::clone(&app);
+        let ids = app2.tab_ids();
+        glib::MainContext::default().spawn_local(async move {
+            let sleep = |d: u64| glib::timeout_future(std::time::Duration::from_secs(d));
+            sleep(4).await; // tab 0 live; first COMMITTED row in history
+            app2.url_bar.set_text("en.wikipedia.org/wiki/WebKit");
+            app2.commit_url_bar(); // fresh navigation on a live tab
+            sleep(10).await; // load + COMMITTED + title
+            app2.eval_probe(ids[0], "window.location.href", "B.uri-after-commit").await;
+            gtk::main_quit();
         });
     }
 

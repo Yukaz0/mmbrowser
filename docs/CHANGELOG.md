@@ -1,5 +1,21 @@
 # CHANGELOG — mmbrowser
 
+## Phase 3.3 — history + Ctrl+L typeahead (2026-09-01)
+
+- History table fills on every COMMITTED load (http only; about:blank and
+  crash error pages excluded). <title> notify backfills the newest
+  title-less row for that URL (store.set_history_title).
+- Ctrl+L opens a url bar floating over the content (gtk::Overlay,
+  no_show_all): EntryCompletion typeahead over the 50 newest history rows
+  ("title — url" display). Enter or picking a row navigates the focused
+  tab: dotted/scheme text becomes https://, plain words search DDG.
+  Committing on a suspended tab rewrites the row URL (store.set_url) and
+  resumes from the new URL.
+- Scroll-restore refactor: Tab.pending_scroll replaces the baked-in
+  closure value — one load-changed hook serves every navigation, fresh
+  navigations zero it (fixes latent stale-scroll bug on in-tab navigation).
+- Lab driver --lab-urlbar for acceptance.
+
 ## Phase 3.2 — config.toml (2026-09-01)
 
 - New `src/config.rs`: parses `$XDG_CONFIG_HOME/mmbrowser/config.toml`

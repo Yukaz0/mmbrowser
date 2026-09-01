@@ -65,6 +65,10 @@ struct Tab {
     /// False once WE destroy the view (suspend/close) — stops the crash
     /// handler from painting an error page during an intentional teardown.
     alive: Rc<std::cell::Cell<bool>>,
+    /// Scroll position to restore on the NEXT load-changed=FINISHED, shared
+    /// with the view's load hook (set at resume; zeroed on fresh navigation
+    /// and after one use — see resume() and wire_history()).
+    pending_scroll: Rc<std::cell::Cell<i64>>,
 }
 
 pub struct BrowserApp {
@@ -83,6 +87,11 @@ pub struct BrowserApp {
     /// suspended thumbnails until the USER clicks one (Phase 3.1: zero
     /// network at startup).
     resume_armed: Rc<std::cell::Cell<bool>>,
+    /// Phase 3.3: Ctrl+L bar, floats over the content (gtk::Overlay).
+    /// pub(crate): the --lab-* acceptance drivers in main.rs commit it.
+    pub(crate) url_bar: gtk::Entry,
+    /// Its (model, completion), built once on first open.
+    url_completion: RefCell<Option<(gtk::ListStore, gtk::EntryCompletion)>>,
 }
 
 impl BrowserApp {
@@ -100,7 +109,27 @@ impl BrowserApp {
 
         let notebook = gtk::Notebook::new();
         notebook.set_scrollable(true);
-        window.add(&notebook);
+
+        // Phase 3.3: the Ctrl+L url bar floats at the top of the content
+        // area. Hidden until Ctrl+L; no_show_all keeps window.show_all()
+        // from revealing it, Escape/activation hide it again.
+        let overlay = gtk::Overlay::new();
+        overlay.add(&notebook);
+        let url_bar = gtk::Entry::new();
+        url_bar.set_placeholder_text(Some("search history or type a URL"));
+        url_bar.set_no_show_all(true);
+        overlay.add_overlay(&url_bar);
+        window.add(&overlay);
+
+        // Build model+completion NOW: connect_signals (later in new()) wires
+        // match_selected on it, so it must exist before the first Ctrl+L.
+        let url_completion_model = gtk::ListStore::new(&[glib::Type::STRING]);
+        let url_completion = gtk::EntryCompletion::new();
+        url_completion.set_model(Some(&url_completion_model));
+        url_completion.set_text_column(0);
+        url_completion.set_minimum_key_length(1);
+        url_completion.set_popup_completion(true);
+        url_bar.set_completion(Some(&url_completion));
 
         let app = Rc::new(Self {
             window,
@@ -112,6 +141,8 @@ impl BrowserApp {
             page_to_id: RefCell::new(HashMap::new()),
             focused: RefCell::new(None),
             resume_armed: Rc::new(std::cell::Cell::new(false)),
+            url_bar,
+            url_completion: RefCell::new(Some((url_completion_model, url_completion))),
         });
         // Phase 3.1: restore BEFORE connect_signals — appending pages fires
         // switch_page(-1 -> 0), and with signals live that would resume tab 1
@@ -166,6 +197,7 @@ impl BrowserApp {
                     label,
                     shown: PageShown::Sus,
                     alive: Rc::new(std::cell::Cell::new(false)),
+                    pending_scroll: Rc::new(std::cell::Cell::new(0)),
                 },
             );
             // Invariant §5: never persist live=1. A row can be live=1 here if
@@ -281,11 +313,38 @@ impl BrowserApp {
                         me.open_tab("about:blank");
                         return glib::Propagation::Stop;
                     }
+                    // Phase 3.3: Ctrl+L — open the url bar over the content.
+                    gtk::gdk::keys::constants::l => {
+                        me.open_url_bar();
+                        return glib::Propagation::Stop;
+                    }
                     _ => {}
                 }
             }
             glib::Propagation::Proceed
         });
+
+        // Phase 3.3: Enter in the url bar navigates; picking a completion
+        // row navigates to that row's URL. Both hide the bar first.
+        {
+            let me = Rc::clone(self);
+            self.url_bar.connect_activate(move |_| {
+                me.commit_url_bar();
+            });
+        }
+        {
+            let me = Rc::clone(self);
+            let bar = self.url_bar.clone();
+            self.url_bar
+                .completion()
+                .expect("url bar completion was set in refresh_url_completion")
+                .connect_match_selected(move |_c, model, iter| {
+                    let val = model.value(iter, 0).get::<String>().unwrap_or_default();
+                    bar.set_text(&val);
+                    me.commit_url_bar();
+                    glib::Propagation::Stop
+                });
+        }
     }
 
     pub fn run(&self) {
@@ -307,6 +366,7 @@ impl BrowserApp {
         let label = gtk::Label::new(Some("loading"));
         let alive = Rc::new(std::cell::Cell::new(true));
         attach_crash_handler(&view, url, &alive);
+        wire_history(&view, Rc::clone(&self.store));
 
         let stack = gtk::Stack::new();
         stack.set_vexpand(true);
@@ -336,10 +396,89 @@ impl BrowserApp {
                 label,
                 shown: PageShown::Live,
                 alive,
+                pending_scroll: Rc::new(std::cell::Cell::new(0)),
             },
         );
         self.notebook.set_current_page(Some(page_num));
         id
+    }
+
+    /// Phase 3.3: reveal the url bar with fresh history completions.
+    fn open_url_bar(self: &Rc<Self>) {
+        self.refresh_url_completion();
+        self.url_bar.set_text("");
+        self.url_bar.show();
+        self.url_bar.grab_focus();
+    }
+
+    /// (Re)fill the completion model from the history table. The model +
+    /// EntryCompletion are built once in new() (connect_signals wires
+    /// match_selected on them); this only clears and refills. `set_text_
+    /// column` does case-insensitive substring matching over column 0,
+    /// which is exactly typeahead.
+    fn refresh_url_completion(&self) {
+        let slot = self.url_completion.borrow();
+        let (model, _completion) = slot.as_ref().expect("completion built in new()");
+        model.clear();
+        let Ok(rows) = self.store.borrow().recent_history(50) else {
+            return;
+        };
+        for (url, title) in rows {
+            let shown = match &title {
+                Some(t) if !t.is_empty() => format!("{t} — {url}"),
+                _ => url.clone(),
+            };
+            model.insert_with_values(None, &[(0u32, &shown)]);
+        }
+    }
+
+    /// Pick the history URL out of a completion row ("title — url").
+    fn url_from_row_text(s: &str) -> String {
+        match s.rsplit_once(" — ") {
+            Some((_, url)) => url.to_string(),
+            None => s.to_string(),
+        }
+    }
+
+    /// Phase 3.3: commit the url bar — navigate the focused tab. Typed text
+    /// with a dot/scheme is taken as a URL; anything else searches. Stored
+    /// in history by the COMMITTED hook like any other load.
+    /// pub(crate): --lab-urlbar drives it.
+    pub(crate) fn commit_url_bar(self: &Rc<Self>) {
+        let raw = self.url_bar.text().trim().to_string();
+        self.url_bar.hide();
+        // A picked completion row carries "title — url"; strip to the URL.
+        // Plain typed text (no separator) passes through unchanged.
+        let text = Self::url_from_row_text(&raw);
+        let Some(id) = *self.focused.borrow() else {
+            return;
+        };
+        let target = if text.contains("://") || (text.contains('.') && !text.contains(' ')) {
+            if text.contains("://") {
+                text
+            } else {
+                format!("https://{text}")
+            }
+        } else {
+            format!("https://duckduckgo.com/?q={}", text.replace(' ', "+"))
+        };
+        if let Some(t) = self.tabs.borrow().get(&id) {
+            t.pending_scroll.set(0); // fresh navigation: no scroll restore
+            if let Some(view) = &t.view {
+                view.load_uri(&target);
+            } else {
+                // suspended tab: full resume with the new URL
+                if let Some(tmut) = self.tabs.borrow_mut().get_mut(&id) {
+                    tmut.url = target.clone();
+                }
+                self.store.borrow_mut().set_url(id, &target).ok();
+                let me = Rc::clone(self);
+                glib::MainContext::default().spawn_local(async move {
+                    me.resume(id).await;
+                });
+            }
+        }
+        let _ = target;
     }
 
     fn tick(self: &Rc<Self>) {
@@ -448,12 +587,16 @@ impl BrowserApp {
                 _ => return,
             }
         }
-        let (stack, label, url) = {
+        let (stack, label, url, pending) = {
             let tabs = self.tabs.borrow();
             let t = tabs.get(&id).unwrap();
-            (t.stack.clone(), t.label.clone(), t.url.clone())
+            (
+                t.stack.clone(),
+                t.label.clone(),
+                t.url.clone(),
+                Rc::clone(&t.pending_scroll),
+            )
         };
-
         let row = self.store.borrow().get(id).ok();
         let scroll_y = row.map(|r| r.scroll_y).unwrap_or(0);
 
@@ -470,6 +613,10 @@ impl BrowserApp {
         // Fragment guard (§3 resume step 4): with a '#anchor' WebKit restores
         // the target itself — a JS scrollTo on top would double-scroll.
         let has_fragment = url.contains('#');
+        // pending_scroll lives in the Tab, not in this closure: one hook
+        // serves every future navigation of this view (3.3), and a fresh
+        // navigation zeroes it so an old scrollY can never re-apply.
+        pending.set(scroll_y);
         {
             let v = view.clone();
             // FINISHED, not COMMITTED: at COMMITTED a big cold page (e.g.
@@ -477,8 +624,10 @@ impl BrowserApp {
             // current height (measured: 577). At FINISHED subresources are
             // in and the document has its full height.
             view.connect_load_changed(move |_, ev| {
-                if ev == LoadEvent::Finished && !has_fragment && scroll_y > 0 {
-                    let js = format!("window.scrollTo(0, {scroll_y})");
+                let y = pending.get();
+                if ev == LoadEvent::Finished && !has_fragment && y > 0 {
+                    pending.set(0); // consume: applies to this load only
+                    let js = format!("window.scrollTo(0, {y})");
                     v.evaluate_javascript(&js, None, None, gio::Cancellable::NONE, |_| {});
                 }
             });
@@ -533,6 +682,40 @@ impl BrowserApp {
 impl Tab {
     fn url_display(&self) -> String {
         row_url_display(&self.url)
+    }
+}
+
+/// Phase 3.3: history capture for every view we ever create. On COMMITTED
+/// (first navigation of each load — redirects fire one COMMITTED per hop, the
+/// LAST one is the real page) insert into the history table; when the
+/// <title> later arrives, backfill it. about:blank and crash error pages
+/// (load_html) are excluded. Scroll-restore zeroing for fresh navigations
+/// lives on Tab.pending_scroll (see commit_url_bar / resume), not here.
+fn wire_history(view: &webkit2gtk::WebView, store: Rc<RefCell<Store>>) {
+    {
+        let store = Rc::clone(&store);
+        view.connect_load_changed(move |v, ev| {
+            if ev == LoadEvent::Committed {
+                if let Some(uri) = v.uri() {
+                    if uri.starts_with("http") {
+                        store.borrow_mut().record_history(&uri, None, now_ms()).ok();
+                    }
+                }
+            }
+        });
+    }
+    {
+        let store = Rc::clone(&store);
+        view.connect_notify_local(Some("title"), move |v2, _| {
+            if let (Some(uri), Some(title)) = (v2.uri(), v2.title()) {
+                if uri.starts_with("http") && !title.is_empty() {
+                    store
+                        .borrow_mut()
+                        .set_history_title(&uri, title.as_ref())
+                        .ok();
+                }
+            }
+        });
     }
 }
 

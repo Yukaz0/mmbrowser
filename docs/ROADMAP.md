@@ -120,8 +120,22 @@ building anything else.
       only -> 30000/3; CLI flags beat file -> 7000/8; no file -> defaults
       90000/6. Behaviour lab: max_live_tabs=1 + suspend_after_secs=3 ->
       1 `[suspend]` event, DB SUM(live)=1 (focused tab holds the budget).
-- [ ] 3.3 History table populated on COMMITTED loads; `Ctrl+L` typeahead
+- [x] 3.3 History table populated on COMMITTED loads; `Ctrl+L` typeahead
       from history. Verify: manual smoke.
+      DONE 2026-09-01 — store: recent_history(limit) newest-first +
+      set_history_title backfill (+1 unit test, suite 24/24). wire_history()
+      on every view: COMMITTED inserts http* rows (about:blank + load_html
+      error pages excluded), title notify backfills. Ctrl+L: gtk::Overlay
+      url bar (no_show_all), EntryCompletion over ListStore (50 rows,
+      "title — url"), Enter/match_selected commit -> URL if dotted/scheme
+      else DDG search; suspended tab commits via set_url + resume. Lab
+      --lab-urlbar: example.com -> commit "en.wikipedia.org/wiki/WebKit"
+      -> B.uri-after-commit = https://en.wikipedia.org/wiki/WebKit,
+      history rows: example.com/|Example Domain, .../WebKit|WebKit -
+      Wikipedia (titles backfilled). Side hardening: scroll restore moved
+      from baked closure value to Tab.pending_scroll (one hook serves all
+      navigations; fresh navigation zeroes it) — 2.4 regression still
+      1500->1500 delta 0px cold.
 - [ ] 3.4 Crash-recovery: SIGKILL mid-suspend (worst timing: after
       destroy, before DB write) → relaunch → tab restored from URL alone.
       Verify: scripted kill loop (10 iterations), no lost URLs.

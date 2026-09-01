@@ -232,6 +232,46 @@ impl Store {
         Ok(())
     }
 
+    /// Phase 3.3: newest-first history for the Ctrl+L typeahead model.
+    /// NULL titles sort last and read back as None (recently visited pages
+    /// are still loading their <title>). Rows are deduped only by lookback:
+    /// history is an append log, the completion model just shows recent.
+    pub fn recent_history(&self, limit: u32) -> Result<Vec<(String, Option<String>)>, StoreError> {
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT url, title FROM history \
+             ORDER BY visited_ms DESC, rowid DESC LIMIT ?1",
+        )?;
+        let rows = stmt.query_map(params![limit], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?))
+        })?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    /// Phase 3.3: a live view's <title> arrives after record_history wrote
+    /// the URL row. Backfill the most recent title-less row for this URL.
+    pub fn set_history_title(&mut self, url: &str, title: &str) -> Result<(), StoreError> {
+        self.conn.execute(
+            "UPDATE history SET title=?2 WHERE rowid = (\
+                 SELECT rowid FROM history WHERE url=?1 AND title IS NULL \
+                 ORDER BY visited_ms DESC, rowid DESC LIMIT 1)",
+            params![url, title],
+        )?;
+        Ok(())
+    }
+
+    /// Phase 3.3: navigate a tab to a new URL while suspended (Ctrl+L on a
+    /// snapshot tab): the row URL is the thing resume() will load.
+    pub fn set_url(&mut self, id: i64, url: &str) -> Result<(), StoreError> {
+        let n = self.conn.execute(
+            "UPDATE tabs SET url=?2 WHERE id=?1",
+            params![id, url],
+        )?;
+        if n == 0 {
+            return Err(self.check_exists(id, "set_url"));
+        }
+        Ok(())
+    }
+
     fn check_exists(&self, id: i64, what: &'static str) -> StoreError {
         let exists: i64 = self
             .conn
@@ -350,6 +390,39 @@ mod tests {
     }
 
     #[test]
+    fn recent_history_newest_first_and_title_backfill() {
+        let mut s = store();
+        s.record_history("https://b.example", None, 200).unwrap();
+        s.record_history("https://a.example", Some("A"), 100).unwrap();
+        s.set_history_title("https://b.example", "B").unwrap();
+
+        let rows = s.recent_history(10).unwrap();
+        assert_eq!(
+            rows,
+            vec![
+                ("https://b.example".into(), Some("B".into())),
+                ("https://a.example".into(), Some("A".into())),
+            ]
+        );
+
+        // limit respected
+        assert_eq!(s.recent_history(1).unwrap().len(), 1);
+
+        // only the latest title-less row for the URL is filled; an OLDER
+        // title-less row stays NULL
+        s.record_history("https://c.example", None, 300).unwrap();
+        s.record_history("https://c.example", None, 400).unwrap();
+        s.set_history_title("https://c.example", "C").unwrap();
+        let c_rows: Vec<Option<String>> = s
+            .recent_history(10)
+            .unwrap()
+            .into_iter()
+            .filter(|(u, _)| u == "https://c.example")
+            .map(|(_, t)| t)
+            .collect();
+        assert_eq!(c_rows, vec![Some("C".into()), None]);
+    }
+
     fn wal_mode_is_active_on_file_db() {
         let dir = std::env::temp_dir().join(format!("mmb-store-test-{}", std::process::id()));
         let mut s = Store::open(&dir.join("state.db")).unwrap();
