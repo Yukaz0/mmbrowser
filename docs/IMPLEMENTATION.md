@@ -14,7 +14,9 @@ mmbrowser (UI process, ~60MB target)
 ├── Scheduler (glib timeout, 5s tick)
 └── StateStore (rusqlite, WAL mode)
 
-WebKit web process  ← one per live view (MULTIPLE_SECONDARY_PROCESSES)
+WebKit web process  ← one per live view (DEFAULT since WebKitGTK 2.40;
+                      do NOT call set_process_model — deprecated. Our 2.52
+                      gives this for free.)
                       dies when its view is destroyed. This IS our suspend.
 ```
 

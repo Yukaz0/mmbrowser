@@ -34,8 +34,9 @@ building anything else.
 
 - [ ] 1.1 Window + URL entry + one WebKitWebView, loads any URI.
       Verify: screenshot in commit; `ldd` shows webkit linked.
-- [ ] 1.2 MULTIPLE_SECONDARY_PROCESSES set at context creation; open 3
-      views → `ps -o pid,rss,comm -C WebKitWebProces` shows ≥2 web processes.
+- [ ] 1.2 Open 3 views → `ps -o pid,rss,comm -C WebKitWebProces` shows ≥2
+      web processes (default model since 2.40; NO set_process_model call —
+      it is deprecated, see VERIFIED-API.md).
       Verify: paste ps output.
 - [ ] 1.3 Tab strip (gtk Notebook or custom box) — add/close/switch tabs.
       Verify: manual smoke checklist in commit body.

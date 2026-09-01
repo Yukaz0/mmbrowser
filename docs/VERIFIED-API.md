@@ -14,8 +14,8 @@ with the given commands if system packages were upgraded.
 | `webkit_web_view_get_snapshot()` + `_finish()` | webkit/WebKitWebView.h:617,624 | async snapshot → cairo surface, for thumbnail + resume illusion |
 | `WebKitSnapshotOptions` = NONE / INCLUDE_SELECTION_HIGHLIGHTING / TRANSPARENT_BACKGROUND | webkit/WebKitWebView.h:169-183 | snapshot flags |
 | `webkit_web_view_run_javascript()` + `_finish()` | webkit/WebKitWebView.h:529,535 | read/write `window.scrollY`, form values |
-| `webkit_web_context_set_process_model()` | webkit/WebKitWebContext.h:315 | choose process model at startup |
-| `WEBKIT_PROCESS_MODEL_MULTIPLE_SECONDARY_PROCESSES` | webkit/WebKitWebContext.h:111 | one web process per view (crash isolation) |
+| `webkit_web_context_set_process_model()` | webkit/WebKitWebContext.h:315 | **DEPRECATED since 2.40 — do not call.** One web process per WebView is the default behavior in 2.52; the API exists but is dead weight (crate marks it `deprecated` under feature v2_40, auto/web_context.rs:638). |
+| `WEBKIT_PROCESS_MODEL_MULTIPLE_SECONDARY_PROCESSES` | webkit/WebKitWebContext.h:111 | default behavior now; enum kept for compat |
 | `WebKitUserContentManager`, `WebKitUserContentFilterStore` | webkit/WebKitUserContentManager.h, WebKitUserContentFilterStore.h | CSS/JS injection + adblock filters (no extension process!) |
 
 ## APIs that DO NOT EXIST (hallucination traps — never call these)
