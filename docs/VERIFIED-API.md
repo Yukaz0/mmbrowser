@@ -64,6 +64,7 @@ Proven against the vendored sources in `~/.cargo/registry` + a real
 | `gtk::ApplicationWindow::new` requires a real app (`new::<&Application>`); standalone spike uses `gtk::Window::new(Toplevel)` | gtk-0.18.2/src/application_window.rs:12 | E0308 with None |
 | `view.evaluate_javascript_future(script, world_name, source_uri)` -> `Future<Output = Result<javascriptcore::Value, glib::Error>>` (3 args, NOT 5 like the C fn); `view.snapshot_future(region, options)` -> `Future<Result<cairo::Surface, Error>>`; both resolve to Result, so racing them with `glib::timeout_future` yields `Option<Result<..>>` — fold with `res?.ok()?` | webkit2gtk-2.0.2/src/auto/web_view.rs:849,1175 | E0599 `flatten`/`to_str` on Result (hit in 2.3) |
 | `connect_load_changed(|view, LoadEvent|)` — match `LoadEvent::Committed` for the scroll-restore hook (resume path §3) | webkit2gtk-2.0.2/src/auto/web_view.rs:2287 | — |
+| `view.connect_web_process_terminated(\|v, WebProcessTerminationReason\|)` fires per-view on renderer death (reason `Crashed` for kill -9); `load_html(content, base_uri)` repaints the dead view in place | web_view.rs:2853,1394; enums.rs:4360 | — |
 | `WidgetExtManual::destroy` is `unsafe` in gtk 0.18 | compile-proven | E0133 |
 
 ## Spike result (task 1.4, 2026-09-01): destroy-view returns RAM — PASS

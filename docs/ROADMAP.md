@@ -83,10 +83,16 @@ building anything else.
       set scrollY=1500 → suspend (scroll persisted to DB) → resume via
       switch_page → scrollY after resume = 1500 (delta 0px). Fragment
       guard: JS scrollTo skipped when URL contains '#'.
-- [ ] 2.5 Crash-isolation check: `kill -9` a web process from terminal →
+- [x] 2.5 Crash-isolation check: `kill -9` a web process from terminal →
       UI must show error page in that tab only, other tabs unaffected.
       Verify: manual test logged; if UI process dies too → BUG P0, fix
       before anything else.
+      DONE 2026-09-01 — 2 tabs, `kill -9` tab-1 web proc: log
+      `[crash] web process terminated (reason Crashed) for https://example.com`,
+      `UI ALIVE after crash`, tab 2's process untouched. Error page painted
+      in-place via load_html (Reload link re-spawns a web process). Guard:
+      per-tab `alive` Cell — intentional suspend/close destroy never shows
+      the error page (verified: 0 [crash] lines during a suspend run).
 - **Exit criteria:** mem_probe shows ≤500MB with 10 tabs / 5 live for a
   30-min real session. Miss → tune (timeout, cap) before Phase 3.
 

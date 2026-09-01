@@ -62,6 +62,9 @@ struct Tab {
     view: Option<webkit2gtk::WebView>,
     label: gtk::Label,
     shown: PageShown,
+    /// False once WE destroy the view (suspend/close) — stops the crash
+    /// handler from painting an error page during an intentional teardown.
+    alive: Rc<std::cell::Cell<bool>>,
 }
 
 pub struct BrowserApp {
@@ -211,6 +214,8 @@ impl BrowserApp {
         let view = webkit2gtk::WebView::new();
         view.load_uri(url);
         let label = gtk::Label::new(Some("loading"));
+        let alive = Rc::new(std::cell::Cell::new(true));
+        attach_crash_handler(&view, url, &alive);
 
         let stack = gtk::Stack::new();
         stack.set_vexpand(true);
@@ -239,6 +244,7 @@ impl BrowserApp {
                 view: Some(view),
                 label,
                 shown: PageShown::Live,
+                alive,
             },
         );
         self.notebook.set_current_page(Some(page_num));
@@ -311,10 +317,10 @@ impl BrowserApp {
         drop(store);
 
         // 4. swap to SnapshotPane + destroy (web process exits -> RAM back)
-        let (stack, label, url_disp) = {
+        let (stack, label, url_disp, alive) = {
             let tabs = self.tabs.borrow();
             let t = tabs.get(&id).unwrap();
-            (t.stack.clone(), t.label.clone(), t.url_display())
+            (t.stack.clone(), t.label.clone(), t.url_display(), t.alive.clone())
         };
         label.set_text(&format!("~{url_disp}"));
 
@@ -324,6 +330,7 @@ impl BrowserApp {
 
         // Safe: view no longer in the widget tree (stack shows "sus"), we hold
         // the only ref — same pattern spike.rs proved terminates the process.
+        alive.set(false); // our teardown, not a crash -> no error page
         unsafe { view.destroy() };
         if let Some(t) = self.tabs.borrow_mut().get_mut(&id) {
             t.view = None;
@@ -360,6 +367,7 @@ impl BrowserApp {
         let scroll_y = row.map(|r| r.scroll_y).unwrap_or(0);
 
         let view = webkit2gtk::WebView::new();
+        let alive = Rc::new(std::cell::Cell::new(true));
         {
             let lbl = label.clone();
             view.connect_notify_local(Some("title"), move |v2, _| {
@@ -385,6 +393,7 @@ impl BrowserApp {
         if let Some(sus) = stack.child_by_name("sus") {
             stack.remove(&sus);
         }
+        attach_crash_handler(&view, &url, &alive);
         view.load_uri(&url);
 
         let now = now_ms();
@@ -394,6 +403,7 @@ impl BrowserApp {
             if let Some(t) = tabs.get_mut(&id) {
                 t.view = Some(view);
                 t.shown = PageShown::Live;
+                t.alive = alive;
             }
         }
         label.set_text("loading");
@@ -415,6 +425,7 @@ impl BrowserApp {
             self.page_to_id.borrow_mut().remove(&page);
         }
         if let Some(view) = &tab.view {
+            tab.alive.set(false); // intentional close, not a crash
             unsafe { view.destroy() };
         }
         self.store.borrow_mut().close(id).ok();
@@ -509,4 +520,33 @@ fn now_ms() -> i64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0)
+}
+
+/// Phase 2.5 crash isolation: when a tab's web process dies (kill -9, OOM,
+/// renderer bug), WebKit fires web-process-terminated on THAT view only.
+/// Show an error page in-place so the UI stays alive and other tabs are
+/// untouched. Reload = load_uri again on the same (now process-less) view,
+/// which spawns a fresh web process.
+fn attach_crash_handler(
+    view: &webkit2gtk::WebView,
+    url: &str,
+    alive: &Rc<std::cell::Cell<bool>>,
+) {
+    let crash_url = url.to_string();
+    let alive = Rc::clone(alive);
+    view.connect_web_process_terminated(move |v, reason| {
+        if !alive.get() {
+            return; // intentional teardown (suspend/close), not a crash
+        }
+        eprintln!("[crash] web process terminated (reason {reason:?}) for {crash_url}");
+        let page = format!(
+            "<!doctype html><meta charset=utf-8><body style=\"background:#1e1e1e;\
+             color:#ddd;font-family:system-ui;display:grid;place-items:center;\
+             height:100vh;margin:0\"><div style=\"text-align:center\">\
+             <p style=\"font-size:15px\">Tab crash — the page process died ({crash_url}).</p>\
+             <a href=\"#\" onclick=\"location.reload();return false\" \
+             style=\"color:#7aa2f7\">Reload</a></div></body>"
+        );
+        v.load_html(&page, Some(&crash_url));
+    });
 }

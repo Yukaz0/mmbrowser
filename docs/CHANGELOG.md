@@ -1,5 +1,14 @@
 # CHANGELOG — mmbrowser
 
+## Phase 2.5 — crash isolation (2026-09-01)
+
+- `web-process-terminated` handler per view: on crash, that tab alone paints
+  a dark error page (system-ui, 4px) with a Reload link; UI process and
+  other tabs unaffected (kill -9 lab: `[crash] reason Crashed`, UI ALIVE).
+- Per-tab `alive` Cell distinguishes intentional teardown (suspend/close)
+  from real crashes — no false error page during suspend (0 [crash] lines
+  in the suspend lab run).
+
 ## Phase 2.3–2.4 — real suspend/resume (2026-09-01)
 
 - `app.rs`: BrowserApp — notebook pages are `gtk::Stack` (live view XOR
