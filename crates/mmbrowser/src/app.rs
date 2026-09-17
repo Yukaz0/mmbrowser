@@ -272,46 +272,6 @@ impl BrowserApp {
     }
 }
 
+#[path = "app_tests.rs"]
 #[cfg(test)]
-mod lifecycle_tests {
-    use crate::scheduler::{self, InFlightGuard, SchedCfg, TabMeta, TabState};
-
-    #[test]
-    fn cap_admission_evicts_lru_and_protects_loading() {
-        let metas = vec![
-            TabMeta::new(1, TabState::Loading, false, false, 100),
-            TabMeta::new(2, TabState::Live, false, true, 200),
-            TabMeta::new(3, TabState::Live, false, false, 300),
-        ];
-        let cfg = SchedCfg {
-            suspend_after_ms: 90_000,
-            max_live: 2,
-        };
-        let evictions = scheduler::decide_admission(&metas, None, &cfg);
-        assert_eq!(evictions, vec![scheduler::Cmd::Suspend(3)]);
-    }
-
-    #[test]
-    fn keep_alive_protection_busts_cap_when_all_pinned() {
-        let metas = vec![
-            TabMeta::new(1, TabState::Live, true, false, 100),
-            TabMeta::new(2, TabState::Live, true, true, 200),
-        ];
-        let cfg = SchedCfg {
-            suspend_after_ms: 90_000,
-            max_live: 1,
-        };
-        let evictions = scheduler::decide_admission(&metas, None, &cfg);
-        assert_eq!(evictions, vec![]);
-    }
-
-    #[test]
-    fn in_flight_duplicate_suspend_suppression() {
-        let mut guard = InFlightGuard::new();
-        assert!(guard.try_start_suspend(42).is_ok());
-        assert!(guard.is_suspending(42));
-        assert!(guard.try_start_suspend(42).is_err());
-        guard.finish_suspend(42);
-        assert!(!guard.is_suspending(42));
-    }
-}
+mod app_tests;

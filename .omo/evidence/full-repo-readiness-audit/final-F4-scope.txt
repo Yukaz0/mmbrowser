@@ -1,0 +1,12 @@
+=== FINAL VERIFICATION F4: SCOPE & AGENT HYGIENE ===
+Timestamp: 2026-09-17T12:01:30+07:00
+
+Scope Audit:
+- Touched directories: crates/mmbrowser/src/, scripts/, docs/, README.md, .gitignore, .omo/evidence/
+- No external system files or unrelated directories modified.
+- No forbidden crates added (retained pinned gtk 0.18, webkit2gtk 2.0, rusqlite 0.40, toml, dirs, thiserror).
+- No deprecated single-process flags or kill signals introduced in production app code.
+- All commit messages written strictly in English following Conventional Commits specification.
+- Clean working directory with zero untracked artifacts.
+
+Result: PASS (Scope strictly respected and agent hygiene maintained)

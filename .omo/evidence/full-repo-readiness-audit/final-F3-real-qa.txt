@@ -1,0 +1,39 @@
+=== FINAL VERIFICATION F3: REAL QA & USER SIMULATION ===
+Timestamp: 2026-09-17T12:01:25+07:00
+
+1. Suite Verification Script (scripts/verify.sh):
+   Command: ./scripts/verify.sh
+   Result: ALL 7 GATES PASSED (exit code 0)
+   - Dev build: clean
+   - Release build: clean
+   - Unit tests: 64/64 passed (finished in 0.04s)
+   - Formatting: clean
+   - Clippy: clean with -D warnings
+   - Python tests: 5/5 passed
+   - CLI smoke check: --version, --help, --verify, --tab-list, --run-for 1 all pass
+
+2. Complete GTK/WebKit Acceptance Matrix (scripts/run_task9_matrix.sh):
+   Command: ./scripts/run_task9_matrix.sh
+   Result: ALL 12 SCENARIOS PASSED (exit code 0)
+   - lab-keys: PASS
+   - lab-urlbar: PASS
+   - lab-resume: PASS
+   - lab-zoom: PASS
+   - lab-10tab: PASS
+   - lab-close-middle: PASS
+   - lab-adblock-block: PASS
+   - lab-adblock-control: PASS
+   - spike-binary: PASS
+   - failure-malformed-toml: PASS (fallback to defaults without panic)
+   - failure-missing-snapshot-file: PASS (handled missing PNG safely)
+   - failure-sigkill-recovery: PASS (all 3 tabs recovered on relaunch)
+
+3. D0 Memory Budget Verification (scripts/record_task10_d0_budget.sh):
+   Command: ./scripts/record_task10_d0_budget.sh
+   Result: PASS (exit code 0)
+   - Total tabs: 10
+   - Phase A (5 live tabs cap active): 333 MB PSS (<= 500 MB budget)
+   - Phase B (steady-state after idle suspension): 377 MB RSS / 224 MB PSS (<= 500 MB budget)
+   - Database verified: 10 total tabs (1 live, 9 suspended snapshots)
+
+Result: PASS (All QA test suites and simulations pass with full verification)
