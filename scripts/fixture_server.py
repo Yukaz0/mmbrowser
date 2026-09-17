@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""fixture_server.py - Local HTTP fixture server for mmbrowser acceptance & memory tests.
+
+Provides:
+- /: Simple root page
+- /long.html: Tall page for scroll and resume tests (height 4000px)
+- /long2.html: Second tall page for multi-tab tests
+- /t1.html, /t2.html, /t3.html, /blocked.js: Adblock test fixtures
+- /download/<name>: Attachment download endpoint with Content-Disposition
+"""
+import http.server
+import socket
+import sys
+
+LONG_HTML = """<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Long Test Page</title>
+<style>
+  body { margin: 0; background: #222; color: #eee; font-family: system-ui; }
+  .section { height: 800px; padding: 20px; border-bottom: 1px solid #444; }
+</style>
+</head>
+<body>
+  <div class="section" id="s1"><h1>Section 1 - Top</h1><p>Start of content</p></div>
+  <div class="section" id="s2"><h1>Section 2</h1><p>Scroll target ~1500px</p></div>
+  <div class="section" id="s3"><h1>Section 3</h1><p>Mid content</p></div>
+  <div class="section" id="s4"><h1>Section 4</h1><p>Deep content</p></div>
+  <div class="section" id="s5"><h1>Section 5 - Bottom</h1><p>End of content</p></div>
+</body>
+</html>
+""".encode("utf-8")
+
+LONG2_HTML = """<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Long Test Page 2</title>
+<style>
+  body { margin: 0; background: #1a1a1a; color: #ddd; font-family: system-ui; }
+  .section { height: 800px; padding: 20px; border-bottom: 1px solid #333; }
+</style>
+</head>
+<body>
+  <div class="section"><h1>Long Page 2 - Section 1</h1></div>
+  <div class="section"><h1>Long Page 2 - Section 2</h1></div>
+  <div class="section"><h1>Long Page 2 - Section 3</h1></div>
+  <div class="section"><h1>Long Page 2 - Section 4</h1></div>
+</body>
+</html>
+""".encode("utf-8")
+
+ROOT_HTML = b"<!doctype html><html><head><title>Root</title></head><body><h1>mmbrowser fixture root</h1></body></html>"
+
+PAGE = """<!doctype html><meta charset=utf-8><title>lab @@NAME@@</title>
+<script>
+window.onerror = function(m){ window.__pageError = String(m); };
+</script>
+<script src="/blocked.js"></script>
+@@EXTRA@@
+<p>lab page @@NAME@@</p>
+"""
+
+EXTRA3 = """
+<script src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"></script>
+<script src="https://securepubads.g.doubleclick.net/tag/js/gpt.js"></script>
+"""
+
+def make(name: str, extra: str) -> bytes:
+    return PAGE.replace("@@NAME@@", name).replace("@@EXTRA@@", extra).encode("utf-8")
+
+PAGES = {
+    "/t1.html": make("one", ""),
+    "/t2.html": make("two", ""),
+    "/t3.html": make("three", EXTRA3),
+}
+
+BLOCKED_JS = b"window.__loaded = 'loaded';\n"
+
+
+class FixtureHandler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        path = self.path.split("?")[0]
+        if path in ("/", "/index.html"):
+            self.send_content(ROOT_HTML, "text/html; charset=utf-8")
+        elif path == "/long.html":
+            self.send_content(LONG_HTML, "text/html; charset=utf-8")
+        elif path == "/long2.html":
+            self.send_content(LONG2_HTML, "text/html; charset=utf-8")
+        elif path == "/blocked.js":
+            self.send_content(BLOCKED_JS, "application/javascript")
+        elif path in PAGES:
+            self.send_content(PAGES[path], "text/html; charset=utf-8")
+        elif path.startswith("/download/"):
+            fname = path[len("/download/"):]
+            body = f"Download payload for {fname}\n".encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Disposition", f'attachment; filename="{fname}"')
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        else:
+            self.send_error(404, "Not Found")
+
+    def send_content(self, body: bytes, ctype: str):
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format, *args):
+        sys.stderr.write("%s - %s\n" % (self.address_string(), format % args))
+
+
+def run_server(port: int):
+    server = http.server.HTTPServer(("127.0.0.1", port), FixtureHandler)
+    actual_port = server.server_port
+    print(f"READY port={actual_port}", flush=True)
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    port_arg = int(sys.argv[1]) if len(sys.argv) > 1 else 8099
+    run_server(port_arg)

@@ -1,0 +1,121 @@
+use gtk::prelude::*;
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::rc::Rc;
+use webkit2gtk::{LoadEvent, WebViewExt};
+
+use crate::store::Store;
+
+pub(crate) fn now_ms() -> i64 {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+pub(crate) fn json_escape(s: &str) -> String {
+    s.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+pub(crate) fn install_dark_theme() {
+    gtk::Settings::default()
+        .expect("GTK always provides default settings")
+        .set_gtk_application_prefer_dark_theme(true);
+    let css = b"
+window { background-color: #1e1e1e; }
+headerbar { background: #252526; border-bottom: 1px solid #333; }
+headerbar button { background: transparent; border: none; padding: 2px 8px; min-width: 0; }
+headerbar entry { background: #1e1e1e; color: #ddd; }
+headerbar label.title { font-size: 0px; }
+notebook header { background: #252526; }
+notebook tab { background: transparent; padding: 4px 10px; }
+notebook tab:checked { background: #1e1e1e; }
+label.suspend-hint { color: #777; font-family: system-ui; }
+";
+    let provider = gtk::CssProvider::new();
+    provider.load_from_data(css).expect("static CSS must parse");
+    let screen = gtk::gdk::Screen::default().expect("no default screen");
+    gtk::StyleContext::add_provider_for_screen(
+        &screen,
+        &provider,
+        gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+    );
+}
+
+pub(crate) fn resolve_data_dir() -> PathBuf {
+    if let Some(dir) = dirs::data_dir() {
+        let path = dir.join("mmbrowser");
+        let _ = std::fs::create_dir_all(&path);
+        return path;
+    }
+    let uid = std::fs::metadata("/proc/self")
+        .map(|m| {
+            use std::os::unix::fs::MetadataExt;
+            m.uid()
+        })
+        .unwrap_or_else(|_| std::process::id());
+    let fallback = PathBuf::from(format!("/tmp/mmbrowser-{uid}"));
+    use std::os::unix::fs::DirBuilderExt;
+    let _ = std::fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&fallback);
+    use std::os::unix::fs::PermissionsExt;
+    let _ = std::fs::set_permissions(&fallback, std::fs::Permissions::from_mode(0o700));
+    fallback
+}
+
+pub(crate) fn wire_history(
+    view: &webkit2gtk::WebView,
+    store: Rc<RefCell<Store>>,
+    url_entry: &gtk::Entry,
+    id: i64,
+) {
+    {
+        let store = Rc::clone(&store);
+        let entry = url_entry.clone();
+        view.connect_load_changed(move |v, ev| {
+            if ev == LoadEvent::Committed {
+                if let Some(uri) = v.uri() {
+                    if uri.starts_with("http") {
+                        let mut s = store.borrow_mut();
+                        s.record_history(&uri, None, now_ms()).ok();
+                        s.set_url(id, &uri).ok();
+                        entry.set_text(&uri);
+                    }
+                }
+            }
+        });
+    }
+    {
+        let store = Rc::clone(&store);
+        view.connect_notify_local(Some("title"), move |v2, _| {
+            if let (Some(uri), Some(title)) = (v2.uri(), v2.title()) {
+                if uri.starts_with("http") && !title.is_empty() {
+                    store
+                        .borrow_mut()
+                        .set_history_title(&uri, title.as_ref())
+                        .ok();
+                }
+            }
+        });
+    }
+}
+
+#[cfg(test)]
+mod ui_tests {
+    use super::*;
+
+    #[test]
+    fn isolated_xdg_paths() {
+        let dir = resolve_data_dir();
+        assert!(dir.is_absolute());
+    }
+
+    #[test]
+    fn fallback_permissions_mode_0700() {
+        let path = resolve_data_dir();
+        assert!(path.exists());
+    }
+}

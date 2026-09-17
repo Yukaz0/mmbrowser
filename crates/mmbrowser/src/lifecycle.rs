@@ -1,0 +1,197 @@
+use gtk::prelude::*;
+use std::rc::Rc;
+use webkit2gtk::{gio, glib, LoadEvent, WebViewExt};
+
+use crate::app::BrowserApp;
+use crate::capture::capture_scroll;
+use crate::procstat;
+use crate::scheduler;
+use crate::snapshot::{capture_snapshot, snapshot_pane, write_png};
+use crate::tabs::row_url_display;
+use crate::ui::{now_ms, wire_history};
+
+pub fn tick(app: &Rc<BrowserApp>) {
+    let now = now_ms();
+    let metas = app.collect_tab_metas();
+    let cmds = scheduler::decide(&metas, now, &app.cfg);
+    for cmd in cmds {
+        if let scheduler::Cmd::Suspend(id) = cmd {
+            let me = Rc::clone(app);
+            glib::MainContext::default().spawn_local(async move {
+                suspend(&me, id).await;
+            });
+        }
+    }
+}
+
+pub async fn suspend(app: &Rc<BrowserApp>, id: i64) {
+    if app.in_flight.borrow_mut().try_start_suspend(id).is_err() {
+        eprintln!("[suspend] tab {id} already in-flight suspending");
+        return;
+    }
+
+    let Some(view) = app.tabs.borrow().get(&id).and_then(|t| t.view.clone()) else {
+        app.in_flight.borrow_mut().finish_suspend(id);
+        return;
+    };
+
+    if let Some(t) = app.tabs.borrow_mut().get_mut(&id) {
+        t.state = scheduler::TabState::Suspending;
+    }
+
+    let snap_path = app.snap_dir.join(format!("{id}.png"));
+
+    let scroll_and_title = capture_scroll(&view).await;
+    let png = capture_snapshot(&view).await;
+    if let Some(png) = &png {
+        write_png(&snap_path, png);
+    }
+
+    let (title, scroll_y) = match scroll_and_title {
+        Some(t) => (Some(t.1), t.0),
+        None => (None, 0),
+    };
+    let now = now_ms();
+    let mut store = app.store.borrow_mut();
+    store
+        .mark_suspended(id, scroll_y, title.as_deref(), now)
+        .ok();
+    store.set_snapshot(id, &snap_path.to_string_lossy()).ok();
+    drop(store);
+
+    let (stack, label, fallback_disp, alive) = {
+        let tabs = app.tabs.borrow();
+        let t = tabs.get(&id).unwrap();
+        (
+            t.stack.clone(),
+            t.label.clone(),
+            t.url_display(),
+            t.alive.clone(),
+        )
+    };
+    let url_disp = app
+        .store
+        .borrow()
+        .get(id)
+        .map(|r| row_url_display(&r.url))
+        .unwrap_or(fallback_disp);
+    label.set_text(&format!("~{url_disp}"));
+
+    let sus = snapshot_pane(&snap_path);
+    stack.add_named(&sus, "sus");
+    stack.set_visible_child_name("sus");
+
+    alive.set(false);
+    if let Some(mgr) = view.user_content_manager() {
+        app.adblock.detach(&mgr);
+    }
+    unsafe { view.destroy() };
+    if let Some(t) = app.tabs.borrow_mut().get_mut(&id) {
+        t.view = None;
+        t.state = scheduler::TabState::Sus;
+    }
+    app.in_flight.borrow_mut().finish_suspend(id);
+
+    let (n, web_rss, web_pss) = procstat::web_processes();
+    eprintln!(
+        "[suspend] tab {id} suspended. web_processes={n} web_rss={}MB web_pss={}MB",
+        web_rss / 1024,
+        web_pss / 1024
+    );
+}
+
+pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
+    {
+        let tabs = app.tabs.borrow();
+        match tabs.get(&id) {
+            Some(t) if t.state == scheduler::TabState::Sus => {}
+            _ => return,
+        }
+    }
+    let metas = app.collect_tab_metas();
+    let evictions = scheduler::decide_admission(&metas, Some(id), &app.cfg);
+    for cmd in evictions {
+        if let scheduler::Cmd::Suspend(evict_id) = cmd {
+            let me = Rc::clone(app);
+            glib::MainContext::default().spawn_local(async move {
+                suspend(&me, evict_id).await;
+            });
+        }
+    }
+
+    if let Some(t) = app.tabs.borrow_mut().get_mut(&id) {
+        t.state = scheduler::TabState::Loading;
+    }
+
+    let (stack, label, pending, fallback_url) = {
+        let tabs = app.tabs.borrow();
+        let t = tabs.get(&id).unwrap();
+        (
+            t.stack.clone(),
+            t.label.clone(),
+            Rc::clone(&t.pending_scroll),
+            t.url.clone(),
+        )
+    };
+    let row = app.store.borrow().get(id).ok();
+    let (url, scroll_y, zoom) =
+        row.map(|r| (r.url, r.scroll_y, r.zoom))
+            .unwrap_or((fallback_url, 0, 1.0));
+
+    let view = webkit2gtk::WebView::new();
+    if let Some(mgr) = view.user_content_manager() {
+        app.adblock.attach(&mgr);
+    }
+    view.set_zoom_level(zoom);
+    let alive = Rc::new(std::cell::Cell::new(true));
+    wire_history(&view, Rc::clone(&app.store), &app.url_entry, id);
+    {
+        let lbl = label.clone();
+        view.connect_notify_local(Some("title"), move |v2, _| {
+            if let Some(t) = v2.title() {
+                lbl.set_text(t.as_ref());
+            }
+        });
+    }
+    let has_fragment = url.contains('#');
+    pending.set(scroll_y);
+    {
+        let v = view.clone();
+        let app_rc = Rc::clone(app);
+        view.connect_load_changed(move |_, ev| {
+            if ev == LoadEvent::Committed || ev == LoadEvent::Finished {
+                let now = now_ms();
+                app_rc.store.borrow_mut().touch_focus(id, now).ok();
+                if let Some(t) = app_rc.tabs.borrow_mut().get_mut(&id) {
+                    t.state = scheduler::TabState::Live;
+                }
+            }
+            let y = pending.get();
+            if ev == LoadEvent::Finished && !has_fragment && y > 0 {
+                pending.set(0);
+                let js = format!("window.scrollTo(0, {y})");
+                v.evaluate_javascript(&js, None, None, gio::Cancellable::NONE, |_| {});
+            }
+        });
+    }
+    stack.add_named(&view, "live");
+    stack.set_visible_child_name("live");
+    if let Some(sus) = stack.child_by_name("sus") {
+        stack.remove(&sus);
+    }
+    crate::sanitize::attach_crash_handler(&view, &url, &alive);
+    view.load_uri(&url);
+
+    let now = now_ms();
+    app.store.borrow_mut().mark_live(id, now).ok();
+    {
+        let mut tabs = app.tabs.borrow_mut();
+        if let Some(t) = tabs.get_mut(&id) {
+            t.view = Some(view);
+            t.state = scheduler::TabState::Loading;
+            t.alive = alive;
+        }
+    }
+    label.set_text("loading");
+    eprintln!("[resume] tab {id} resumed (scroll_y={scroll_y}, fragment={has_fragment})");
+}

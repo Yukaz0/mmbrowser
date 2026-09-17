@@ -246,7 +246,7 @@ fn store_get() -> *mut wk::WebKitUserContentFilterStore {
 }
 
 pub fn filter_dir() -> PathBuf {
-    crate::app::resolve_data_dir().join("filters")
+    crate::ui::resolve_data_dir().join("filters")
 }
 
 fn rules_json_path() -> PathBuf {

@@ -8,20 +8,23 @@ set -euo pipefail
 cd "$(dirname "$0")/.."   # repo root
 RUST_DIR=crates/mmbrowser
 
+PORT="${PORT:-8099}"
+DISPLAY_VAL="${DISPLAY:-:0}"
+
 probe_run() { # $1=root dir  $2=adblock bool  $3=extra env  $4=label
   local root="$1" ab="$2" extra="$3" label="$4"
   rm -rf "$root"; mkdir -p "$root/mmbrowser"
   cat > "$root/mmbrowser/config.toml" <<EOF
 max_live_tabs = 6
-suspend_after_ms = 90000
+suspend_after_secs = 90
 adblock = $ab
 EOF
   (
     cd "$RUST_DIR"
-    env $extra XDG_DATA_HOME="$root" XDG_CONFIG_HOME="$root" DISPLAY=:1 \
+    env $extra XDG_DATA_HOME="$root" XDG_CONFIG_HOME="$root" DISPLAY="$DISPLAY_VAL" \
       timeout 40 cargo run -q --bin mmbrowser -- \
-      --tabs 3 --url http://127.0.0.1:8099/t1.html \
-      --url2 http://127.0.0.1:8099/t2.html --run-for 30
+      --tabs 3 --url "http://127.0.0.1:${PORT}/t1.html" \
+      --url2 "http://127.0.0.1:${PORT}/t2.html" --run-for 30
   ) > "$root/app.stderr" 2>&1 &
   local app=$!
   sleep 18   # tabs up, pages loaded, filters compiled/loaded

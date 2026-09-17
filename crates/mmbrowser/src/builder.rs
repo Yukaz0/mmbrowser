@@ -1,0 +1,81 @@
+use gtk::prelude::*;
+use webkit2gtk::glib;
+
+pub struct UiWidgets {
+    pub window: gtk::Window,
+    pub notebook: gtk::Notebook,
+    pub url_bar: gtk::Entry,
+    pub url_completion: (gtk::ListStore, gtk::EntryCompletion),
+    pub url_entry: gtk::Entry,
+    pub btn_back: gtk::Button,
+    pub btn_fwd: gtk::Button,
+    pub btn_reload: gtk::Button,
+    pub btn_new: gtk::Button,
+    pub btn_pin: gtk::ToggleButton,
+}
+
+pub fn build_ui() -> UiWidgets {
+    let window = gtk::Window::new(gtk::WindowType::Toplevel);
+    window.set_title("mmbrowser");
+    window.set_default_size(1100, 720);
+
+    let header = gtk::HeaderBar::new();
+    header.set_show_close_button(true);
+    header.set_custom_title(None::<&gtk::Widget>);
+    let btn_back = gtk::Button::with_label("<");
+    let btn_fwd = gtk::Button::with_label(">");
+    let btn_reload = gtk::Button::with_label("r");
+    for b in [&btn_back, &btn_fwd, &btn_reload] {
+        b.set_focus_on_click(false);
+    }
+    header.pack_start(&btn_back);
+    header.pack_start(&btn_fwd);
+    header.pack_start(&btn_reload);
+
+    let url_entry = gtk::Entry::new();
+    url_entry.set_hexpand(true);
+    url_entry.set_width_chars(42);
+    url_entry.set_placeholder_text(Some("search or type a URL (Ctrl+L)"));
+    header.set_custom_title(Some(&url_entry));
+
+    let btn_pin = gtk::ToggleButton::with_label("pin");
+    btn_pin.set_focus_on_click(false);
+    header.pack_end(&btn_pin);
+
+    let btn_new = gtk::Button::with_label("+");
+    btn_new.set_focus_on_click(false);
+    header.pack_end(&btn_new);
+    window.set_titlebar(Some(&header));
+
+    let notebook = gtk::Notebook::new();
+    notebook.set_scrollable(true);
+
+    let overlay = gtk::Overlay::new();
+    overlay.add(&notebook);
+    let url_bar = gtk::Entry::new();
+    url_bar.set_placeholder_text(Some("search history or type a URL"));
+    url_bar.set_no_show_all(true);
+    overlay.add_overlay(&url_bar);
+    window.add(&overlay);
+
+    let url_completion_model = gtk::ListStore::new(&[glib::Type::STRING]);
+    let url_completion = gtk::EntryCompletion::new();
+    url_completion.set_model(Some(&url_completion_model));
+    url_completion.set_text_column(0);
+    url_completion.set_minimum_key_length(1);
+    url_completion.set_popup_completion(true);
+    url_bar.set_completion(Some(&url_completion));
+
+    UiWidgets {
+        window,
+        notebook,
+        url_bar,
+        url_completion: (url_completion_model, url_completion),
+        url_entry,
+        btn_back,
+        btn_fwd,
+        btn_reload,
+        btn_new,
+        btn_pin,
+    }
+}

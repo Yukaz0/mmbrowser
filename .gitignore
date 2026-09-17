@@ -1,3 +1,5 @@
 target/
 *.png.tmp
 .omo/*
+__pycache__/
+*.pyc

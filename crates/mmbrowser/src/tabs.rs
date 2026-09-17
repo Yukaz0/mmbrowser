@@ -50,6 +50,49 @@ pub(crate) fn reindex_page_to_id(mapping: &mut HashMap<u32, i64>, removed_page: 
     *mapping = updated;
 }
 
+pub(crate) fn tab_list_json(app: &crate::app::BrowserApp) -> String {
+    let rows = match app.store.borrow().all() {
+        Ok(rows) => rows,
+        Err(_) => return String::new(),
+    };
+    let mut out = String::new();
+    for row in rows {
+        let page = page_to_id_from_store(app, row.id);
+        let live = {
+            let tabs = app.tabs.borrow();
+            tabs.get(&row.id).is_some_and(|t| t.view.is_some())
+        };
+        out.push_str(&format!(
+            "{{\"id\":{},\"page\":{},\"title\":\"{}\",\"url\":\"{}\",\"live\":{}}}\n",
+            row.id,
+            page,
+            crate::ui::json_escape(&row.title.unwrap_or_default()),
+            crate::ui::json_escape(&row.url),
+            live as u8
+        ));
+    }
+    out
+}
+
+pub(crate) fn page_to_id_from_store(app: &crate::app::BrowserApp, id: i64) -> u32 {
+    let page = app
+        .page_to_id
+        .borrow()
+        .iter()
+        .find(|(_, v)| **v == id)
+        .map(|(p, _)| *p);
+    if let Some(page) = page {
+        return page;
+    }
+    app.store
+        .borrow()
+        .all()
+        .ok()
+        .and_then(|rows| rows.iter().position(|r| r.id == id))
+        .map(|p| p as u32)
+        .unwrap_or(0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
