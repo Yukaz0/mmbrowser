@@ -1,0 +1,34 @@
+=== Task 5 Verification Evidence ===
+Timestamp: 2026-09-17T11:17:35+07:00
+Target: User-Controlled Output, Error Pages, URLs, and Downloads
+
+1. Error Pages Sanitization:
+- Implemented `escape_html(input: &str)` in `crates/mmbrowser/src/app.rs`.
+- Escaped `reason` and `url` parameters in `error_page_html`.
+- Verified with unit tests `escape_html_sanitizes_xss` and `error_page_html_escapes_xss_in_reason_and_url`: PASS.
+
+2. URL Bar & Navigation Normalization:
+- Implemented `normalize_url_input(text: &str)` and `url_encode_query(s: &str)`.
+- Explicit schemes preserved: `about:blank`, `http://`, `https://`, `file://`, `data:`.
+- Domains without scheme auto-prefixed with `https://`.
+- Free text searches DuckDuckGo with percent-encoded query.
+- Verified with unit test `url_normalization_rules`: PASS.
+
+3. Download Filename Sanitizer:
+- Implemented `sanitize_download_filename(name: &str)`.
+- Strips path components, directory traversals (`..`), slashes (`/`, `\`), null bytes (`\0`), and ASCII control chars.
+- Strips leading dots, trims whitespace, falls back to `"download"` if empty.
+- Integrated into WebKit download destination callback in `connect_downloads`.
+- Verified with unit test `download_filename_sanitization_rules`: PASS.
+
+4. Adblock JSON Generation & Escaping:
+- Implemented `escape_json_string(s: &str)` and `make_block_filter_json(url_pattern: &str)` in `crates/mmbrowser/src/adblock.rs`.
+- Replaced crude string replacement in `main.rs` with `adblock::make_block_filter_json`.
+- Verified with unit tests `escape_json_string_preserves_plain_text`, `escape_json_string_escapes_special_chars`, and `make_block_filter_json_valid_format`: PASS.
+
+5. Gate Status:
+- cargo build: exit 0
+- cargo build --release: exit 0
+- cargo test --all-targets (58 passed, 0 failed): exit 0
+- cargo fmt --check: exit 0
+- cargo clippy --all-targets --all-features -- -D warnings: exit 0

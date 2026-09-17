@@ -1,0 +1,30 @@
+=== Task 6 Verification Evidence ===
+Timestamp: 2026-09-17T11:19:15+07:00
+Target: Adblock Filter FFI Lifecycle, Thread Boundaries, and Memory Safety
+
+1. FFI Callback Hardening & Error Handling:
+- Audited `on_fetch`, `on_load`, `on_compile` callbacks in `crates/mmbrowser/src/adblock.rs`.
+- Removed all panics / asserts inside `extern "C"` callbacks.
+- Checked `ud.is_null()` and ensured `unbox_rc(ud)` reclaims `Box<Rc<Adblock>>` deterministically under all failure branches.
+- Frees `GError` via `err_msg` (`from_glib_full`) or `g_error_free`.
+- Eliminated assert in `store_get()`; handles missing/failing filter store gracefully without crashing GTK or WebKit.
+
+2. Filter Directory & Storage Resolution:
+- Updated `filter_dir()` to resolve via `crate::app::resolve_data_dir().join("filters")` rather than insecure `/tmp`.
+
+3. Manager Lifecycle & Dangling Pointer Protection:
+- Verified `detach(&mgr)` is invoked deterministically in both tab `suspend()` and `close_tab()` before widget `destroy()`.
+- Filtered null raw manager pointers in `attach()`, `detach()`, and `on_filter_ready()`.
+
+4. Unit Tests Added:
+- `disabled_adblock_lifecycle`: PASS
+- `filter_dir_resolves_under_data_dir`: PASS
+- `adblock_empty_extra_filters`: PASS
+- `adblock_manager_retain_lifecycle`: PASS
+
+5. Gate Status:
+- cargo build: exit 0
+- cargo build --release: exit 0
+- cargo test --all-targets (62 passed, 0 failed): exit 0
+- cargo fmt --check: exit 0
+- cargo clippy --all-targets --all-features -- -D warnings: exit 0

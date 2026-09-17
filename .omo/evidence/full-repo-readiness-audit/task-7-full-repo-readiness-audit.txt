@@ -1,0 +1,27 @@
+=== Task 7 Verification Evidence ===
+Timestamp: 2026-09-17T11:22:25+07:00
+Target: Modularize Monolithic Browser App & Refactor Oversized Files
+
+1. Submodule Decomposition:
+- Created `crates/mmbrowser/src/capture.rs` (64 lines):
+  - `with_timeout`, `capture_scroll`, `parse_scroll`, `parse_title`.
+  - Unit tests: `parse_scroll_extracts_number`, `parse_title_extracts_string`.
+- Created `crates/mmbrowser/src/snapshot.rs` (111 lines):
+  - `is_safe_snapshot_path`, `capture_snapshot`, `write_png`, `snapshot_pane`.
+  - Unit tests: `safe_snapshot_path_eligibility`, `tampered_database_path_not_deleted`, `missing_snapshot_file_handled_gracefully`.
+- Created `crates/mmbrowser/src/tabs.rs` (66 lines):
+  - `struct Tab`, `reindex_page_to_id`, `row_url_display`, `Tab::url_display`.
+  - Unit test: `reindex_page_to_id_middle_close`.
+
+2. Wiring & Boundaries:
+- Declared modules in `crates/mmbrowser/src/main.rs`.
+- Imported required components cleanly in `crates/mmbrowser/src/app.rs`.
+- Removed duplicated structs, functions, and unit tests from `app.rs`.
+- Maintained strict `pub(crate)` encapsulation.
+
+3. Gate Status:
+- cargo build: exit 0
+- cargo build --release: exit 0
+- cargo test --all-targets (64 passed, 0 failed): exit 0
+- cargo fmt --check: exit 0
+- cargo clippy --all-targets --all-features -- -D warnings: exit 0
