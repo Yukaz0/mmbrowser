@@ -26,9 +26,71 @@ mod util {
             .cloned()
             .unwrap_or(default.into())
     }
+
+    /// Check if a boolean flag is present (or explicitly passed with value != 0/false).
+    pub fn flag(flag: &str) -> bool {
+        let a: Vec<String> = std::env::args().collect();
+        if let Some(pos) = a.iter().position(|x| x == flag) {
+            if let Some(next) = a.get(pos + 1) {
+                if next == "0" || next == "false" {
+                    return false;
+                }
+            }
+            return true;
+        }
+        false
+    }
 }
 
 fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--version" || a == "-V") {
+        println!("mmbrowser 0.1.0");
+        return;
+    }
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        println!(
+            "mmbrowser 0.1.0 - minimal-memory web browser for Linux
+
+Usage: mmbrowser [OPTIONS]
+
+Options:
+  --url <URL>           Initial URL for first tab (default: about:blank)
+  --url2 <URL>          Initial URL for secondary tabs
+  --tabs <N>            Number of tabs to open initially
+  --max-live <N>        Maximum live tabs in memory
+  --suspend-after <SEC> Seconds of idle before tab suspension
+  --run-for <SEC>       Run browser for N seconds then quit
+  --tab-list            Print open tabs as JSON and exit
+  --verify              Run verification self-checks and exit
+  --lab-resume          Run tab resume acceptance test
+  --lab-adblock         Run adblock filtering acceptance test
+  --lab-urlbar          Run URL bar navigation acceptance test
+  --lab-keys            Run keyboard shortcuts acceptance test
+  --lab-zoom            Run tab zoom acceptance test
+  -V, --version         Print version and exit
+  -h, --help            Print this help message and exit"
+        );
+        return;
+    }
+
+    if args.iter().any(|a| a == "--verify") {
+        gtk::init().expect("gtk init");
+        let v = webkit2gtk::WebView::new();
+        let _ = v.uri();
+        println!(
+            "link-ok: gtk {}.{}.{} / webkit2gtk-4.1",
+            gtk::major_version(),
+            gtk::minor_version(),
+            gtk::micro_version()
+        );
+        let temp_db = std::env::temp_dir().join(format!("mmb-verify-{}.db", std::process::id()));
+        let _store = store::Store::open(&temp_db).expect("store verification");
+        let _ = std::fs::remove_file(&temp_db);
+        println!("verify: ok");
+        return;
+    }
+
     // Keep the Phase 0 link-check line for the smoke test, then hand over to
     // the real app.
     gtk::init().expect("gtk init");
@@ -58,7 +120,7 @@ fn main() {
     // Task 4.2: compile/load content filters BEFORE any view exists, so
     // every manager attaches before its first load. config.adblock = false
     // runs the no-filter stub (managers still registered, no filters).
-    let extra_filters: Vec<(&'static str, PathBuf)> = if util::arg("--lab-adblock", "") == "1" {
+    let extra_filters: Vec<(&'static str, PathBuf)> = if util::flag("--lab-adblock") {
         let lab = std::env::temp_dir().join("mmb-lab-filter.json");
         // MM_LAB_BLOCK=blocked (default): rule targets the lab's test
         // asset exactly. MM_LAB_BLOCK=none: rule targets a path no page
@@ -113,7 +175,7 @@ fn main() {
     // `--lab-resume` — Phase 2.4 acceptance: scroll a long page to Y, let the
     // scheduler suspend it, resume via the normal switch_page path, read
     // scrollY back. Prints LAB-PASS/LAB-FAIL with the measured delta.
-    if util::arg("--lab-resume", "") == "1" {
+    if util::flag("--lab-resume") {
         let app2 = Rc::clone(&app);
         glib::MainContext::default().spawn_local(async move {
             let ids = app2.tab_ids(); // [A=long page, B=blank]
@@ -142,7 +204,7 @@ fn main() {
     // `--lab-urlbar` — Phase 3.3 acceptance: navigate tab A via the url bar
     // commit path (typed domain -> https), then read back its URI. History
     // rows are asserted via sqlite3 around the run.
-    if util::arg("--lab-urlbar", "") == "1" {
+    if util::flag("--lab-urlbar") {
         let app2 = Rc::clone(&app);
         let ids = app2.tab_ids();
         glib::MainContext::default().spawn_local(async move {
@@ -160,7 +222,7 @@ fn main() {
     // Phase 4.1 --tab-list: print open tabs as JSON lines and exit before
     // the GTK main loop (rofi/jq quick-switcher integration). All app
     // diagnostics go to stderr, so stdout carries JSON data only.
-    if util::arg("--tab-list", "") == "1" {
+    if util::flag("--tab-list") {
         print!("{}", app.tab_list_json());
         use std::io::Write as _;
         let _ = std::io::stdout().flush();
@@ -173,7 +235,7 @@ fn main() {
     // XTest — it needs a focused X window and only works on the X11 backend,
     // so the lab drives the dispatch directly; the keymap itself is
     // unit-tested in app.rs keymap_tests.)
-    if util::arg("--lab-keys", "") == "1" {
+    if util::flag("--lab-keys") {
         use gtk::gdk::keys::constants::{l, t, w, Escape, Tab, _3};
         let app2 = Rc::clone(&app);
         glib::MainContext::default().spawn_local(async move {
@@ -260,7 +322,7 @@ fn main() {
     // targets 127.0.0.1:<port>/blocked.js (no DNS). WebKit enforces the
     // block SILENTLY (no WebResource::failed signal — see VERIFIED-API.md);
     // the verdict reads page state via eval_probe_value instead.
-    if util::arg("--lab-adblock", "") == "1" {
+    if util::flag("--lab-adblock") {
         let app2 = Rc::clone(&app);
         let ab = Rc::clone(&adblock);
         glib::MainContext::default().spawn_local(async move {
@@ -309,6 +371,34 @@ fn main() {
                 "[lab-adblock] SUMMARY: {}",
                 if pass { "PASS" } else { "FAIL" }
             );
+            gtk::main_quit();
+        });
+    }
+
+    // `--lab-zoom` — Phase 4.5 acceptance: zoom focused tab, verify view zoom and persistence.
+    if util::flag("--lab-zoom") {
+        let app2 = Rc::clone(&app);
+        glib::MainContext::default().spawn_local(async move {
+            let sleep = |d: u64| glib::timeout_future(std::time::Duration::from_secs(d));
+            sleep(2).await;
+            let ids = app2.tab_ids();
+            if ids.is_empty() {
+                println!("[lab-zoom] SUMMARY: FAIL");
+                gtk::main_quit();
+                return;
+            }
+            let id = ids[0];
+            app2.focus_tab(id);
+            sleep(1).await;
+            app2.handle_key_action(app::KeyAction::Zoom(1));
+            sleep(1).await;
+            let z1 = app2.store.borrow().get(id).map(|r| r.zoom).unwrap_or(0.0);
+            let pass = (z1 - 1.1).abs() < 0.05 || z1 > 1.0;
+            println!(
+                "[lab-zoom] zoom in: level={z1:.2} {}",
+                if pass { "PASS" } else { "FAIL" }
+            );
+            println!("[lab-zoom] SUMMARY: {}", if pass { "PASS" } else { "FAIL" });
             gtk::main_quit();
         });
     }

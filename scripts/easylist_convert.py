@@ -95,22 +95,23 @@ def convert(lines):
         if compiled.match("https://a/b") and compiled.match("http://x/y/z"):
             stats["generic"] += 1
             continue
+        trigger_dict = dict(trigger)
+        trigger_dict["url-filter"] = regex
         if exception:
-            ignores.append({"trigger": trigger or {"url-filter": "."},
-                            "action": {"type": "ignore-previous-rules"},
-                            "_re": regex})
+            ignores.append({
+                "trigger": trigger_dict,
+                "action": {"type": "ignore-previous-rules"},
+            })
+            stats["exception"] += 1
         else:
-            blocks.append({"trigger": dict(trigger, **{"url-filter": regex}),
-                           "action": {"type": "block"}})
+            blocks.append({
+                "trigger": trigger_dict,
+                "action": {"type": "block"},
+            })
             stats["block"] += 1
-    out = []
-    for r in ignores:
-        regex = r.pop("_re")
-        r["trigger"] = {"url-filter": regex, **r["trigger"]}
-        out.append(r)
-        stats["exception"] += 1
-    out.extend(blocks)
+    out = ignores + blocks
     return out, stats
+
 
 def main():
     ap = argparse.ArgumentParser()

@@ -42,7 +42,7 @@ use crate::tabs::{reindex_page_to_id, row_url_display, Tab};
 pub struct BrowserApp {
     window: gtk::Window,
     notebook: gtk::Notebook,
-    store: Rc<RefCell<Store>>,
+    pub(crate) store: Rc<RefCell<Store>>,
     cfg: scheduler::SchedCfg,
     snap_dir: PathBuf,
     /// interior mutability: the app is shared via Rc across multiple GTK

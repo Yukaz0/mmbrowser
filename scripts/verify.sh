@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# scripts/verify.sh - Run all quality gates and acceptance verification for mmbrowser
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+CRATE_DIR="$ROOT_DIR/crates/mmbrowser"
+
+echo "=== 1. Cargo Build (dev) ==="
+cargo build --manifest-path "$CRATE_DIR/Cargo.toml"
+
+echo "=== 2. Cargo Build (release) ==="
+cargo build --manifest-path "$CRATE_DIR/Cargo.toml" --release
+
+echo "=== 3. Cargo Tests ==="
+cargo test --manifest-path "$CRATE_DIR/Cargo.toml" --all-targets
+
+echo "=== 4. Cargo Formatting Check ==="
+cargo fmt --manifest-path "$CRATE_DIR/Cargo.toml" --check
+
+echo "=== 5. Cargo Clippy ==="
+cargo clippy --manifest-path "$CRATE_DIR/Cargo.toml" --all-targets --all-features -- -D warnings
+
+echo "=== 6. Python Scripts Unittests ==="
+python3 -m unittest discover -s "$ROOT_DIR/scripts" -p "*test*.py"
+
+echo "=== 7. CLI Acceptance Smoke Checks ==="
+TARGET_BIN="$CRATE_DIR/target/debug/mmbrowser"
+
+echo "- Checking --version"
+"$TARGET_BIN" --version
+
+echo "- Checking --help"
+"$TARGET_BIN" --help > /dev/null
+
+echo "- Checking --verify"
+"$TARGET_BIN" --verify
+
+echo "- Checking --tab-list"
+"$TARGET_BIN" --tab-list
+
+echo "- Checking --run-for 1"
+"$TARGET_BIN" --run-for 1 --tabs 1
+
+echo "=== ALL VERIFICATIONS PASSED CLEANLY ==="
