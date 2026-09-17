@@ -94,10 +94,18 @@ unsafe extern "C" fn on_fetch(
     res: *mut gio::ffi::GAsyncResult,
     ud: GMainPtr,
 ) {
+    if ud.is_null() {
+        return;
+    }
     let a = unbox_rc(ud);
+    let st = store_get();
+    if st.is_null() {
+        eprintln!("[adblock] store is null in on_fetch");
+        return;
+    }
     // fetch_identifiers_finish has NO error out-param (2 args, verified in
     // the sys crate); NULL = no identifiers.
-    let ids = wk::webkit_user_content_filter_store_fetch_identifiers_finish(store_get(), res);
+    let ids = wk::webkit_user_content_filter_store_fetch_identifiers_finish(st, res);
     let have_cache = if ids.is_null() {
         eprintln!("[adblock] fetch_identifiers returned NULL (empty store)");
         false
@@ -130,12 +138,23 @@ unsafe extern "C" fn on_load(
     res: *mut gio::ffi::GAsyncResult,
     ud: GMainPtr,
 ) {
+    if ud.is_null() {
+        return;
+    }
     let a = unbox_rc(ud);
+    let st = store_get();
+    if st.is_null() {
+        eprintln!("[adblock] store is null in on_load");
+        return;
+    }
     let mut err: *mut glib::ffi::GError = std::ptr::null_mut();
-    let f = wk::webkit_user_content_filter_store_load_finish(store_get(), res, &mut err);
+    let f = wk::webkit_user_content_filter_store_load_finish(st, res, &mut err);
     if f.is_null() {
         eprintln!("[adblock] load failed: {}", err_msg(err));
         return;
+    }
+    if !err.is_null() {
+        glib::ffi::g_error_free(err);
     }
     on_filter_ready(&a, f);
 }
@@ -145,9 +164,17 @@ unsafe extern "C" fn on_compile(
     res: *mut gio::ffi::GAsyncResult,
     ud: GMainPtr,
 ) {
+    if ud.is_null() {
+        return;
+    }
     let a = unbox_rc(ud);
+    let st = store_get();
+    if st.is_null() {
+        eprintln!("[adblock] store is null in on_compile");
+        return;
+    }
     let mut err: *mut glib::ffi::GError = std::ptr::null_mut();
-    let f = wk::webkit_user_content_filter_store_save_from_file_finish(store_get(), res, &mut err);
+    let f = wk::webkit_user_content_filter_store_save_from_file_finish(st, res, &mut err);
     if f.is_null() {
         eprintln!(
             "[adblock] compile (save_from_file) failed: {}",
@@ -155,15 +182,23 @@ unsafe extern "C" fn on_compile(
         );
         return;
     }
+    if !err.is_null() {
+        glib::ffi::g_error_free(err);
+    }
     on_filter_ready(&a, f);
 }
 
 /// Shared tail of load/compile: keep one ref, attach to every live manager.
 unsafe fn on_filter_ready(a: &Rc<Adblock>, f: *mut wk::WebKitUserContentFilter) {
+    if f.is_null() {
+        return;
+    }
     let filter = Rc::new(ContentFilter::from_raw_full(f));
     let n = a.live_managers.borrow().len();
     for m in a.live_managers.borrow().iter() {
-        wk::webkit_user_content_manager_add_filter(m.0, filter.as_ptr());
+        if !m.0.is_null() {
+            wk::webkit_user_content_manager_add_filter(m.0, filter.as_ptr());
+        }
     }
     a.filters.borrow_mut().push(filter);
     eprintln!(
@@ -186,13 +221,24 @@ fn store_get() -> *mut wk::WebKitUserContentFilterStore {
     STORE.with(|s| {
         if s.get().is_null() {
             let dir = filter_dir();
-            let _ = std::fs::create_dir_all(&dir);
+            if let Err(e) = std::fs::create_dir_all(&dir) {
+                eprintln!(
+                    "[adblock] failed to create filter dir {}: {e}",
+                    dir.display()
+                );
+                return std::ptr::null_mut();
+            }
+            let Ok(cpath) = CString::new(dir.to_string_lossy().into_owned()) else {
+                eprintln!("[adblock] filter dir path contains NUL");
+                return std::ptr::null_mut();
+            };
             // Leak the CString on purpose: WebKit keeps the path pointer.
-            let path = CString::new(dir.to_string_lossy().into_owned())
-                .expect("filter dir path has no NUL")
-                .into_raw();
+            let path = cpath.into_raw();
             let st = unsafe { wk::webkit_user_content_filter_store_new(path) };
-            assert!(!st.is_null(), "WebKitUserContentFilterStore alloc failed");
+            if st.is_null() {
+                eprintln!("[adblock] WebKitUserContentFilterStore alloc failed");
+                return std::ptr::null_mut();
+            }
             s.set(st);
         }
         s.get()
@@ -200,10 +246,7 @@ fn store_get() -> *mut wk::WebKitUserContentFilterStore {
 }
 
 pub fn filter_dir() -> PathBuf {
-    dirs::data_dir()
-        .unwrap_or_else(|| PathBuf::from("/tmp"))
-        .join("mmbrowser")
-        .join("filters")
+    crate::app::resolve_data_dir().join("filters")
 }
 
 fn rules_json_path() -> PathBuf {
@@ -227,10 +270,18 @@ unsafe fn start_compile(a: &Rc<Adblock>, id: &str, json: &PathBuf) {
         );
         return;
     }
+    let st = store_get();
+    if st.is_null() {
+        eprintln!("[adblock] filter store unavailable, skipping compile for '{id}'");
+        return;
+    }
     let gfile = gio::File::for_path(json);
-    let cid = CString::new(id).expect("filter id has no NUL");
+    let Ok(cid) = CString::new(id) else {
+        eprintln!("[adblock] filter id '{id}' contains NUL");
+        return;
+    };
     wk::webkit_user_content_filter_store_save_from_file(
-        store_get(),
+        st,
         cid.as_ptr(),
         gfile.to_glib_none().0,
         std::ptr::null_mut(), // cancellable
@@ -241,9 +292,17 @@ unsafe fn start_compile(a: &Rc<Adblock>, id: &str, json: &PathBuf) {
 }
 
 unsafe fn start_load(a: &Rc<Adblock>, id: &str) {
-    let cid = CString::new(id).expect("filter id has no NUL");
+    let st = store_get();
+    if st.is_null() {
+        eprintln!("[adblock] filter store unavailable, skipping load for '{id}'");
+        return;
+    }
+    let Ok(cid) = CString::new(id) else {
+        eprintln!("[adblock] filter id '{id}' contains NUL");
+        return;
+    };
     wk::webkit_user_content_filter_store_load(
-        store_get(),
+        st,
         cid.as_ptr(),
         std::ptr::null_mut(), // cancellable
         Some(on_load),
@@ -279,6 +338,10 @@ pub fn start(extra: Vec<(&'static str, PathBuf)>) -> Rc<Adblock> {
     });
     unsafe {
         let st = store_get();
+        if st.is_null() {
+            eprintln!("[adblock] filter store unavailable, adblock disabled");
+            return a;
+        }
         wk::webkit_user_content_filter_store_fetch_identifiers(
             st,
             std::ptr::null_mut(), // cancellable
@@ -294,10 +357,13 @@ impl Adblock {
     /// BEFORE the view loads anything; late-arriving filters reach the
     /// manager through the live table.
     pub fn attach(&self, mgr: &UserContentManager) {
-        let raw = mgr.to_glib_none().0;
+        let raw: *mut wk::WebKitUserContentManager = mgr.to_glib_none().0;
+        if raw.is_null() {
+            return;
+        }
         {
             let mut live = self.live_managers.borrow_mut();
-            live.retain(|m| m.0 != raw);
+            live.retain(|m| m.0 != raw && !m.0.is_null());
             live.push(MgrEntry(raw));
         }
         for f in self.filters.borrow().iter() {
@@ -307,8 +373,13 @@ impl Adblock {
 
     /// Drop a destroyed view's manager from the table.
     pub fn detach(&self, mgr: &UserContentManager) {
-        let raw = mgr.to_glib_none().0;
-        self.live_managers.borrow_mut().retain(|m| m.0 != raw);
+        let raw: *mut wk::WebKitUserContentManager = mgr.to_glib_none().0;
+        if raw.is_null() {
+            return;
+        }
+        self.live_managers
+            .borrow_mut()
+            .retain(|m| m.0 != raw && !m.0.is_null());
     }
 
     /// True when every expected filter (easylist + extras) is compiled and
@@ -370,5 +441,46 @@ mod tests {
         assert!(json.starts_with(r#"[{"trigger":{"url-filter":""#));
         assert!(json.ends_with(r#""},"action":{"type":"block"}}]"#));
         assert!(json.contains(r#".*://127\\.0\\.0\\.1:[0-9]+/blocked\\.js"#));
+    }
+
+    #[test]
+    fn disabled_adblock_lifecycle() {
+        let adblock = disabled();
+        assert!(adblock.is_ready());
+        assert_eq!(adblock.expected, 0);
+        assert!(adblock.filters.borrow().is_empty());
+    }
+
+    #[test]
+    fn filter_dir_resolves_under_data_dir() {
+        let dir = filter_dir();
+        assert!(dir.ends_with("filters"));
+    }
+
+    #[test]
+    fn adblock_empty_extra_filters() {
+        let a = Adblock {
+            filters: RefCell::new(Vec::new()),
+            live_managers: RefCell::new(Vec::new()),
+            expected: 1,
+            extra: Vec::new(),
+        };
+        assert!(!a.is_ready());
+    }
+
+    #[test]
+    fn adblock_manager_retain_lifecycle() {
+        let a = Adblock {
+            filters: RefCell::new(Vec::new()),
+            live_managers: RefCell::new(Vec::new()),
+            expected: 0,
+            extra: Vec::new(),
+        };
+        {
+            let mut live = a.live_managers.borrow_mut();
+            live.push(MgrEntry(std::ptr::null_mut()));
+            live.retain(|m| !m.0.is_null());
+        }
+        assert!(a.live_managers.borrow().is_empty());
     }
 }
