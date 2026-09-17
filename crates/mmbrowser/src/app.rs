@@ -514,7 +514,8 @@ impl BrowserApp {
             // second arg (there is no separate getter in the 2.0.2 bindings).
             let dir = me.download_dir.clone();
             download.connect_decide_destination(move |d, suggested| {
-                let path = dir.join(suggested);
+                let safe_name = sanitize_download_filename(suggested);
+                let path = dir.join(safe_name);
                 // set_destination takes a path STRING (verified: download.rs:159).
                 d.set_destination(&path.to_string_lossy());
                 true // handled — suppress the file chooser
@@ -676,7 +677,14 @@ impl BrowserApp {
         gtk::main();
     }
 
-    pub fn open_tab(self: &Rc<Self>, url: &str) -> i64 {
+    pub fn open_tab(self: &Rc<Self>, raw_url: &str) -> i64 {
+        let normalized = normalize_url_input(raw_url);
+        let url = if normalized.is_empty() {
+            "about:blank"
+        } else {
+            &normalized
+        };
+
         // Enforce I1 cap BEFORE creating view
         let metas = self.collect_tab_metas();
         let evictions = scheduler::decide_admission(&metas, None, &self.cfg);
@@ -848,15 +856,10 @@ impl BrowserApp {
         let Some(id) = *self.focused.borrow() else {
             return;
         };
-        let target = if text.contains("://") || (text.contains('.') && !text.contains(' ')) {
-            if text.contains("://") {
-                text.to_string()
-            } else {
-                format!("https://{text}")
-            }
-        } else {
-            format!("https://duckduckgo.com/?q={}", text.replace(' ', "+"))
-        };
+        let target = normalize_url_input(text);
+        if target.is_empty() {
+            return;
+        }
         // Borrow of tabs must END before the borrow_mut below (panics were
         // real here: "RefCell already borrowed" on Ctrl+L of a suspended tab).
         let live = {
@@ -1550,16 +1553,101 @@ fn resolve_download_dir(cfg_dir: Option<&str>) -> PathBuf {
     PathBuf::from("/tmp")
 }
 
+/// Pure HTML entity escaping for user-controlled or external strings.
+pub(crate) fn escape_html(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for c in input.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// Pure percent-encoder for search queries.
+pub(crate) fn url_encode_query(s: &str) -> String {
+    let mut encoded = String::with_capacity(s.len());
+    for b in s.as_bytes() {
+        match *b {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                encoded.push(*b as char);
+            }
+            b' ' => encoded.push('+'),
+            b => {
+                use std::fmt::Write;
+                let _ = write!(encoded, "%{:02X}", b);
+            }
+        }
+    }
+    encoded
+}
+
+/// Normalizes user-entered URL input. Preserves explicit schemes (`http://`,
+/// `https://`, `about:blank`, `file://`, `data:`). Domain-like strings get `https://`,
+/// free text becomes a DuckDuckGo search query.
+pub(crate) fn normalize_url_input(text: &str) -> String {
+    let t = text.trim();
+    if t.is_empty() {
+        return String::new();
+    }
+    if t.starts_with("about:")
+        || t.starts_with("http://")
+        || t.starts_with("https://")
+        || t.starts_with("file://")
+        || t.starts_with("data:")
+        || t.contains("://")
+    {
+        return t.to_string();
+    }
+    if t.contains('.') && !t.contains(' ') {
+        return format!("https://{t}");
+    }
+    format!("https://duckduckgo.com/?q={}", url_encode_query(t))
+}
+
+/// Sanitizes suggested download filename: strips directory traversals and path
+/// separators, strips control chars and leading dots, fallbacks to "download" if empty.
+pub(crate) fn sanitize_download_filename(name: &str) -> String {
+    let trimmed = name.trim();
+    if trimmed.is_empty() {
+        return "download".to_string();
+    }
+    let raw_name = trimmed.rsplit(['/', '\\']).next().unwrap_or(trimmed);
+
+    let mut filtered: String = raw_name
+        .chars()
+        .filter(|&c| !c.is_control() && c != '/' && c != '\\' && c != '\0')
+        .collect();
+
+    while filtered.starts_with('.') {
+        filtered.remove(0);
+    }
+    let filtered = filtered.trim();
+
+    if filtered.is_empty() {
+        "download".to_string()
+    } else {
+        filtered.to_string()
+    }
+}
+
 /// Phase 4.3: dark error page for crashes. Inline styles (no CSS file), flat
 /// colors, system-ui, no emoji — per AGENTS.md.
-fn error_page_html(reason: &str, url: &str) -> String {
+pub(crate) fn error_page_html(reason: &str, url: &str) -> String {
+    let escaped_reason = escape_html(reason);
+    let escaped_url = escape_html(url);
     format!(
         "<!doctype html><meta charset=utf-8>\
 <body style=\"background:#1e1e1e;color:#ddd;font-family:system-ui;\
 display:grid;place-items:center;height:100vh;margin:0\">\
 <div style=\"text-align:center\">\
-<p style=\"font-size:15px\">{reason}</p>\
-<p style=\"color:#777;font-size:12px\">{url}</p>\
+<p style=\"font-size:15px\">{escaped_reason}</p>\
+<p style=\"color:#777;font-size:12px\">{escaped_url}</p>\
 <a href=\"#\" onclick=\"location.reload();return false\" style=\"color:#7aa2f7\">Reload</a>\
 </div></body>"
     )
@@ -1774,5 +1862,85 @@ mod lifecycle_tests {
         let dir = resolve_data_dir();
         assert!(dir.exists());
         assert!(dir.ends_with("mmbrowser"));
+    }
+}
+
+#[cfg(test)]
+mod sanitization_tests {
+    use super::*;
+
+    #[test]
+    fn escape_html_sanitizes_xss() {
+        let xss = "<script>alert('xss') & \"evil\"</script>";
+        let escaped = escape_html(xss);
+        assert_eq!(
+            escaped,
+            "&lt;script&gt;alert(&#39;xss&#39;) &amp; &quot;evil&quot;&lt;/script&gt;"
+        );
+    }
+
+    #[test]
+    fn error_page_html_escapes_xss_in_reason_and_url() {
+        let page = error_page_html("<script>bad()</script>", "http://x.com?a=<1>&b=\"2\"");
+        assert!(!page.contains("<script>bad()</script>"));
+        assert!(page.contains("&lt;script&gt;bad()&lt;/script&gt;"));
+        assert!(page.contains("&lt;1&gt;"));
+        assert!(page.contains("&quot;2&quot;"));
+    }
+
+    #[test]
+    fn url_normalization_rules() {
+        assert_eq!(normalize_url_input(""), "");
+        assert_eq!(normalize_url_input("   "), "");
+        assert_eq!(normalize_url_input("about:blank"), "about:blank");
+        assert_eq!(
+            normalize_url_input("http://example.com"),
+            "http://example.com"
+        );
+        assert_eq!(
+            normalize_url_input("https://example.com/test"),
+            "https://example.com/test"
+        );
+        assert_eq!(
+            normalize_url_input("file:///etc/hosts"),
+            "file:///etc/hosts"
+        );
+        assert_eq!(normalize_url_input("custom://scheme"), "custom://scheme");
+        assert_eq!(normalize_url_input("example.com"), "https://example.com");
+        assert_eq!(
+            normalize_url_input("rust language"),
+            "https://duckduckgo.com/?q=rust+language"
+        );
+        assert_eq!(
+            normalize_url_input("c++ & rust"),
+            "https://duckduckgo.com/?q=c%2B%2B+%26+rust"
+        );
+    }
+
+    #[test]
+    fn download_filename_sanitization_rules() {
+        assert_eq!(sanitize_download_filename(""), "download");
+        assert_eq!(sanitize_download_filename("   "), "download");
+        assert_eq!(sanitize_download_filename("."), "download");
+        assert_eq!(sanitize_download_filename(".."), "download");
+        assert_eq!(sanitize_download_filename("../../etc/passwd"), "passwd");
+        assert_eq!(
+            sanitize_download_filename("..\\..\\windows\\system32"),
+            "system32"
+        );
+        assert_eq!(
+            sanitize_download_filename("/absolute/path/file.zip"),
+            "file.zip"
+        );
+        assert_eq!(sanitize_download_filename(".hidden.txt"), "hidden.txt");
+        assert_eq!(sanitize_download_filename("bad\0null.txt"), "badnull.txt");
+        assert_eq!(
+            sanitize_download_filename("line\nbreak.pdf"),
+            "linebreak.pdf"
+        );
+        assert_eq!(
+            sanitize_download_filename("clean_document-1.pdf"),
+            "clean_document-1.pdf"
+        );
     }
 }

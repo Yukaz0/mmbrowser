@@ -68,14 +68,7 @@ fn main() {
         };
         // Regex in Rust string form (single backslashes)...
         let pattern = format!(r".*://127\.0\.0\.1:[0-9]+/{target}");
-        // ...then JSON-escape it (\ -> \\) so WebKit's parser decodes
-        // back to the exact regex. (A raw-string with pre-escaped
-        // backslashes plus format! double-escapes — seen as "Failed to
-        // parse the JSON String" in the first lab run.)
-        let json = format!(
-            "[{{\"trigger\":{{\"url-filter\":\"{}\"}},\"action\":{{\"type\":\"block\"}}}}]",
-            pattern.replace('\\', "\\\\")
-        );
+        let json = adblock::make_block_filter_json(&pattern);
         std::fs::write(&lab, json).expect("write lab filter json");
         vec![("labtest", lab)]
     } else {
