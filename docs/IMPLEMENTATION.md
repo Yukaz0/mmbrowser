@@ -69,6 +69,12 @@ async → Suspending state exists precisely to serialize them). Timeout each
 capture at 2s; on timeout suspend anyway (losing scroll is acceptable,
 leaking a process is not).
 
+Shipped implementation note: the steps above run as
+`evaluate_javascript_future` and `snapshot_future` awaited on the GTK main
+context behind a 2s `futures_util::select` timeout (see `capture.rs` and
+`snapshot.rs`). The C entry points named in the sketch are the underlying
+calls, not a second code path.
+
 ### Resume path
 1. Swap SnapshotPane PNG in (instant, <16ms).
 2. `webkit_web_view_load_uri(saved_url)` on a fresh view.
@@ -134,25 +140,52 @@ dropped silently, so typos surface.
 
 ```
 crates/mmbrowser/
-  src/main.rs        -- GtkApplication bootstrap
-  src/app.rs         -- window, headerbar, stack wiring
-  src/tabs.rs        -- Tab struct, state machine (I1-I5 live here)
-  src/scheduler.rs   -- tick + eviction policy (pure logic, unit-testable)
-  src/store.rs       -- rusqlite schema + queries
-  src/snapshot.rs    -- cairo surface -> PNG io
-  src/capture.rs     -- run_javascript state extraction
-  src/config.rs      -- TOML
-  src/adblock.rs     -- UserContentFilterStore FFI driver (Phase 4.2);
-                        rules JSON via scripts/fetch-filters.sh ->
-                        $XDG_DATA_HOME/mmbrowser/filters/
-scripts/mem_probe.sh -- RSS sampler for acceptance numbers
-scripts/fetch-filters.sh -- EasyList+EasyPrivacy -> content-blocker JSON
-scripts/easylist_convert.py -- ABP rules -> WebKit content-blocker JSON
-scripts/serve_adblock_lab.py -- local pages for the --lab-adblock lab
+  src/main.rs          -- bootstrap, CLI flags (--help/--verify/--tab-list/labs)
+  src/app.rs           -- BrowserApp state root and shared accessors
+  src/builder.rs       -- window, HeaderBar, notebook, overlay construction
+  src/signals.rs       -- GTK signal wiring (switch_page, tick, keys, buttons)
+  src/navigation.rs    -- open/close/focus/reload/cycle/jump/zoom tab actions
+  src/lifecycle.rs     -- scheduler tick + suspend/resume state machine (I1-I5)
+  src/tabs.rs          -- Tab struct, page_to_id mapping, tab-list JSON
+  src/scheduler.rs     -- pure admission + eviction policy (unit-testable)
+  src/snapshot.rs      -- snapshot -> PNG io + safe snapshot path eligibility
+  src/capture.rs       -- scroll/title JS capture helpers
+  src/urlbar.rs        -- Ctrl+L overlay bar + header URL entry navigation
+  src/keymap.rs        -- pure keyval -> KeyAction mapping
+  src/sanitize.rs      -- HTML escaping + URL input normalization
+  src/download.rs      -- WebKitDownload wiring + filename sanitization
+  src/ui.rs            -- dark theme CSS, XDG data dir, history wiring
+  src/config.rs        -- TOML config + CLI override layering
+  src/store.rs         -- rusqlite schema, migrations, tabs/history queries
+  src/adblock/mod.rs   -- Adblock state, filter lifecycle, manager attach/detach
+  src/adblock/engine.rs-- UserContentFilterStore raw FFI driver
+  src/adblock/rules.rs -- content-blocker JSON generation and escaping
+  src/procstat.rs      -- /proc RSS/PSS readers for the memory log
+  src/labs.rs          -- deterministic --lab-* acceptance harness (resume, urlbar,
+                          keys, zoom, 10-tab cap, close-middle, adblock, spike)
+  src/app_tests.rs     -- integration tests (admission, keep-alive, suspend guard)
+  src/bin/spike.rs     -- Phase 1 regression probe (destroy-view returns RAM)
+scripts/
+  verify.sh                    -- 7-gate quality + CLI smoke verification
+  run_task9_matrix.sh          -- 12-scenario GTK/WebKit behavior matrix
+  record_task10_d0_budget.sh   -- 10-tab/5-live D0 memory sampling
+  mem_probe.sh                 -- scoped RSS/PSS sampler
+  ab_mem_42.sh                 -- A/B adblock memory probe (legacy, manual)
+  fetch-filters.sh             -- EasyList+EasyPrivacy -> content-blocker JSON
+  easylist_convert.py          -- ABP rules -> WebKit content-blocker JSON
+  test_easylist_convert.py     -- stdlib unittest coverage for the converter
+  serve_adblock_lab.py         -- local pages for the --lab-adblock lab
+  fixture_server.py            -- local pages/fixtures for the runtime matrix
+  install.sh                   -- per-user install: binary, icon, .desktop entry
+  uninstall.sh                 -- remove launcher/binary (--purge removes state)
+packaging/
+  mmbrowser.desktop.in         -- launcher template (@EXEC@ substituted on install)
+  mmbrowser.svg                -- hicolor app icon (flat colors, square corners)
 ```
 
-`scheduler.rs` holds policy as pure functions over `&[TabMeta] -> Vec<Suspend>`
-so eviction logic is unit-tested without any GTK/WebKit runtime.
+`scheduler.rs` holds policy as pure functions over `&[TabMeta] -> Vec<Cmd>`
+(`decide` for idle timeout + cap eviction, `decide_admission` for cap-before-view
+admission) so eviction logic is unit-tested without any GTK/WebKit runtime.
 
 ## 8. Known risks (tracked, not hidden)
 

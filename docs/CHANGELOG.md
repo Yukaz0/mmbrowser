@@ -1,5 +1,21 @@
 # CHANGELOG — mmbrowser
 
+## Phase 4.7 — Desktop launcher and installer (2026-09-17)
+
+- Added `scripts/install.sh`: installs the release binary, a scalable icon under
+  the hicolor theme, and a validated `mmbrowser.desktop` entry into `~/.local`
+  by default (or `--prefix /usr/local`), then refreshes the desktop database
+  and icon cache and runs `--version` / `--verify` as a post-install smoke check.
+  Adblock lists are never fetched implicitly; `--with-filters` is the explicit
+  opt-in so a first run stays offline-safe.
+- Added `scripts/uninstall.sh`; `--purge` additionally removes browser state
+  (`$XDG_DATA_HOME/mmbrowser` and `$XDG_CONFIG_HOME/mmbrowser`), default keeps it.
+- Added `packaging/mmbrowser.desktop.in` and `packaging/mmbrowser.svg`
+  (flat colors, square corners, no emoji per AGENTS.md UI constraints).
+- Verified by a sandboxed install to a temporary prefix: `desktop-file-validate`
+  passes, `--version` and `--verify` succeed, uninstall removes exactly the three
+  installed files, and `--help` / unknown-flag handling are correct.
+
 ## Phase 4.6 — Readiness Audit, Hardening & Modularization (2026-09-17)
 
 - **Systemic Audit & Architecture Hardening**:
@@ -10,7 +26,7 @@
   - Security boundaries: added HTML entity escaping for XSS prevention on error pages, URL normalization rules, download filename path traversal sanitization, and valid content-blocker rule JSON escaping.
   - Adblock FFI lifecycle: panic-free C callbacks, proper `GError` deallocation via `g_error_free`, and manager detachment on view destruction.
 - **Production Modularization (LOC <= 250 rule)**:
-  - Decomposed oversized files into targeted submodules: `app/` (builder, lifecycle, navigation, signals, tabs, ui), `adblock/` (engine, rules), `capture.rs`, `download.rs`, `keymap.rs`, `labs.rs`, `procstat.rs`, `sanitize.rs`, `snapshot.rs`, `urlbar.rs`. Every single touched production file complies with pure-LOC <= 250.
+  - Decomposed oversized files into targeted submodules under `src/`: `builder.rs`, `lifecycle.rs`, `navigation.rs`, `signals.rs`, `tabs.rs`, `ui.rs`, `capture.rs`, `download.rs`, `keymap.rs`, `labs.rs`, `procstat.rs`, `sanitize.rs`, `snapshot.rs`, `urlbar.rs`, plus the `adblock/` directory (`mod.rs`, `engine.rs`, `rules.rs`). Every touched production file complies with pure-LOC <= 250.
 - **Deterministic Test Harness & Verification Matrix**:
   - Added deterministic CLI options (`--verify`, `--tab-list`, `--tabs`, `--url`, `--url2`, `--url3`, `--max-live`, `--suspend-after`, `--run-for`, `--lab-*`).
   - Added `scripts/verify.sh` running 7 comprehensive quality gates.

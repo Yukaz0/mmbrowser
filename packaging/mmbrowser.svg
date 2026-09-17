@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- mmbrowser launcher mark: stacked tab bars, active tab highlighted.
+     Flat colors, square corners, no gradients (AGENTS.md UI constraints). -->
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="4" fill="#1e1e1e"/>
+  <rect x="18" y="22" width="92" height="22" rx="2" fill="#2a2a2a"/>
+  <rect x="18" y="53" width="92" height="22" rx="2" fill="#2a2a2a"/>
+  <rect x="18" y="84" width="92" height="22" rx="2" fill="#2a2a2a"/>
+  <rect x="18" y="22" width="30" height="22" rx="2" fill="#7aa2f7"/>
+</svg>

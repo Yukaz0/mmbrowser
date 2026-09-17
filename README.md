@@ -35,6 +35,26 @@ cargo build --release --manifest-path crates/mmbrowser/Cargo.toml
 ./scripts/record_task10_d0_budget.sh
 ```
 
+## Install as a desktop app (no root)
+
+```bash
+# Build + install binary, icon, and app-menu launcher into ~/.local
+./scripts/install.sh
+
+# Optional: also download the EasyList/EasyPrivacy filter lists
+./scripts/install.sh --with-filters
+
+# System-wide install (needs write access to the prefix)
+sudo ./scripts/install.sh --prefix /usr/local
+
+# Remove the launcher and binary
+./scripts/uninstall.sh
+./scripts/uninstall.sh --purge   # also delete tabs, snapshots, filters, and config
+```
+
+After install, launch `mmbrowser` from the application menu, or run
+`~/.local/bin/mmbrowser` from a terminal.
+
 ## CLI Flags
 
 - `--tabs N`: Seed N tabs at launch (defaults to 1).

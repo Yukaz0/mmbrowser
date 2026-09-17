@@ -35,9 +35,18 @@ pub(crate) fn url_encode_query(s: &str) -> String {
     encoded
 }
 
+pub(crate) fn search_url_template() -> String {
+    if let Ok(u) = std::env::var("MM_SEARCH_URL") {
+        if !u.is_empty() {
+            return u;
+        }
+    }
+    "https://www.google.com/search?q={}".to_string()
+}
+
 /// Normalizes user-entered URL input. Preserves explicit schemes (`http://`,
 /// `https://`, `about:blank`, `file://`, `data:`). Domain-like strings get `https://`,
-/// free text becomes a DuckDuckGo search query.
+/// free text becomes a search query (Google by default, overridable via MM_SEARCH_URL).
 pub(crate) fn normalize_url_input(text: &str) -> String {
     let t = text.trim();
     if t.is_empty() {
@@ -55,11 +64,17 @@ pub(crate) fn normalize_url_input(text: &str) -> String {
     if t.contains('.') && !t.contains(' ') {
         return format!("https://{t}");
     }
-    format!("https://duckduckgo.com/?q={}", url_encode_query(t))
+    let tmpl = search_url_template();
+    let encoded = url_encode_query(t);
+    if tmpl.contains("{}") {
+        tmpl.replace("{}", &encoded)
+    } else {
+        format!("{tmpl}{encoded}")
+    }
 }
 
-/// Phase 4.3: dark error page for crashes. Inline styles (no CSS file), flat
-/// colors, system-ui, no emoji — per AGENTS.md.
+/// Phase 4.3: dark error page for crashes and load failures. Inline styles (no CSS file),
+/// flat colors, system-ui, no emoji — per AGENTS.md.
 pub(crate) fn error_page_html(reason: &str, url: &str) -> String {
     let escaped_reason = escape_html(reason);
     let escaped_url = escape_html(url);
@@ -75,22 +90,30 @@ display:grid;place-items:center;height:100vh;margin:0\">\
     )
 }
 
-/// Phase 2.5 crash isolation: when a tab's web process dies (kill -9, OOM,
-/// renderer bug), WebKit fires web-process-terminated on THAT view only.
-pub(crate) fn attach_crash_handler(
+/// Attaches both process termination (crash isolation) and load-failure handlers.
+pub(crate) fn attach_error_handlers(
     view: &webkit2gtk::WebView,
     url: &str,
     alive: &Rc<std::cell::Cell<bool>>,
 ) {
     let crash_url = url.to_string();
-    let alive = Rc::clone(alive);
+    let alive_clone = Rc::clone(alive);
     view.connect_web_process_terminated(move |v, reason| {
-        if !alive.get() {
+        if !alive_clone.get() {
             return;
         }
-        eprintln!("[crash] web process terminated (reason {reason:?}) for {crash_url}");
+        let reason_str = format!("{reason:?}");
+        eprintln!("[crash] web process terminated (reason {reason_str}) for {crash_url}");
         let page = error_page_html("Tab crash — the page process died", &crash_url);
         v.load_html(&page, Some(&crash_url));
+    });
+
+    view.connect_load_failed(move |v, _ev, failing_uri, err| {
+        let err_msg = err.message();
+        eprintln!("[load] failed for {failing_uri}: {err_msg}");
+        let page = error_page_html(err_msg, failing_uri);
+        v.load_html(&page, Some(failing_uri));
+        true
     });
 }
 
@@ -120,7 +143,7 @@ mod sanitization_tests {
         assert_eq!(normalize_url_input("example.com"), "https://example.com");
         assert_eq!(
             normalize_url_input("rust lang webkit"),
-            "https://duckduckgo.com/?q=rust+lang+webkit"
+            "https://www.google.com/search?q=rust+lang+webkit"
         );
     }
 

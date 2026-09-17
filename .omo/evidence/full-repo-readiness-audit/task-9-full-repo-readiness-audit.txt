@@ -1,16 +1,16 @@
 === TASK 9 COMPLETE GTK/WEBKIT BEHAVIOR MATRIX ===
-Timestamp: 2026-09-17T11:54:01+07:00
+Timestamp: 2026-09-18T02:17:01+07:00
 System: Linux neu-cachy 7.2.4-3-cachyos #1 SMP PREEMPT_DYNAMIC Sat, 12 Sep 2026 01:51:25 +0000 x86_64 GNU/Linux
 Display: :1 / wayland-1
 
-Fixture server running on port 37373 (PID 3044238)
+Fixture server running on port 37423 (PID 2727947)
 
 ---------------------------------------------------------
 RUNNING: lab-keys
-COMMAND: env  XDG_DATA_HOME=/tmp/mmb-task9-nFaLyL/lab-keys/data XDG_CONFIG_HOME=/tmp/mmb-task9-nFaLyL/lab-keys/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-nFaLyL/lab-keys/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/mmbrowser --tabs 1 --url http://127.0.0.1:37373/ --lab-keys
+COMMAND: env  XDG_DATA_HOME=/tmp/mmb-task9-EjAyVK/lab-keys/data XDG_CONFIG_HOME=/tmp/mmb-task9-EjAyVK/lab-keys/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-EjAyVK/lab-keys/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/mmbrowser --tabs 1 --url http://127.0.0.1:37423/ --lab-keys
 link-ok: gtk 3.24.52 / webkit2gtk-4.1
-[app] started: config=/tmp/mmb-task9-nFaLyL/lab-keys/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
-[adblock] rules JSON missing (/tmp/mmb-task9-nFaLyL/lab-keys/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
+[app] started: config=/tmp/mmb-task9-EjAyVK/lab-keys/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
+[adblock] rules JSON missing (/tmp/mmb-task9-EjAyVK/lab-keys/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
 [lab-keys] ctrl+t x2: PASS
 [lab-keys] ctrl+tab: PASS
 [lab-keys] alt+3: PASS
@@ -22,70 +22,70 @@ STATUS: PASS
 
 ---------------------------------------------------------
 RUNNING: lab-urlbar
-COMMAND: env  XDG_DATA_HOME=/tmp/mmb-task9-nFaLyL/lab-urlbar/data XDG_CONFIG_HOME=/tmp/mmb-task9-nFaLyL/lab-urlbar/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-nFaLyL/lab-urlbar/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/mmbrowser --tabs 1 --url http://127.0.0.1:37373/ --lab-urlbar
+COMMAND: env  XDG_DATA_HOME=/tmp/mmb-task9-EjAyVK/lab-urlbar/data XDG_CONFIG_HOME=/tmp/mmb-task9-EjAyVK/lab-urlbar/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-EjAyVK/lab-urlbar/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/mmbrowser --tabs 1 --url http://127.0.0.1:37423/ --lab-urlbar
 link-ok: gtk 3.24.52 / webkit2gtk-4.1
-[app] started: config=/tmp/mmb-task9-nFaLyL/lab-urlbar/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
-[adblock] rules JSON missing (/tmp/mmb-task9-nFaLyL/lab-urlbar/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
+[app] started: config=/tmp/mmb-task9-EjAyVK/lab-urlbar/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
+[adblock] rules JSON missing (/tmp/mmb-task9-EjAyVK/lab-urlbar/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
 [lab-urlbar] uri=https://en.wikipedia.org/wiki/WebKit SUMMARY: PASS
 EXIT_CODE: 0
 STATUS: PASS
 
 ---------------------------------------------------------
 RUNNING: lab-resume
-COMMAND: env  XDG_DATA_HOME=/tmp/mmb-task9-nFaLyL/lab-resume/data XDG_CONFIG_HOME=/tmp/mmb-task9-nFaLyL/lab-resume/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-nFaLyL/lab-resume/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/mmbrowser --tabs 2 --url http://127.0.0.1:37373/long.html --url2 about:blank --suspend-after 3 --lab-resume
+COMMAND: env  XDG_DATA_HOME=/tmp/mmb-task9-EjAyVK/lab-resume/data XDG_CONFIG_HOME=/tmp/mmb-task9-EjAyVK/lab-resume/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-EjAyVK/lab-resume/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/mmbrowser --tabs 2 --url http://127.0.0.1:37423/long.html --url2 about:blank --suspend-after 3 --lab-resume
 link-ok: gtk 3.24.52 / webkit2gtk-4.1
-[app] started: config=/tmp/mmb-task9-nFaLyL/lab-resume/config/mmbrowser/config.toml suspend_after_ms=3000 max_live=6
-[adblock] rules JSON missing (/tmp/mmb-task9-nFaLyL/lab-resume/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
+[app] started: config=/tmp/mmb-task9-EjAyVK/lab-resume/config/mmbrowser/config.toml suspend_after_ms=3000 max_live=6
+[adblock] rules JSON missing (/tmp/mmb-task9-EjAyVK/lab-resume/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
 [lab] A.set-scroll: 1500
 [suspend] tab 1 suspended. web_processes=2 web_rss=263MB web_pss=127MB
 [lab] A.suspended-check: TIMEOUT/ERR
 [resume] tab 1 resumed (scroll_y=1500, fragment=false)
-[suspend] tab 2 suspended. web_processes=2 web_rss=273MB web_pss=135MB
+[suspend] tab 2 suspended. web_processes=2 web_rss=282MB web_pss=137MB
 [lab-resume] scroll_y=1500 SUMMARY: PASS
 EXIT_CODE: 0
 STATUS: PASS
 
 ---------------------------------------------------------
 RUNNING: lab-zoom
-COMMAND: env  XDG_DATA_HOME=/tmp/mmb-task9-nFaLyL/lab-zoom/data XDG_CONFIG_HOME=/tmp/mmb-task9-nFaLyL/lab-zoom/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-nFaLyL/lab-zoom/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/mmbrowser --tabs 1 --url http://127.0.0.1:37373/ --lab-zoom
+COMMAND: env  XDG_DATA_HOME=/tmp/mmb-task9-EjAyVK/lab-zoom/data XDG_CONFIG_HOME=/tmp/mmb-task9-EjAyVK/lab-zoom/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-EjAyVK/lab-zoom/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/mmbrowser --tabs 1 --url http://127.0.0.1:37423/ --lab-zoom
 link-ok: gtk 3.24.52 / webkit2gtk-4.1
-[app] started: config=/tmp/mmb-task9-nFaLyL/lab-zoom/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
-[adblock] rules JSON missing (/tmp/mmb-task9-nFaLyL/lab-zoom/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
+[app] started: config=/tmp/mmb-task9-EjAyVK/lab-zoom/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
+[adblock] rules JSON missing (/tmp/mmb-task9-EjAyVK/lab-zoom/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
 [lab-zoom] zoom in: level=1.10 SUMMARY: PASS
 EXIT_CODE: 0
 STATUS: PASS
 
 ---------------------------------------------------------
 RUNNING: lab-10tab
-COMMAND: env  XDG_DATA_HOME=/tmp/mmb-task9-nFaLyL/lab-10tab/data XDG_CONFIG_HOME=/tmp/mmb-task9-nFaLyL/lab-10tab/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-nFaLyL/lab-10tab/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/mmbrowser --tabs 10 --max-live 5 --url http://127.0.0.1:37373/long.html --url2 http://127.0.0.1:37373/long2.html --lab-10tab
+COMMAND: env  XDG_DATA_HOME=/tmp/mmb-task9-EjAyVK/lab-10tab/data XDG_CONFIG_HOME=/tmp/mmb-task9-EjAyVK/lab-10tab/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-EjAyVK/lab-10tab/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/mmbrowser --tabs 10 --max-live 5 --url http://127.0.0.1:37423/long.html --url2 http://127.0.0.1:37423/long2.html --lab-10tab
 link-ok: gtk 3.24.52 / webkit2gtk-4.1
-[app] started: config=/tmp/mmb-task9-nFaLyL/lab-10tab/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=5
-[adblock] rules JSON missing (/tmp/mmb-task9-nFaLyL/lab-10tab/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
-[suspend] tab 2 suspended. web_processes=10 web_rss=1315MB web_pss=368MB
-[suspend] tab 3 suspended. web_processes=10 web_rss=1313MB web_pss=366MB
-[suspend] tab 5 suspended. web_processes=10 web_rss=1313MB web_pss=366MB
-[suspend] tab 8 suspended. web_processes=10 web_rss=1313MB web_pss=366MB
-[suspend] tab 6 suspended. web_processes=10 web_rss=1313MB web_pss=366MB
+[app] started: config=/tmp/mmb-task9-EjAyVK/lab-10tab/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=5
+[adblock] rules JSON missing (/tmp/mmb-task9-EjAyVK/lab-10tab/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
+[suspend] tab 5 suspended. web_processes=10 web_rss=1330MB web_pss=380MB
+[suspend] tab 3 suspended. web_processes=10 web_rss=1330MB web_pss=380MB
+[suspend] tab 9 suspended. web_processes=10 web_rss=1330MB web_pss=380MB
+[suspend] tab 1 suspended. web_processes=10 web_rss=1330MB web_pss=380MB
+[suspend] tab 6 suspended. web_processes=10 web_rss=1321MB web_pss=368MB
 [lab-10tab] tabs=10 live=5 SUMMARY: PASS
 EXIT_CODE: 0
 STATUS: PASS
 
 ---------------------------------------------------------
 RUNNING: lab-close-middle
-COMMAND: env  XDG_DATA_HOME=/tmp/mmb-task9-nFaLyL/lab-close-middle/data XDG_CONFIG_HOME=/tmp/mmb-task9-nFaLyL/lab-close-middle/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-nFaLyL/lab-close-middle/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/mmbrowser --tabs 3 --url http://127.0.0.1:37373/ --lab-close-middle
+COMMAND: env  XDG_DATA_HOME=/tmp/mmb-task9-EjAyVK/lab-close-middle/data XDG_CONFIG_HOME=/tmp/mmb-task9-EjAyVK/lab-close-middle/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-EjAyVK/lab-close-middle/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/mmbrowser --tabs 3 --url http://127.0.0.1:37423/ --lab-close-middle
 link-ok: gtk 3.24.52 / webkit2gtk-4.1
-[app] started: config=/tmp/mmb-task9-nFaLyL/lab-close-middle/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
-[adblock] rules JSON missing (/tmp/mmb-task9-nFaLyL/lab-close-middle/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
+[app] started: config=/tmp/mmb-task9-EjAyVK/lab-close-middle/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
+[adblock] rules JSON missing (/tmp/mmb-task9-EjAyVK/lab-close-middle/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
 [lab-close-middle] remaining=2 SUMMARY: PASS
 EXIT_CODE: 0
 STATUS: PASS
 
 ---------------------------------------------------------
 RUNNING: lab-adblock-block
-COMMAND: env  XDG_DATA_HOME=/tmp/mmb-task9-nFaLyL/lab-adblock-block/data XDG_CONFIG_HOME=/tmp/mmb-task9-nFaLyL/lab-adblock-block/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-nFaLyL/lab-adblock-block/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/mmbrowser --tabs 3 --url http://127.0.0.1:37373/t1.html --url2 http://127.0.0.1:37373/t2.html --url3 http://127.0.0.1:37373/t3.html --lab-adblock
+COMMAND: env  XDG_DATA_HOME=/tmp/mmb-task9-EjAyVK/lab-adblock-block/data XDG_CONFIG_HOME=/tmp/mmb-task9-EjAyVK/lab-adblock-block/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-EjAyVK/lab-adblock-block/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/mmbrowser --tabs 3 --url http://127.0.0.1:37423/t1.html --url2 http://127.0.0.1:37423/t2.html --url3 http://127.0.0.1:37423/t3.html --lab-adblock
 link-ok: gtk 3.24.52 / webkit2gtk-4.1
-[app] started: config=/tmp/mmb-task9-nFaLyL/lab-adblock-block/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
-[adblock] rules JSON missing (/tmp/mmb-task9-nFaLyL/lab-adblock-block/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
+[app] started: config=/tmp/mmb-task9-EjAyVK/lab-adblock-block/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
+[adblock] rules JSON missing (/tmp/mmb-task9-EjAyVK/lab-adblock-block/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
 [adblock] compiling 'labtest' from /tmp/mmb-lab-filter.json
 [adblock] filter 1/2 ready (attached to 3 manager(s))
 [lab-adblock] tab0: page=ok script=never expected=never PASS
@@ -97,10 +97,10 @@ STATUS: PASS
 
 ---------------------------------------------------------
 RUNNING: lab-adblock-control
-COMMAND: env MM_LAB_BLOCK=none XDG_DATA_HOME=/tmp/mmb-task9-nFaLyL/lab-adblock-control/data XDG_CONFIG_HOME=/tmp/mmb-task9-nFaLyL/lab-adblock-control/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-nFaLyL/lab-adblock-control/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/mmbrowser --tabs 3 --url http://127.0.0.1:37373/t1.html --url2 http://127.0.0.1:37373/t2.html --url3 http://127.0.0.1:37373/t3.html --lab-adblock
+COMMAND: env MM_LAB_BLOCK=none XDG_DATA_HOME=/tmp/mmb-task9-EjAyVK/lab-adblock-control/data XDG_CONFIG_HOME=/tmp/mmb-task9-EjAyVK/lab-adblock-control/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-EjAyVK/lab-adblock-control/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/mmbrowser --tabs 3 --url http://127.0.0.1:37423/t1.html --url2 http://127.0.0.1:37423/t2.html --url3 http://127.0.0.1:37423/t3.html --lab-adblock
 link-ok: gtk 3.24.52 / webkit2gtk-4.1
-[app] started: config=/tmp/mmb-task9-nFaLyL/lab-adblock-control/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
-[adblock] rules JSON missing (/tmp/mmb-task9-nFaLyL/lab-adblock-control/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
+[app] started: config=/tmp/mmb-task9-EjAyVK/lab-adblock-control/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
+[adblock] rules JSON missing (/tmp/mmb-task9-EjAyVK/lab-adblock-control/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
 [adblock] compiling 'labtest' from /tmp/mmb-lab-filter.json
 [adblock] filter 1/2 ready (attached to 3 manager(s))
 [lab-adblock] tab0: page=ok script=loaded expected=loaded PASS
@@ -112,18 +112,18 @@ STATUS: PASS
 
 ---------------------------------------------------------
 RUNNING: spike-binary
-COMMAND: env  XDG_DATA_HOME=/tmp/mmb-task9-nFaLyL/spike-binary/data XDG_CONFIG_HOME=/tmp/mmb-task9-nFaLyL/spike-binary/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-nFaLyL/spike-binary/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/spike --tabs 3 --url http://127.0.0.1:37373/long.html
+COMMAND: env  XDG_DATA_HOME=/tmp/mmb-task9-EjAyVK/spike-binary/data XDG_CONFIG_HOME=/tmp/mmb-task9-EjAyVK/spike-binary/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-EjAyVK/spike-binary/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/spike --tabs 3 --url http://127.0.0.1:37423/long.html
 [cfg] cache_model=browser readback=WebBrowser compositing_env=None
-[load] tab 0 COMMITTED uri=Some("http://127.0.0.1:37373/long.html")
-[load] tab 1 COMMITTED uri=Some("http://127.0.0.1:37373/long.html")
-[load] tab 2 COMMITTED uri=Some("http://127.0.0.1:37373/long.html")
+[load] tab 0 COMMITTED uri=Some("http://127.0.0.1:37423/long.html")
+[load] tab 1 COMMITTED uri=Some("http://127.0.0.1:37423/long.html")
+[load] tab 2 COMMITTED uri=Some("http://127.0.0.1:37423/long.html")
 [load] tab 1 FINISHED
-[load] tab 0 FINISHED
 [load] tab 2 FINISHED
-[t+8s BEFORE] web_processes=3 web_rss=394 MB web_pss=161 MB ui_rss=124 MB
+[load] tab 0 FINISHED
+[t+8s BEFORE] web_processes=3 web_rss=394 MB web_pss=160 MB ui_rss=124 MB
 [snap] wrote /tmp/mmb-spike-snap.png
 [destroy] removing tab 2
-[t+20s AFTER] web_processes=2 web_rss=267 MB web_pss=128 MB ui_rss=125 MB
+[t+20s AFTER] web_processes=2 web_rss=232 MB web_pss=114 MB ui_rss=112 MB
 EXIT_CODE: 0
 STATUS: PASS (exit 0)
 
@@ -136,8 +136,8 @@ link-ok: gtk 3.24.52 / webkit2gtk-4.1
   |                ^
 unclosed table, expected `]`
 ); using defaults
-[app] started: config=/tmp/mmb-task9-nFaLyL/fail_toml/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
-[adblock] rules JSON missing (/tmp/mmb-task9-nFaLyL/fail_toml/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
+[app] started: config=/tmp/mmb-task9-EjAyVK/fail_toml/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
+[adblock] rules JSON missing (/tmp/mmb-task9-EjAyVK/fail_toml/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
 STATUS: PASS (gracefully warned and loaded defaults without crashing)
 
 ---------------------------------------------------------
@@ -145,20 +145,20 @@ RUNNING: failure-missing-snapshot-file
 link-ok: gtk 3.24.52 / webkit2gtk-4.1
 [store] migration '4.5 tabs.zoom' skipped: duplicate column name: zoom
 [app] restored 1 tabs as suspended snapshots
-[app] started: config=/tmp/mmb-task9-nFaLyL/fail_snap/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
-[adblock] rules JSON missing (/tmp/mmb-task9-nFaLyL/fail_snap/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
+[app] started: config=/tmp/mmb-task9-EjAyVK/fail_snap/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
+[adblock] rules JSON missing (/tmp/mmb-task9-EjAyVK/fail_snap/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
 STATUS: PASS (handled missing snapshot file safely)
 
 ---------------------------------------------------------
 RUNNING: failure-sigkill-recovery
-SIGKILL delivered to PID 3055757
+SIGKILL delivered to PID 2745484
 Tabs in database after SIGKILL: 3
 link-ok: gtk 3.24.52 / webkit2gtk-4.1
 [store] migration '4.5 tabs.zoom' skipped: duplicate column name: zoom
 [app] restored 3 tabs as suspended snapshots
-{"id":1,"page":0,"title":"","url":"http://127.0.0.1:37373/long.html","live":0}
-{"id":2,"page":1,"title":"","url":"http://127.0.0.1:37373/long2.html","live":0}
-{"id":3,"page":2,"title":"","url":"http://127.0.0.1:37373/long2.html","live":0}
+{"id":1,"page":0,"title":"","url":"http://127.0.0.1:37423/long.html","live":0}
+{"id":2,"page":1,"title":"","url":"http://127.0.0.1:37423/long2.html","live":0}
+{"id":3,"page":2,"title":"","url":"http://127.0.0.1:37423/long2.html","live":0}
 Restored tab entries on relaunch: 3
 STATUS: PASS (all tabs recovered after SIGKILL)
 

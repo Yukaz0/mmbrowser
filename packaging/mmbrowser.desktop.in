@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=mmbrowser
+GenericName=Web Browser
+Comment=Minimal-memory web browser; idle tabs cost zero RAM
+Exec=@EXEC@
+Icon=mmbrowser
+Terminal=false
+Categories=Network;WebBrowser;
+Keywords=browser;web;minimal;memory;tabs;
+StartupNotify=true
+StartupWMClass=mmbrowser

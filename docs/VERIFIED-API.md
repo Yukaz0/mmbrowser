@@ -33,7 +33,10 @@ with the given commands if system packages were upgraded.
 - gtk+-3.0 dev: **3.24.52** present. gtk4 dev: **absent**. webkitgtk-6.0: **absent**.
 - libsoup-3.0: 3.6.6 present (4.1 API uses soup3).
 - zram0: 15.3G zstd active, swappiness=150. 16G swapfile idle.
-- Rust toolchain: **not installed** (rustc/cargo/rustup absent). Install pending owner consent.
+- Rust toolchain: **installed** — cargo/rustc 1.98.0, stable toolchain via rustup
+  (installed 2026-09-01 with owner consent, see ROADMAP 0.1). This supersedes the
+  earlier "not installed" note. Verification gates run on stable only; no nightly
+  toolchain is required, so Miri is not part of the acceptance path.
 - Crate versions on crates.io at verify time: webkit2gtk 2.0.2, gtk 0.18.2,
   rusqlite 0.40.2, wry 0.56.1, tao 0.37.0, gtk4 0.11.4.
 

@@ -50,17 +50,50 @@ pub fn commit_header_url(app: &Rc<BrowserApp>) {
     if text.is_empty() {
         return;
     }
+    let target = normalize_url_input(&text);
+    if !target.is_empty() {
+        app.url_entry.set_text(&target);
+    }
     navigate_focused(app, &text);
 }
 
 pub fn navigate_focused(app: &Rc<BrowserApp>, text: &str) {
-    let Some(id) = *app.focused.borrow() else {
-        return;
-    };
     let target = normalize_url_input(text);
     if target.is_empty() {
         return;
     }
+    let id = match *app.focused.borrow() {
+        Some(id) if app.tabs.borrow().contains_key(&id) => id,
+        _ => {
+            let cur = app.notebook.current_page();
+            if let Some(p) = cur {
+                if let Some(&id) = app.page_to_id.borrow().get(&p) {
+                    *app.focused.borrow_mut() = Some(id);
+                    id
+                } else if let Some(&first_id) = app.tabs.borrow().keys().next() {
+                    *app.focused.borrow_mut() = Some(first_id);
+                    first_id
+                } else {
+                    app.open_tab(text);
+                    return;
+                }
+            } else if let Some(&first_id) = app.tabs.borrow().keys().next() {
+                if let Some((&p, _)) = app
+                    .page_to_id
+                    .borrow()
+                    .iter()
+                    .find(|(_, &tid)| tid == first_id)
+                {
+                    app.notebook.set_current_page(Some(p));
+                }
+                *app.focused.borrow_mut() = Some(first_id);
+                first_id
+            } else {
+                app.open_tab(text);
+                return;
+            }
+        }
+    };
     let live = {
         let tabs = app.tabs.borrow();
         match tabs.get(&id) {

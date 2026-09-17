@@ -6,7 +6,7 @@ use webkit2gtk::{glib, LoadEvent, WebViewExt};
 use crate::app::BrowserApp;
 use crate::keymap::{ZOOM_DEFAULT, ZOOM_STEPS};
 use crate::lifecycle::suspend;
-use crate::sanitize::{attach_crash_handler, normalize_url_input};
+use crate::sanitize::{attach_error_handlers, normalize_url_input};
 use crate::scheduler;
 use crate::snapshot::is_safe_snapshot_path;
 use crate::tabs::{reindex_page_to_id, Tab};
@@ -41,7 +41,7 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
     view.load_uri(url);
     let label = gtk::Label::new(Some("loading"));
     let alive = Rc::new(std::cell::Cell::new(true));
-    attach_crash_handler(&view, url, &alive);
+    attach_error_handlers(&view, url, &alive);
     wire_history(&view, Rc::clone(&app.store), &app.url_entry, id);
 
     {

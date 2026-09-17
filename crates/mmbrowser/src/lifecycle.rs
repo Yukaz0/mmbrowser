@@ -176,10 +176,11 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
     }
     stack.add_named(&view, "live");
     stack.set_visible_child_name("live");
+    view.show();
     if let Some(sus) = stack.child_by_name("sus") {
         stack.remove(&sus);
     }
-    crate::sanitize::attach_crash_handler(&view, &url, &alive);
+    crate::sanitize::attach_error_handlers(&view, &url, &alive);
     view.load_uri(&url);
 
     let now = now_ms();

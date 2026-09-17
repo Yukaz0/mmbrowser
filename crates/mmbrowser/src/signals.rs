@@ -98,6 +98,25 @@ pub fn connect_signals(app: &Rc<BrowserApp>) {
             });
     }
 
+    if let Some(comp) = app.url_entry.completion() {
+        let me = Rc::clone(app);
+        let entry = app.url_entry.clone();
+        comp.connect_match_selected(move |_c, model, iter| {
+            let val = model.value(iter, 0).get::<String>().unwrap_or_default();
+            entry.set_text(&val);
+            me.commit_header_url();
+            glib::Propagation::Stop
+        });
+    }
+
+    {
+        let me = Rc::clone(app);
+        app.url_entry.connect_focus_in_event(move |_, _| {
+            crate::urlbar::refresh_url_completion(&me);
+            glib::Propagation::Proceed
+        });
+    }
+
     {
         let me = Rc::clone(app);
         app.url_entry.connect_activate(move |_| {

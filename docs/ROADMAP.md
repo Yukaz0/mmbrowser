@@ -199,6 +199,14 @@ building anything else.
       DONE 2026-09-17 — HeaderBar navigation and toolbar integrated,
       modularized under 250 LOC per file, verified via `--lab-keys` and
       `--lab-urlbar`.
+- [x] 4.7 Desktop launcher + installer (added 2026-09-17, owner-approved):
+      `scripts/install.sh` installs the release binary, hicolor icon, and a
+      validated `.desktop` entry into `~/.local` (or `--prefix`), with
+      `scripts/uninstall.sh` and `--purge` for state removal. Verify: sandboxed
+      install to a temp prefix, `desktop-file-validate`, `--version`/`--verify`
+      smoke, then uninstall. DONE 2026-09-17 — validates clean, uninstall removes
+      exactly the three installed files, adblock lists remain opt-in
+      (`--with-filters`) so first run stays offline.
 - **Exit criteria:** mem_probe shows ≤500MB with 10 tabs / 5 live for a
   30-min real session. Miss → tune (timeout, cap) before Phase 3.
   DONE 2026-09-17 — Verified with `scripts/record_task10_d0_budget.sh`:

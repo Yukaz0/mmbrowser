@@ -25,8 +25,10 @@ and budget test suites under isolated temporary `XDG_DATA_HOME` and
 maintainability, complicate reviews, and hinder targeted testing.
 **Resolution:** Every production source file touched or added must adhere to a
 strict limit of <= 250 pure lines of code (excluding comments and blank lines).
-Modules are decomposed into cohesive functional units (`app/`, `adblock/`,
-`download.rs`, `keymap.rs`, `sanitize.rs`, `snapshot.rs`, etc.).
+Modules are decomposed into cohesive functional units at `src/` (e.g.
+`builder.rs`, `lifecycle.rs`, `navigation.rs`, `tabs.rs`, `ui.rs`,
+`download.rs`, `keymap.rs`, `sanitize.rs`, `snapshot.rs`) plus the
+`adblock/` directory (`mod.rs`, `engine.rs`, `rules.rs`).
 
 ## D6 — Spike result: destroy-view suspend CONFIRMED (2026-09-01)
 Measured on this machine (3 tabs Wikipedia, destroy one): web RSS

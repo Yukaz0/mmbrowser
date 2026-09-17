@@ -1,52 +1,31 @@
 === TASK 10 D0 MEMORY AND PROCESS BUDGET EVIDENCE ===
-Timestamp: 2026-09-17T11:58:59+07:00
+Timestamp: 2026-09-17T13:59:39+07:00
 Kernel: Linux neu-cachy 7.2.4-3-cachyos #1 SMP PREEMPT_DYNAMIC Sat, 12 Sep 2026 01:51:25 +0000 x86_64 GNU/Linux
 Host memory: 15Gi
 Display: :1 / wayland-1
 
-Fixture server running on port 42927 (PID 3075005)
-XDG Data: /tmp/mmb-task10-ryWUDo/data
-XDG Config: /tmp/mmb-task10-ryWUDo/config
+Fixture server running on port 38193 (PID 3602115)
+XDG Data: /tmp/mmb-task10-vrGkK1/data
+XDG Config: /tmp/mmb-task10-vrGkK1/config
 
-Launching browser: mmbrowser --tabs 10 --max-live 5 --suspend-after 6 --url http://127.0.0.1:42927/long.html --url2 http://127.0.0.1:42927/long2.html
-Browser root PID: 3075423
+Launching browser: mmbrowser --tabs 10 --max-live 5 --suspend-after 6 --url http://127.0.0.1:38193/long.html --url2 http://127.0.0.1:38193/long2.html
+Browser root PID: 3602383
 
 --- SAMPLING PHASE A (T=6s, 10 open tabs, 5 live tabs cap active) ---
-  154060 KB RSS     80620 KB PSS  mmbrowser                pid=3075423
-   60432 KB RSS     24442 KB PSS  WebKitNetworkPr          pid=3075447
-  128412 KB RSS     42572 KB PSS  WebKitWebProces          pid=3075449
-  127400 KB RSS     42019 KB PSS  WebKitWebProces          pid=3075450
-  129848 KB RSS     42286 KB PSS  WebKitWebProces          pid=3075453
-  129432 KB RSS     42263 KB PSS  WebKitWebProces          pid=3075459
-  142532 KB RSS     54028 KB PSS  WebKitWebProces          pid=3075463
-    2328 KB RSS       149 KB PSS  bwrap                    pid=3075487
-    1464 KB RSS       176 KB PSS  bwrap                    pid=3075507
-   17792 KB RSS      7848 KB PSS  glycin-svg               pid=3075524
-    2328 KB RSS       147 KB PSS  bwrap                    pid=3076240
-    1464 KB RSS       174 KB PSS  bwrap                    pid=3076242
-    6776 KB RSS      4608 KB PSS  glycin-image-rs          pid=3076243
+  139692 KB RSS     64374 KB PSS  mmbrowser                pid=3602383
+   55168 KB RSS     18903 KB PSS  WebKitNetworkPr          pid=3602454
+  129136 KB RSS     42180 KB PSS  WebKitWebProces          pid=3602456
+  128772 KB RSS     42019 KB PSS  WebKitWebProces          pid=3602461
+  129552 KB RSS     42086 KB PSS  WebKitWebProces          pid=3602462
+  129764 KB RSS     42238 KB PSS  WebKitWebProces          pid=3602465
+  142552 KB RSS     54005 KB PSS  WebKitWebProces          pid=3602469
+    2304 KB RSS       131 KB PSS  bwrap                    pid=3602506
+    1472 KB RSS       175 KB PSS  bwrap                    pid=3602511
+   17708 KB RSS      7654 KB PSS  glycin-svg               pid=3602517
+    2328 KB RSS       131 KB PSS  bwrap                    pid=3603411
+    1468 KB RSS       174 KB PSS  bwrap                    pid=3603418
+    6604 KB RSS      1894 KB PSS  glycin-image-rs          pid=3603422
 ---------------------------------------------------------
-TOTAL RSS: 883 MB | TOTAL PSS: 333 MB | PROCESSES: 13
+TOTAL RSS: 865 MB | TOTAL PSS: 308 MB | PROCESSES: 13
 
 --- SAMPLING PHASE B (T=18s, steady-state idle suspension active) ---
-  152636 KB RSS     95740 KB PSS  mmbrowser                pid=3075423
-   59344 KB RSS     29029 KB PSS  WebKitNetworkPr          pid=3075447
-  142656 KB RSS     90913 KB PSS  WebKitWebProces          pid=3075463
-    2328 KB RSS       149 KB PSS  bwrap                    pid=3075487
-    1464 KB RSS       179 KB PSS  bwrap                    pid=3075507
-   17792 KB RSS      8355 KB PSS  glycin-svg               pid=3075524
-    2328 KB RSS       147 KB PSS  bwrap                    pid=3076240
-    1464 KB RSS       177 KB PSS  bwrap                    pid=3076242
-    6900 KB RSS      4732 KB PSS  glycin-image-rs          pid=3076243
----------------------------------------------------------
-TOTAL RSS: 377 MB | TOTAL PSS: 224 MB | PROCESSES: 9
-
-Database Tab States: total=10 live=1 suspended=9
-
-=== D0 BUDGET VERIFICATION CRITERIA ===
-1. Total tabs open: 10 (target: >= 10)
-2. Steady-state live tabs: 1 (target: <= 5)
-3. Phase A (5 live tabs) PSS: 333 MB (target: <= 500 MB)
-4. Phase B (steady-state) RSS: 377 MB (target: <= 500 MB, actual range: 350-500 MB)
-5. Phase B (steady-state) PSS: 224 MB
-BUDGET ASSESSMENT: PASS (Memory RSS 377 MB is well under 500 MB budget)

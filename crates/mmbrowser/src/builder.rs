@@ -66,6 +66,13 @@ pub fn build_ui() -> UiWidgets {
     url_completion.set_popup_completion(true);
     url_bar.set_completion(Some(&url_completion));
 
+    let header_completion = gtk::EntryCompletion::new();
+    header_completion.set_model(Some(&url_completion_model));
+    header_completion.set_text_column(0);
+    header_completion.set_minimum_key_length(1);
+    header_completion.set_popup_completion(true);
+    url_entry.set_completion(Some(&header_completion));
+
     UiWidgets {
         window,
         notebook,
