@@ -22,9 +22,13 @@ pub fn build_ui() -> UiWidgets {
     let header = gtk::HeaderBar::new();
     header.set_show_close_button(true);
     header.set_custom_title(None::<&gtk::Widget>);
-    let btn_back = gtk::Button::with_label("<");
-    let btn_fwd = gtk::Button::with_label(">");
-    let btn_reload = gtk::Button::with_label("r");
+    let btn_back = gtk::Button::from_icon_name(Some("go-previous-symbolic"), gtk::IconSize::Button);
+    btn_back.set_tooltip_text(Some("Back (Alt+Left)"));
+    let btn_fwd = gtk::Button::from_icon_name(Some("go-next-symbolic"), gtk::IconSize::Button);
+    btn_fwd.set_tooltip_text(Some("Forward (Alt+Right)"));
+    let btn_reload =
+        gtk::Button::from_icon_name(Some("view-refresh-symbolic"), gtk::IconSize::Button);
+    btn_reload.set_tooltip_text(Some("Reload (Ctrl+R / F5)"));
     for b in [&btn_back, &btn_fwd, &btn_reload] {
         b.set_focus_on_click(false);
     }
@@ -38,11 +42,15 @@ pub fn build_ui() -> UiWidgets {
     url_entry.set_placeholder_text(Some("search or type a URL (Ctrl+L)"));
     header.set_custom_title(Some(&url_entry));
 
-    let btn_pin = gtk::ToggleButton::with_label("pin");
+    let btn_pin = gtk::ToggleButton::new();
+    let img_pin = gtk::Image::from_icon_name(Some("view-pin-symbolic"), gtk::IconSize::Button);
+    btn_pin.set_image(Some(&img_pin));
+    btn_pin.set_tooltip_text(Some("Pin tab — keep alive (Alt+P)"));
     btn_pin.set_focus_on_click(false);
     header.pack_end(&btn_pin);
 
-    let btn_new = gtk::Button::with_label("+");
+    let btn_new = gtk::Button::from_icon_name(Some("tab-new-symbolic"), gtk::IconSize::Button);
+    btn_new.set_tooltip_text(Some("New tab (Ctrl+T)"));
     btn_new.set_focus_on_click(false);
     header.pack_end(&btn_new);
     window.set_titlebar(Some(&header));
