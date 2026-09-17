@@ -44,22 +44,11 @@ fn main() {
     // --suspend-after beating config.toml). CLI still wins when present.
     let cfg_path = dirs::config_dir().map(|d| d.join("mmbrowser/config.toml"));
     let file_cfg = config::Config::load();
-    let cli_suspend: i64 = util::arg("--suspend-after", "").parse().unwrap_or(0);
-    let cli_max_live: usize = util::arg("--max-live", "").parse().unwrap_or(0);
-    let suspend_after_ms: i64 = if cli_suspend > 0 {
-        cli_suspend * 1000
-    } else {
-        file_cfg.suspend_after_secs * 1000
-    };
-    let max_live: usize = if cli_max_live > 0 {
-        cli_max_live
-    } else {
-        file_cfg.max_live_tabs
-    };
-    let cfg = scheduler::SchedCfg {
-        suspend_after_ms,
-        max_live,
-    };
+    let args: Vec<String> = std::env::args().collect();
+    let (cfg, cli_warns) = config::apply_cli_overrides(&file_cfg, &args);
+    for w in &cli_warns {
+        eprintln!("[config] {w}");
+    }
 
     let snap_dir = app::BrowserApp::default_snap_dir();
 
@@ -98,7 +87,8 @@ fn main() {
         adblock::disabled()
     };
 
-    let app = app::BrowserApp::new(cfg, snap_dir, Rc::clone(&adblock)).expect("open store");
+    let app =
+        app::BrowserApp::new(cfg, snap_dir, Rc::clone(&adblock), &file_cfg).expect("open store");
 
     // Phase 3.1: BrowserApp::new already restored any tabs in the DB as
     // suspended snapshots. Seed from CLI only on a fresh profile (or when
@@ -328,11 +318,13 @@ fn main() {
     }
 
     eprintln!(
-        "[app] started: config={} suspend_after_ms={suspend_after_ms} max_live={max_live}",
+        "[app] started: config={} suspend_after_ms={} max_live={}",
         cfg_path
             .as_deref()
             .map(|p| p.display().to_string())
-            .unwrap_or_else(|| "(no config dir)".into())
+            .unwrap_or_else(|| "(no config dir)".into()),
+        cfg.suspend_after_ms,
+        cfg.max_live,
     );
     app.run();
 }

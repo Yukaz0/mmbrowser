@@ -185,6 +185,71 @@ impl Config {
     }
 }
 
+/// Layer CLI overrides on top of parsed Config (§6).
+/// Warns deterministically on invalid CLI values and retains defaults/file values.
+pub fn apply_cli_overrides(
+    cfg: &Config,
+    args: &[String],
+) -> (crate::scheduler::SchedCfg, Vec<String>) {
+    let mut warns = Vec::new();
+
+    let get_arg = |flag: &str| -> Option<&str> {
+        args.iter()
+            .position(|x| x == flag)
+            .and_then(|i| args.get(i + 1))
+            .map(|s| s.as_str())
+    };
+
+    let suspend_after_secs = match get_arg("--suspend-after") {
+        Some(val) => match val.parse::<i64>() {
+            Ok(n) if n >= 1 => n,
+            Ok(n) => {
+                warns.push(format!(
+                    "invalid --suspend-after override '{n}' (min 1); using {}",
+                    cfg.suspend_after_secs
+                ));
+                cfg.suspend_after_secs
+            }
+            Err(_) => {
+                warns.push(format!(
+                    "invalid --suspend-after override '{val}' (must be integer); using {}",
+                    cfg.suspend_after_secs
+                ));
+                cfg.suspend_after_secs
+            }
+        },
+        None => cfg.suspend_after_secs,
+    };
+
+    let max_live_tabs = match get_arg("--max-live") {
+        Some(val) => match val.parse::<usize>() {
+            Ok(n) if n >= 1 => n,
+            Ok(n) => {
+                warns.push(format!(
+                    "invalid --max-live override '{n}' (min 1); using {}",
+                    cfg.max_live_tabs
+                ));
+                cfg.max_live_tabs
+            }
+            Err(_) => {
+                warns.push(format!(
+                    "invalid --max-live override '{val}' (must be integer); using {}",
+                    cfg.max_live_tabs
+                ));
+                cfg.max_live_tabs
+            }
+        },
+        None => cfg.max_live_tabs,
+    };
+
+    let sched = crate::scheduler::SchedCfg {
+        suspend_after_ms: suspend_after_secs * 1000,
+        max_live: max_live_tabs,
+    };
+
+    (sched, warns)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -277,5 +342,38 @@ mod tests {
         let (cfg4, warn4) = parse("download_dir = 7\n");
         assert_eq!(cfg4.download_dir, None);
         assert!(warn4.len() == 1 && warn4[0].contains("must be a string path"));
+    }
+
+    #[test]
+    fn cli_overrides_valid_and_invalid() {
+        let cfg = Config::default();
+
+        let (sched, warns) = apply_cli_overrides(
+            &cfg,
+            &[
+                "mmbrowser".into(),
+                "--max-live".into(),
+                "10".into(),
+                "--suspend-after".into(),
+                "30".into(),
+            ],
+        );
+        assert!(warns.is_empty());
+        assert_eq!(sched.max_live, 10);
+        assert_eq!(sched.suspend_after_ms, 30_000);
+
+        let (sched, warns) = apply_cli_overrides(
+            &cfg,
+            &[
+                "mmbrowser".into(),
+                "--max-live".into(),
+                "abc".into(),
+                "--suspend-after".into(),
+                "xyz".into(),
+            ],
+        );
+        assert_eq!(warns.len(), 2);
+        assert_eq!(sched.max_live, cfg.max_live_tabs);
+        assert_eq!(sched.suspend_after_ms, cfg.suspend_after_secs * 1000);
     }
 }

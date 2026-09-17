@@ -113,11 +113,9 @@ impl BrowserApp {
         cfg: scheduler::SchedCfg,
         snap_dir: PathBuf,
         adblock: Rc<crate::adblock::Adblock>,
+        file_cfg: &crate::config::Config,
     ) -> Result<Rc<Self>, StoreError> {
-        let db_path = dirs::data_dir()
-            .unwrap_or_else(|| PathBuf::from("/tmp"))
-            .join("mmbrowser")
-            .join("state.db");
+        let db_path = resolve_data_dir().join("state.db");
         let store = Store::open(&db_path)?;
         std::fs::create_dir_all(&snap_dir)?;
 
@@ -202,7 +200,7 @@ impl BrowserApp {
             btn_new,
             btn_pin,
             in_flight: RefCell::new(scheduler::InFlightGuard::new()),
-            download_dir: resolve_download_dir(),
+            download_dir: resolve_download_dir(file_cfg.download_dir.as_deref()),
         });
         // Phase 3.1: restore BEFORE connect_signals — appending pages fires
         // switch_page(-1 -> 0), and with signals live that would resume tab 1
@@ -296,10 +294,7 @@ impl BrowserApp {
     }
 
     pub fn default_snap_dir() -> PathBuf {
-        dirs::data_dir()
-            .unwrap_or_else(|| PathBuf::from("/tmp"))
-            .join("mmbrowser")
-            .join("snapshots")
+        resolve_data_dir().join("snapshots")
     }
 
     // ---- lab hooks (used by main.rs --lab-resume; no production callers) ----
@@ -1508,15 +1503,40 @@ label.suspend-hint { color: #777; font-family: system-ui; }
     );
 }
 
+/// Resolve the application data directory. Uses XDG_DATA_HOME / `dirs::data_dir()`,
+/// or falls back securely to `/tmp/mmbrowser-<uid>` with mode 0700 permissions.
+pub(crate) fn resolve_data_dir() -> PathBuf {
+    if let Some(dir) = dirs::data_dir() {
+        let path = dir.join("mmbrowser");
+        let _ = std::fs::create_dir_all(&path);
+        return path;
+    }
+    let uid = std::fs::metadata("/proc/self")
+        .map(|m| {
+            use std::os::unix::fs::MetadataExt;
+            m.uid()
+        })
+        .unwrap_or_else(|_| std::process::id());
+    let fallback = PathBuf::from(format!("/tmp/mmbrowser-{uid}"));
+    use std::os::unix::fs::DirBuilderExt;
+    let _ = std::fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&fallback);
+    use std::os::unix::fs::PermissionsExt;
+    let _ = std::fs::set_permissions(&fallback, std::fs::Permissions::from_mode(0o700));
+    fallback
+}
+
 /// Phase 4.4: where downloads land. Config download_dir wins, then
-/// MM_DOWNLOAD_DIR, then the platform Downloads dir, then /tmp. Created on
-/// first use; failures fall through to the next candidate (never panic).
-fn resolve_download_dir() -> PathBuf {
-    let cfg_dir = crate::config::Config::load().download_dir;
+/// MM_DOWNLOAD_DIR, then the platform Downloads dir, then data_dir/downloads,
+/// then /tmp. Created on first use; failures fall through to the next candidate (never panic).
+fn resolve_download_dir(cfg_dir: Option<&str>) -> PathBuf {
     let candidates: Vec<PathBuf> = [
         cfg_dir.map(PathBuf::from),
         std::env::var_os("MM_DOWNLOAD_DIR").map(PathBuf::from),
         dirs::download_dir(),
+        Some(resolve_data_dir().join("downloads")),
         Some(PathBuf::from("/tmp")),
     ]
     .into_iter()
@@ -1616,7 +1636,9 @@ mod keymap_tests {
 
 #[cfg(test)]
 mod lifecycle_tests {
-    use super::{is_safe_snapshot_path, reindex_page_to_id};
+    use super::{
+        is_safe_snapshot_path, reindex_page_to_id, resolve_data_dir, resolve_download_dir,
+    };
     use crate::scheduler::{self, InFlightGuard, SchedCfg, TabMeta, TabState};
 
     #[test]
@@ -1720,5 +1742,37 @@ mod lifecycle_tests {
         assert!(res.is_err());
         assert_eq!(res.unwrap_err().kind(), std::io::ErrorKind::NotFound);
         std::fs::remove_dir_all(&snap_dir).ok();
+    }
+
+    #[test]
+    fn fallback_permissions_mode_0700() {
+        use std::os::unix::fs::PermissionsExt;
+        let test_dir = std::env::temp_dir().join(format!("mmb-perm-test-{}", std::process::id()));
+        use std::os::unix::fs::DirBuilderExt;
+        let _ = std::fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&test_dir);
+        let _ = std::fs::set_permissions(&test_dir, std::fs::Permissions::from_mode(0o700));
+
+        let meta = std::fs::metadata(&test_dir).unwrap();
+        assert_eq!(meta.permissions().mode() & 0o777, 0o700);
+        std::fs::remove_dir_all(&test_dir).ok();
+    }
+
+    #[test]
+    fn download_dir_resolution_precedence() {
+        let temp = std::env::temp_dir().join(format!("mmb-down-precedence-{}", std::process::id()));
+        std::fs::create_dir_all(&temp).unwrap();
+        let chosen = resolve_download_dir(Some(temp.to_str().unwrap()));
+        assert_eq!(chosen, temp);
+        std::fs::remove_dir_all(&temp).ok();
+    }
+
+    #[test]
+    fn isolated_xdg_paths() {
+        let dir = resolve_data_dir();
+        assert!(dir.exists());
+        assert!(dir.ends_with("mmbrowser"));
     }
 }

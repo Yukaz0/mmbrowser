@@ -54,7 +54,10 @@ CREATE TABLE IF NOT EXISTS tabs (
 );
 CREATE TABLE IF NOT EXISTS history (url TEXT, title TEXT, visited_ms INTEGER);
 CREATE INDEX IF NOT EXISTS idx_tabs_last_focus ON tabs(last_focus_ms);
+CREATE INDEX IF NOT EXISTS idx_history_visited ON history(visited_ms DESC);
 ";
+
+pub const MAX_HISTORY_ROWS: usize = 5000;
 
 /// Phase 4.5: schema evolution. Each entry runs once in order; an entry whose
 /// SQL fails is assumed already applied (SQLite has no IF NOT EXISTS for
@@ -112,9 +115,15 @@ impl Store {
         conn.execute_batch(SCHEMA)?;
         for (name, sql) in MIGRATIONS {
             if let Err(e) = conn.execute_batch(sql) {
-                // "duplicate column" = already migrated (fresh DBs get zoom
-                // from SCHEMA directly). Anything else is worth one line.
-                eprintln!("[store] migration '{name}' skipped: {e}");
+                let msg = e.to_string().to_lowercase();
+                if msg.contains("duplicate column") {
+                    // "duplicate column" = already migrated (fresh DBs get zoom
+                    // from SCHEMA directly).
+                    eprintln!("[store] migration '{name}' skipped: {e}");
+                } else {
+                    // Fail loudly on unexpected migration errors
+                    return Err(StoreError::Sqlite(e));
+                }
             }
         }
         Ok(Self { conn })
@@ -254,7 +263,19 @@ impl Store {
             "INSERT INTO history(url, title, visited_ms) VALUES (?1, ?2, ?3)",
             params![url, title, now_ms],
         )?;
+        self.prune_history(MAX_HISTORY_ROWS)?;
         Ok(())
+    }
+
+    /// Retain the most recent `max_rows` entries by visited_ms / rowid.
+    pub fn prune_history(&mut self, max_rows: usize) -> Result<usize, StoreError> {
+        let deleted = self.conn.execute(
+            "DELETE FROM history WHERE rowid NOT IN (\
+                 SELECT rowid FROM history ORDER BY visited_ms DESC, rowid DESC LIMIT ?1\
+             )",
+            params![max_rows as i64],
+        )?;
+        Ok(deleted)
     }
 
     /// Phase 3.3: newest-first history for the Ctrl+L typeahead model.
@@ -528,5 +549,45 @@ INSERT INTO tabs(url, live, scroll_y) VALUES ('https://old.test', 0, 77);
         assert_eq!(rows[0].url, "https://old.test");
         assert_eq!(rows[0].zoom, 1.0);
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn non_duplicate_migration_failure_fails_loudly() {
+        let dir = std::env::temp_dir().join(format!("mmb-mig-fail-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let db_file = dir.join("state.db");
+        // Create an incompatible schema that causes migration or init to fail loudly
+        {
+            let conn = rusqlite::Connection::open(&db_file).unwrap();
+            conn.execute_batch("CREATE TABLE tabs (id TEXT PRIMARY KEY, zoom TEXT UNIQUE);")
+                .unwrap();
+        }
+        let res = Store::open(&db_file);
+        assert!(res.is_err());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn history_retention_and_index() {
+        let mut s = store();
+        let index_count: i64 = s
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='idx_history_visited'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(index_count, 1);
+
+        for i in 0..100 {
+            s.record_history(&format!("https://test{i}.com"), None, i)
+                .unwrap();
+        }
+        let pruned = s.prune_history(10).unwrap();
+        assert_eq!(pruned, 90);
+        let recent = s.recent_history(100).unwrap();
+        assert_eq!(recent.len(), 10);
+        assert_eq!(recent[0].0, "https://test99.com");
     }
 }
