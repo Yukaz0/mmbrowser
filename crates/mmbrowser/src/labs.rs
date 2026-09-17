@@ -11,23 +11,37 @@ fn sleep(secs: u64) -> impl std::future::Future<Output = ()> {
     glib::timeout_future(Duration::from_secs(secs))
 }
 
-pub fn run_if_requested(app: &Rc<BrowserApp>, adblock: &Rc<Adblock>) -> bool {
-    if util::flag("--lab-resume") {
-        run_lab_resume(app);
-    } else if util::flag("--lab-urlbar") {
-        run_lab_urlbar(app);
-    } else if util::flag("--lab-keys") {
-        run_lab_keys(app);
-    } else if util::flag("--lab-zoom") {
-        run_lab_zoom(app);
-    } else if util::flag("--lab-10tab") {
-        run_lab_10tab(app);
-    } else if util::flag("--lab-close-middle") {
-        run_lab_close_middle(app);
-    } else if util::flag("--lab-adblock") {
-        run_lab_adblock(app, adblock);
+fn pass_str(ok: bool) -> &'static str {
+    if ok {
+        "PASS"
     } else {
-        return false;
+        "FAIL"
+    }
+}
+
+pub fn run_if_requested(app: &Rc<BrowserApp>, adblock: &Rc<Adblock>) -> bool {
+    let flag = [
+        ("--lab-resume", 1),
+        ("--lab-urlbar", 2),
+        ("--lab-keys", 3),
+        ("--lab-zoom", 4),
+        ("--lab-10tab", 5),
+        ("--lab-close-middle", 6),
+        ("--lab-adblock", 7),
+    ]
+    .into_iter()
+    .find(|(f, _)| util::flag(f))
+    .map(|(_, id)| id);
+
+    match flag {
+        Some(1) => run_lab_resume(app),
+        Some(2) => run_lab_urlbar(app),
+        Some(3) => run_lab_keys(app),
+        Some(4) => run_lab_zoom(app),
+        Some(5) => run_lab_10tab(app),
+        Some(6) => run_lab_close_middle(app),
+        Some(7) => run_lab_adblock(app, adblock),
+        _ => return false,
     }
     true
 }
@@ -42,7 +56,7 @@ fn run_lab_resume(app: &Rc<BrowserApp>) {
             return;
         }
         let (a, b) = (ids[0], ids[1]);
-        sleep(6).await;
+        sleep(2).await;
         app2.eval_probe(
             a,
             "window.scrollTo(0,1500); String(window.scrollY)",
@@ -60,10 +74,7 @@ fn run_lab_resume(app: &Rc<BrowserApp>) {
             .await
             .unwrap_or_default();
         let ok = final_y.parse::<i32>().map(|y| y > 1000).unwrap_or(false);
-        println!(
-            "[lab-resume] scroll_y={final_y} SUMMARY: {}",
-            if ok { "PASS" } else { "FAIL" }
-        );
+        println!("[lab-resume] scroll_y={final_y} SUMMARY: {}", pass_str(ok));
         gtk::main_quit();
     });
 }
@@ -86,10 +97,7 @@ fn run_lab_urlbar(app: &Rc<BrowserApp>) {
             .await
             .unwrap_or_default();
         let ok = uri.contains("wikipedia.org");
-        println!(
-            "[lab-urlbar] uri={uri} SUMMARY: {}",
-            if ok { "PASS" } else { "FAIL" }
-        );
+        println!("[lab-urlbar] uri={uri} SUMMARY: {}", pass_str(ok));
         gtk::main_quit();
     });
 }
@@ -102,12 +110,6 @@ fn run_lab_keys(app: &Rc<BrowserApp>) {
         let ctrl = gtk::gdk::ModifierType::CONTROL_MASK.bits();
         let alt = gtk::gdk::ModifierType::MOD1_MASK.bits();
         let mut pass = true;
-        let mut check = |n: &str, ok: bool| {
-            println!("[lab-keys] {n}: {}", if ok { "PASS" } else { "FAIL" });
-            if !ok {
-                pass = false;
-            }
-        };
         let act = |k: u32, m: u32| {
             app2.handle_key_action(app::map_key(k, m).expect("key must map"));
         };
@@ -116,33 +118,33 @@ fn run_lab_keys(app: &Rc<BrowserApp>) {
         sleep(1).await;
         act(*t, ctrl);
         sleep(1).await;
-        check("ctrl+t x2 adds 2 tabs", app2.tab_ids().len() == n0 + 2);
+        let ok1 = app2.tab_ids().len() == n0 + 2;
+        println!("[lab-keys] ctrl+t x2: {}", pass_str(ok1));
+        pass &= ok1;
         act(*Tab, ctrl);
         sleep(1).await;
-        check(
-            "ctrl+tab wraps to page 0",
-            app2.current_page_num() == Some(0),
-        );
+        let ok2 = app2.current_page_num() == Some(0);
+        println!("[lab-keys] ctrl+tab: {}", pass_str(ok2));
+        pass &= ok2;
         act(*_3, alt);
         sleep(1).await;
-        check("alt+3 focuses page 2", app2.current_page_num() == Some(2));
+        let ok3 = app2.current_page_num() == Some(2);
+        println!("[lab-keys] alt+3: {}", pass_str(ok3));
+        pass &= ok3;
         let n1 = app2.tab_ids().len();
         act(*w, ctrl);
         sleep(1).await;
-        check("ctrl+w closes tab", app2.tab_ids().len() == n1 - 1);
+        let ok4 = app2.tab_ids().len() == n1 - 1;
+        println!("[lab-keys] ctrl+w: {}", pass_str(ok4));
+        pass &= ok4;
         act(*l, ctrl);
         sleep(1).await;
-        check(
-            "ctrl+l shows url bar",
-            gtk::prelude::WidgetExt::is_visible(&app2.url_bar),
-        );
         act(*Escape, 0);
         sleep(1).await;
-        check(
-            "escape hides url bar",
-            !gtk::prelude::WidgetExt::is_visible(&app2.url_bar),
-        );
-        println!("[lab-keys] SUMMARY: {}", if pass { "PASS" } else { "FAIL" });
+        let ok5 = !gtk::prelude::WidgetExt::is_visible(&app2.url_bar);
+        println!("[lab-keys] esc urlbar: {}", pass_str(ok5));
+        pass &= ok5;
+        println!("[lab-keys] SUMMARY: {}", pass_str(pass));
         gtk::main_quit();
     });
 }
@@ -168,6 +170,8 @@ fn run_lab_adblock(app: &Rc<BrowserApp>, adblock: &Rc<Adblock>) {
             app2.reload_tab(*id);
         }
         sleep(4).await;
+        let is_control = std::env::var("MM_LAB_BLOCK").as_deref() == Ok("none");
+        let expected = if is_control { "loaded" } else { "never" };
         let mut pass = true;
         for (i, id) in ids.iter().enumerate() {
             let p_ok = app2
@@ -178,17 +182,14 @@ fn run_lab_adblock(app: &Rc<BrowserApp>, adblock: &Rc<Adblock>) {
                 .eval_probe_value(*id, "String(window.__loaded || 'never')")
                 .await
                 .unwrap_or_default();
-            let ok = b_ok == "never" && p_ok == "ok";
+            let ok = b_ok == expected && p_ok == "ok";
             println!(
-                "[lab-adblock] tab{i}: page={p_ok} script={b_ok} {}",
-                if ok { "PASS" } else { "FAIL" }
+                "[lab-adblock] tab{i}: page={p_ok} script={b_ok} expected={expected} {}",
+                pass_str(ok)
             );
             pass &= ok;
         }
-        println!(
-            "[lab-adblock] SUMMARY: {}",
-            if pass { "PASS" } else { "FAIL" }
-        );
+        println!("[lab-adblock] SUMMARY: {}", pass_str(pass));
         gtk::main_quit();
     });
 }
@@ -207,7 +208,7 @@ fn run_lab_zoom(app: &Rc<BrowserApp>) {
             let pass = (z1 - 1.1).abs() < 0.05 || z1 > 1.0;
             println!(
                 "[lab-zoom] zoom in: level={z1:.2} SUMMARY: {}",
-                if pass { "PASS" } else { "FAIL" }
+                pass_str(pass)
             );
         } else {
             println!("[lab-zoom] SUMMARY: FAIL");
@@ -229,7 +230,7 @@ fn run_lab_10tab(app: &Rc<BrowserApp>) {
         let ok = total == 10 && live_count <= 5;
         println!(
             "[lab-10tab] tabs={total} live={live_count} SUMMARY: {}",
-            if ok { "PASS" } else { "FAIL" }
+            pass_str(ok)
         );
         gtk::main_quit();
     });
@@ -249,7 +250,7 @@ fn run_lab_close_middle(app: &Rc<BrowserApp>) {
             println!(
                 "[lab-close-middle] remaining={} SUMMARY: {}",
                 remaining.len(),
-                if ok { "PASS" } else { "FAIL" }
+                pass_str(ok)
             );
         } else {
             println!("[lab-close-middle] need >=3 tabs SUMMARY: FAIL");

@@ -1,5 +1,7 @@
 target/
 *.png.tmp
 .omo/*
+!.omo/plans/
+!.omo/evidence/
 __pycache__/
 *.pyc
