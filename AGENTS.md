@@ -56,6 +56,20 @@ owner decision, logged in DECISIONS.md, not an agent's casual choice.
   since 2.26 and kills crash isolation.
 - Editing files outside this repo (system configs, other projects).
 
+## Skills & MCP
+
+Before starting any task, run `skills_list` to check available skills.
+If a skill matches the current task (e.g. `ad-hoc-verification` for build
+verification, `test-driven-development` for new features, `systematic-debugging`
+for bugs), load it with `skill_view` and follow its workflow.
+
+MCP servers (postgres, codebase-memory, needmcp) are available when relevant.
+For example: use `codebase_memory search_code` when exploring unfamiliar code,
+or `postgres query_tool` when the task involves database schema.
+
+Do NOT skip skill/MCP checks even if the task seems simple — a 10-second
+skill check can save 30 minutes of reinventing a workflow.
+
 ## Where to look before coding
 
 - `docs/IMPLEMENTATION.md` — architecture & exact verified APIs.

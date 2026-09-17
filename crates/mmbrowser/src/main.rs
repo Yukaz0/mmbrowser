@@ -56,40 +56,42 @@ fn main() {
     } else {
         file_cfg.max_live_tabs
     };
-    let cfg = scheduler::SchedCfg { suspend_after_ms, max_live };
+    let cfg = scheduler::SchedCfg {
+        suspend_after_ms,
+        max_live,
+    };
 
     let snap_dir = app::BrowserApp::default_snap_dir();
 
     // Task 4.2: compile/load content filters BEFORE any view exists, so
     // every manager attaches before its first load. config.adblock = false
     // runs the no-filter stub (managers still registered, no filters).
-    let extra_filters: Vec<(&'static str, PathBuf)> =
-        if util::arg("--lab-adblock", "") == "1" {
-            let lab = std::env::temp_dir().join("mmb-lab-filter.json");
-            // MM_LAB_BLOCK=blocked (default): rule targets the lab's test
-            // asset exactly. MM_LAB_BLOCK=none: rule targets a path no page
-            // requests — CONTROL run, the script must load normally. The
-            // pair proves the block comes from the filter, not the server.
-            let target = if std::env::var("MM_LAB_BLOCK").as_deref() == Ok("none") {
-                r"never-requested\.js"
-            } else {
-                r"blocked\.js"
-            };
-            // Regex in Rust string form (single backslashes)...
-            let pattern = format!(r".*://127\.0\.0\.1:[0-9]+/{target}");
-            // ...then JSON-escape it (\ -> \\) so WebKit's parser decodes
-            // back to the exact regex. (A raw-string with pre-escaped
-            // backslashes plus format! double-escapes — seen as "Failed to
-            // parse the JSON String" in the first lab run.)
-            let json = format!(
-                "[{{\"trigger\":{{\"url-filter\":\"{}\"}},\"action\":{{\"type\":\"block\"}}}}]",
-                pattern.replace('\\', "\\\\")
-            );
-            std::fs::write(&lab, json).expect("write lab filter json");
-            vec![("labtest", lab)]
+    let extra_filters: Vec<(&'static str, PathBuf)> = if util::arg("--lab-adblock", "") == "1" {
+        let lab = std::env::temp_dir().join("mmb-lab-filter.json");
+        // MM_LAB_BLOCK=blocked (default): rule targets the lab's test
+        // asset exactly. MM_LAB_BLOCK=none: rule targets a path no page
+        // requests — CONTROL run, the script must load normally. The
+        // pair proves the block comes from the filter, not the server.
+        let target = if std::env::var("MM_LAB_BLOCK").as_deref() == Ok("none") {
+            r"never-requested\.js"
         } else {
-            Vec::new()
+            r"blocked\.js"
         };
+        // Regex in Rust string form (single backslashes)...
+        let pattern = format!(r".*://127\.0\.0\.1:[0-9]+/{target}");
+        // ...then JSON-escape it (\ -> \\) so WebKit's parser decodes
+        // back to the exact regex. (A raw-string with pre-escaped
+        // backslashes plus format! double-escapes — seen as "Failed to
+        // parse the JSON String" in the first lab run.)
+        let json = format!(
+            "[{{\"trigger\":{{\"url-filter\":\"{}\"}},\"action\":{{\"type\":\"block\"}}}}]",
+            pattern.replace('\\', "\\\\")
+        );
+        std::fs::write(&lab, json).expect("write lab filter json");
+        vec![("labtest", lab)]
+    } else {
+        Vec::new()
+    };
     let adblock = if file_cfg.adblock || !extra_filters.is_empty() {
         adblock::start(extra_filters)
     } else {
@@ -132,13 +134,20 @@ fn main() {
             let (a, _b) = (ids[0], ids[1]);
             let sleep = |d: u64| glib::timeout_future(std::time::Duration::from_secs(d));
             sleep(6).await; // let A finish loading
-            app2.eval_probe(a, "window.scrollTo(0,1500); String(window.scrollY)", "A.set-scroll").await;
+            app2.eval_probe(
+                a,
+                "window.scrollTo(0,1500); String(window.scrollY)",
+                "A.set-scroll",
+            )
+            .await;
             app2.focus_tab(_b); // A goes idle -> scheduler will suspend it
             sleep(18).await; // suspend_after + tick margin
-            app2.eval_probe(a, "String(window.scrollY)", "A.suspended-check").await;
+            app2.eval_probe(a, "String(window.scrollY)", "A.suspended-check")
+                .await;
             app2.focus_tab(a); // switch_page -> resume()
             sleep(10).await; // reload + COMMITTED + scrollTo
-            app2.eval_probe(a, "String(window.scrollY)", "A.after-resume").await;
+            app2.eval_probe(a, "String(window.scrollY)", "A.after-resume")
+                .await;
             gtk::main_quit();
             glib::ControlFlow::Break
         });
@@ -156,7 +165,8 @@ fn main() {
             app2.url_bar.set_text("en.wikipedia.org/wiki/WebKit");
             app2.commit_url_bar(); // fresh navigation on a live tab
             sleep(10).await; // load + COMMITTED + title
-            app2.eval_probe(ids[0], "window.location.href", "B.uri-after-commit").await;
+            app2.eval_probe(ids[0], "window.location.href", "B.uri-after-commit")
+                .await;
             gtk::main_quit();
         });
     }
@@ -178,7 +188,7 @@ fn main() {
     // so the lab drives the dispatch directly; the keymap itself is
     // unit-tested in app.rs keymap_tests.)
     if util::arg("--lab-keys", "") == "1" {
-        use gtk::gdk::keys::constants::{_3, Escape, l, t, Tab, w};
+        use gtk::gdk::keys::constants::{l, t, w, Escape, Tab, _3};
         let app2 = Rc::clone(&app);
         glib::MainContext::default().spawn_local(async move {
             let sleep = |d: u64| glib::timeout_future(std::time::Duration::from_secs(d));
@@ -295,10 +305,7 @@ fn main() {
                 // onPageError -> the page must exist (server up, doc loaded);
                 // blockedOk   -> the blocked script never ran its onload.
                 let page_ok = app2
-                    .eval_probe_value(
-                        *id,
-                        "String(window.__pageError || 'ok')",
-                    )
+                    .eval_probe_value(*id, "String(window.__pageError || 'ok')")
                     .await
                     .unwrap_or_else(|| "no-view".into());
                 let blocked_ok = app2

@@ -29,8 +29,9 @@ use std::time::Duration;
 
 use gtk::prelude::*;
 use javascriptcore::ValueExt;
+use webkit2gtk::DownloadExt;
 use webkit2gtk::{
-    gio, glib, LoadEvent, SnapshotRegion, SnapshotOptions, WebViewExt,
+    gio, glib, LoadEvent, SnapshotOptions, SnapshotRegion, WebContextExt, WebViewExt,
 };
 
 use crate::procstat;
@@ -97,6 +98,17 @@ pub struct BrowserApp {
     /// Task 4.2: compiled content filters; attached to every view's
     /// UserContentManager BEFORE its first load.
     pub(crate) adblock: Rc<crate::adblock::Adblock>,
+    /// 4.6: permanent URL entry living in the header. Shows the committed
+    /// page URL; typing + Enter commits exactly like the Ctrl+L bar.
+    pub(crate) url_entry: gtk::Entry,
+    /// 4.6 toolbar buttons (kept for connect_signals wiring).
+    btn_back: gtk::Button,
+    btn_fwd: gtk::Button,
+    btn_reload: gtk::Button,
+    btn_new: gtk::Button,
+    /// 4.4: resolved destination directory for downloads (config download_dir
+    /// > MM_DOWNLOAD_DIR > platform Downloads dir > /tmp), created lazily.
+    download_dir: PathBuf,
 }
 
 impl BrowserApp {
@@ -115,6 +127,35 @@ impl BrowserApp {
         let window = gtk::Window::new(gtk::WindowType::Toplevel);
         window.set_title("mmbrowser");
         window.set_default_size(1100, 720);
+
+        // Phase 4.6: permanent toolbar in a HeaderBar — back/forward/reload
+        // on the left, "+" new tab on the right, URL entry in the middle.
+        // Text glyphs, no icons, per the UI constraints in AGENTS.md.
+        let header = gtk::HeaderBar::new();
+        header.set_show_close_button(true);
+        header.set_custom_title(None::<&gtk::Widget>);
+        let btn_back = gtk::Button::with_label("<");
+        let btn_fwd = gtk::Button::with_label(">");
+        let btn_reload = gtk::Button::with_label("r");
+        btn_back.set_tooltip_text(Some("back (Alt+Left)"));
+        btn_fwd.set_tooltip_text(Some("forward (Alt+Right)"));
+        btn_reload.set_tooltip_text(Some("reload (F5)"));
+        for b in [&btn_back, &btn_fwd, &btn_reload] {
+            b.set_focus_on_click(false);
+        }
+        header.pack_start(&btn_back);
+        header.pack_start(&btn_fwd);
+        header.pack_start(&btn_reload);
+        let url_entry = gtk::Entry::new();
+        url_entry.set_hexpand(true);
+        url_entry.set_width_chars(42);
+        url_entry.set_placeholder_text(Some("search or type a URL (Ctrl+L)"));
+        header.set_custom_title(Some(&url_entry));
+        let btn_new = gtk::Button::with_label("+");
+        btn_new.set_tooltip_text(Some("new tab (Ctrl+T)"));
+        btn_new.set_focus_on_click(false);
+        header.pack_end(&btn_new);
+        window.set_titlebar(Some(&header));
 
         let notebook = gtk::Notebook::new();
         notebook.set_scrollable(true);
@@ -153,10 +194,18 @@ impl BrowserApp {
             url_bar,
             url_completion: RefCell::new(Some((url_completion_model, url_completion))),
             adblock,
+            url_entry,
+            btn_back,
+            btn_fwd,
+            btn_reload,
+            btn_new,
+            download_dir: resolve_download_dir(),
         });
         // Phase 3.1: restore BEFORE connect_signals — appending pages fires
         // switch_page(-1 -> 0), and with signals live that would resume tab 1
         // at startup. Acceptance: restored tabs are NEVER auto-live.
+        install_dark_theme();
+        app.connect_downloads();
         let restored = app.restore_tabs();
         if restored > 0 {
             eprintln!("[app] restored {restored} tabs as suspended snapshots");
@@ -189,10 +238,7 @@ impl BrowserApp {
             let stack = gtk::Stack::new();
             stack.set_vexpand(true);
             stack.set_hexpand(true);
-            let snap = row
-                .snapshot_path
-                .map(PathBuf::from)
-                .unwrap_or_default();
+            let snap = row.snapshot_path.map(PathBuf::from).unwrap_or_default();
             stack.add_named(&snapshot_pane(&snap), "sus");
             stack.set_visible_child_name("sus");
 
@@ -240,11 +286,7 @@ impl BrowserApp {
     /// (first load at open_tab necessarily races filter compilation).
     pub fn reload_tab(&self, id: i64) {
         let view = self.tabs.borrow().get(&id).and_then(|t| t.view.clone());
-        let url = self
-            .tabs
-            .borrow()
-            .get(&id)
-            .map(|t| t.url.clone());
+        let url = self.tabs.borrow().get(&id).map(|t| t.url.clone());
         if let (Some(view), Some(url)) = (view, url) {
             view.load_uri(&url);
         }
@@ -382,6 +424,10 @@ impl BrowserApp {
             KeyAction::UrlBar => self.open_url_bar(),
             KeyAction::Cycle(dir) => self.cycle_tab(dir),
             KeyAction::Jump(n) => self.jump_tab(n),
+            KeyAction::Zoom(dir) => return self.zoom_step(dir),
+            KeyAction::Reload => self.current_view_action(|v| v.reload()),
+            KeyAction::Back => self.current_view_action(|v| v.go_back()),
+            KeyAction::Forward => self.current_view_action(|v| v.go_forward()),
             KeyAction::HideUrlBar => {
                 // Escape closes the url bar without navigating (no ctrl
                 // needed); when the bar is hidden the key is not ours.
@@ -392,6 +438,46 @@ impl BrowserApp {
                 }
             }
         }
+        true
+    }
+
+    /// Run `f` on the focused tab's live view; no-op (suspended or absent).
+    /// Shared by Reload/Back/Forward so buttons and keys hit one path.
+    fn current_view_action(&self, f: impl FnOnce(&webkit2gtk::WebView)) {
+        let view = self
+            .focused
+            .borrow()
+            .and_then(|id| self.tabs.borrow().get(&id).and_then(|t| t.view.clone()));
+        if let Some(v) = view {
+            f(&v);
+        }
+    }
+
+    /// Phase 4.5: zoom the focused live tab in ZOOM_STEPS (dir +1/-1) or
+    /// reset to 1.0 (dir 0). Returns false when nothing changed (no live
+    /// view) so the key falls through to GTK.
+    fn zoom_step(&self, dir: i32) -> bool {
+        let id = match *self.focused.borrow() {
+            Some(id) => id,
+            None => return false,
+        };
+        let view = match self.tabs.borrow().get(&id).and_then(|t| t.view.clone()) {
+            Some(v) => v,
+            None => return false,
+        };
+        let current = view.zoom_level();
+        let target = if dir == 0 {
+            ZOOM_STEPS[ZOOM_DEFAULT]
+        } else {
+            let pos = ZOOM_STEPS
+                .iter()
+                .position(|&z| z >= current)
+                .unwrap_or(ZOOM_DEFAULT);
+            let next = (pos as i32 + dir).clamp(0, ZOOM_STEPS.len() as i32 - 1) as usize;
+            ZOOM_STEPS[next]
+        };
+        view.set_zoom_level(target);
+        self.store.borrow_mut().set_zoom(id, target).ok();
         true
     }
 
@@ -415,6 +501,47 @@ impl BrowserApp {
         }
     }
 
+    /// Phase 4.4: route every WebKit download to our resolved directory with
+    /// the server-suggested filename; a percent label rides on the URL entry
+    /// placeholder while running. decide_destination returning true = handled
+    /// (no GTK chooser dialog appears).
+    fn connect_downloads(self: &Rc<Self>) {
+        let me = Rc::clone(self);
+        // Every view here uses WebView::new() = WebContext::default(), so the
+        // default context is where download-started fires.
+        let ctx = webkit2gtk::WebContext::default()
+            .expect("WebKit always provides a default web context");
+        ctx.connect_download_started(move |_ctx, download| {
+            // decide_destination passes the server-suggested filename as its
+            // second arg (there is no separate getter in the 2.0.2 bindings).
+            let dir = me.download_dir.clone();
+            download.connect_decide_destination(move |d, suggested| {
+                let path = dir.join(suggested);
+                // set_destination takes a path STRING (verified: download.rs:159).
+                d.set_destination(&path.to_string_lossy());
+                true // handled — suppress the file chooser
+            });
+            // Progress on the URL entry: "45%" as placeholder. estimated_
+            // progress (0..1) notifies per chunk; received_bytes is NOT
+            // generated in webkit2gtk 2.0.2 bindings (verified).
+            let entry = me.url_entry.clone();
+            download.connect_estimated_progress_notify(move |d| {
+                let p = d.estimated_progress();
+                if p > 0.0 && p < 1.0 {
+                    entry.set_placeholder_text(Some(&format!(
+                        "downloading {}%",
+                        (p * 100.0) as i32
+                    )));
+                } else {
+                    entry.set_placeholder_text(None);
+                }
+            });
+            download.connect_finished(move |_d| {
+                eprintln!("[download] finished");
+            });
+        });
+    }
+
     fn connect_signals(self: &Rc<Self>) {
         let nb = self.notebook.clone();
         let me = Rc::clone(self);
@@ -432,7 +559,11 @@ impl BrowserApp {
             // Gated until after startup: GTK auto-selects page 0 during
             // show_all, which must NOT count as a user click (3.1).
             if me.resume_armed.get()
-                && me.tabs.borrow().get(&id).is_some_and(|t| t.shown == PageShown::Sus)
+                && me
+                    .tabs
+                    .borrow()
+                    .get(&id)
+                    .is_some_and(|t| t.shown == PageShown::Sus)
             {
                 let me2 = Rc::clone(&me);
                 glib::MainContext::default().spawn_local(async move {
@@ -482,6 +613,31 @@ impl BrowserApp {
                     glib::Propagation::Stop
                 });
         }
+
+        // Phase 4.6: permanent toolbar. Buttons dispatch the same
+        // KeyAction path as keys; the header entry navigates on Enter.
+        {
+            let me = Rc::clone(self);
+            self.url_entry.connect_activate(move |_| {
+                me.commit_header_url();
+            });
+            let me = Rc::clone(self);
+            self.btn_back.clone().connect_clicked(move |_| {
+                me.handle_key_action(KeyAction::Back);
+            });
+            let me = Rc::clone(self);
+            self.btn_fwd.clone().connect_clicked(move |_| {
+                me.handle_key_action(KeyAction::Forward);
+            });
+            let me = Rc::clone(self);
+            self.btn_reload.clone().connect_clicked(move |_| {
+                me.handle_key_action(KeyAction::Reload);
+            });
+            let me = Rc::clone(self);
+            self.btn_new.clone().connect_clicked(move |_| {
+                me.handle_key_action(KeyAction::NewTab);
+            });
+        }
     }
 
     pub fn run(&self) {
@@ -496,7 +652,11 @@ impl BrowserApp {
 
     pub fn open_tab(&self, url: &str) -> i64 {
         let now = now_ms();
-        let id = self.store.borrow_mut().insert(url, now).expect("insert tab");
+        let id = self
+            .store
+            .borrow_mut()
+            .insert(url, now)
+            .expect("insert tab");
 
         let view = webkit2gtk::WebView::new();
         // 4.2: content filters must be on the manager before the first load.
@@ -507,7 +667,7 @@ impl BrowserApp {
         let label = gtk::Label::new(Some("loading"));
         let alive = Rc::new(std::cell::Cell::new(true));
         attach_crash_handler(&view, url, &alive);
-        wire_history(&view, Rc::clone(&self.store), id);
+        wire_history(&view, Rc::clone(&self.store), &self.url_entry, id);
 
         let stack = gtk::Stack::new();
         stack.set_vexpand(true);
@@ -609,12 +769,30 @@ impl BrowserApp {
         // A picked completion row carries "title — url"; strip to the URL.
         // Plain typed text (no separator) passes through unchanged.
         let text = Self::url_from_row_text(&raw);
+        self.navigate_focused(&text);
+    }
+
+    /// Phase 4.6: commit the permanent header URL entry. Same rule set as
+    /// the Ctrl+L bar; the entry is never hidden.
+    pub(crate) fn commit_header_url(self: &Rc<Self>) {
+        let text = self.url_entry.text().trim().to_string();
+        if text.is_empty() {
+            return;
+        }
+        self.navigate_focused(&text);
+    }
+
+    /// Shared navigation rule: "scheme://x" passes through, "domain.tld"
+    /// becomes https://, free text becomes a DuckDuckGo search. Applied to
+    /// the focused tab — live views load in place, suspended tabs resume
+    /// with the new URL.
+    fn navigate_focused(self: &Rc<Self>, text: &str) {
         let Some(id) = *self.focused.borrow() else {
             return;
         };
         let target = if text.contains("://") || (text.contains('.') && !text.contains(' ')) {
             if text.contains("://") {
-                text
+                text.to_string()
             } else {
                 format!("https://{text}")
             }
@@ -647,7 +825,6 @@ impl BrowserApp {
                 });
             }
         }
-        let _ = target;
     }
 
     fn tick(self: &Rc<Self>) {
@@ -786,21 +963,23 @@ impl BrowserApp {
         // The row URL is the fresh one: wire_history rewrites it on every
         // COMMITTED, so a resume after in-page navigation loads where the
         // user IS. fallback_url only covers a missing row (defensive).
-        let (url, scroll_y) = row
-            .map(|r| (r.url, r.scroll_y))
-            .unwrap_or((fallback_url, 0));
+        let (url, scroll_y, zoom) =
+            row.map(|r| (r.url, r.scroll_y, r.zoom))
+                .unwrap_or((fallback_url, 0, 1.0));
 
         let view = webkit2gtk::WebView::new();
         // 4.2: same rule as open_tab — filters before the first load.
         if let Some(mgr) = view.user_content_manager() {
             self.adblock.attach(&mgr);
         }
+        // 4.5: the row's zoom level rides along with URL + scroll restore.
+        view.set_zoom_level(zoom);
         let alive = Rc::new(std::cell::Cell::new(true));
         // History + row-URL persistence must cover EVERY view we ever create.
         // 4.1 review bug: resume rebuilt the view WITHOUT wire_history, so a
         // resumed tab wrote no history rows and in-page navigation never
         // updated tabs.url (the 3.3 audit fix only reached open_tab's views).
-        wire_history(&view, Rc::clone(&self.store), id);
+        wire_history(&view, Rc::clone(&self.store), &self.url_entry, id);
         {
             let lbl = label.clone();
             view.connect_notify_local(Some("title"), move |v2, _| {
@@ -900,9 +1079,17 @@ impl Tab {
 /// <title> later arrives, backfill it. about:blank and crash error pages
 /// (load_html) are excluded. Scroll-restore zeroing for fresh navigations
 /// lives on Tab.pending_scroll (see commit_url_bar / resume), not here.
-fn wire_history(view: &webkit2gtk::WebView, store: Rc<RefCell<Store>>, id: i64) {
+/// 4.6: also mirrors the committed URL into the permanent header entry so
+/// the toolbar always shows where the tab actually is.
+fn wire_history(
+    view: &webkit2gtk::WebView,
+    store: Rc<RefCell<Store>>,
+    url_entry: &gtk::Entry,
+    id: i64,
+) {
     {
         let store = Rc::clone(&store);
+        let entry = url_entry.clone();
         view.connect_load_changed(move |v, ev| {
             if ev == LoadEvent::Committed {
                 if let Some(uri) = v.uri() {
@@ -914,6 +1101,9 @@ fn wire_history(view: &webkit2gtk::WebView, store: Rc<RefCell<Store>>, id: i64) 
                         // click + suspend + relaunch resurrects the tab at
                         // the URL it OPENED with, not where the user was.
                         s.set_url(id, &uri).ok();
+                        // 4.6: header shows the committed page URL. The
+                        // borrow ends here; the entry update is cheap.
+                        entry.set_text(&uri);
                     }
                 }
             }
@@ -934,8 +1124,8 @@ fn wire_history(view: &webkit2gtk::WebView, store: Rc<RefCell<Store>>, id: i64) 
     }
 }
 
-/// Phase 4.1: an action produced by the keymap. The toplevel key-press
-/// handler and the --lab-keys driver both execute these via
+/// Phase 4.1 (extended 4.5): an action produced by the keymap. The toplevel
+/// key-press handler and the --lab-keys driver both execute these via
 /// App::handle_key_action.
 #[derive(Debug, PartialEq)]
 pub(crate) enum KeyAction {
@@ -947,10 +1137,21 @@ pub(crate) enum KeyAction {
     /// Jump to the Nth page (1-based).
     Jump(u32),
     HideUrlBar,
+    /// 4.5: zoom the focused live tab. +1 in / -1 out (index into ZOOM_STEPS),
+    /// 0 = reset to 1.0. No-op on suspended/absent tabs.
+    Zoom(i32),
+    /// 4.6: per-view page actions. Fired by toolbar buttons and keys.
+    Reload,
+    Back,
+    Forward,
 }
 
-/// Phase 4.1 keymap: (keyval, modifier state) -> action. Pure function so
-/// the mapping is unit-tested without a running GTK loop.
+/// 4.5: zoom steps (WebKit fraction, 1.0 = 100%).
+const ZOOM_STEPS: [f64; 9] = [0.25, 0.33, 0.5, 0.67, 0.75, 1.0, 1.1, 1.25, 1.5];
+const ZOOM_DEFAULT: usize = 5; // index of 1.0
+
+/// Phase 4.1 keymap (extended 4.5/4.6): (keyval, modifier state) -> action.
+/// Pure function so the mapping is unit-tested without a running GTK loop.
 pub(crate) fn map_key(keyval: u32, state: u32) -> Option<KeyAction> {
     use gtk::gdk::keys::constants as kc;
     use gtk::gdk::ModifierType as MT;
@@ -970,12 +1171,43 @@ pub(crate) fn map_key(keyval: u32, state: u32) -> Option<KeyAction> {
             let back = m.contains(MT::SHIFT_MASK);
             return Some(KeyAction::Cycle(if back { -1 } else { 1 }));
         }
+        // 4.5 zoom: Ctrl+plus/minus/0 (equal carries the unshifted '+' key
+        // on US layouts). Shift is tolerated (Shift+plus == '+').
+        if keyval == *kc::plus || keyval == *kc::equal {
+            return Some(KeyAction::Zoom(1));
+        }
+        if keyval == *kc::minus {
+            return Some(KeyAction::Zoom(-1));
+        }
+        if keyval == *kc::_0 {
+            return Some(KeyAction::Zoom(0));
+        }
     }
     if m.contains(MT::MOD1_MASK) {
-        let digits = [kc::_1, kc::_2, kc::_3, kc::_4, kc::_5, kc::_6, kc::_7, kc::_8, kc::_9];
+        let digits = [
+            kc::_1,
+            kc::_2,
+            kc::_3,
+            kc::_4,
+            kc::_5,
+            kc::_6,
+            kc::_7,
+            kc::_8,
+            kc::_9,
+        ];
         if let Some(i) = digits.iter().position(|k| keyval == **k) {
             return Some(KeyAction::Jump((i + 1) as u32));
         }
+        // 4.6: Alt+Left / Alt+Right = back / forward (page history).
+        if keyval == *kc::Left {
+            return Some(KeyAction::Back);
+        }
+        if keyval == *kc::Right {
+            return Some(KeyAction::Forward);
+        }
+    }
+    if keyval == *kc::F5 {
+        return Some(KeyAction::Reload);
     }
     if keyval == *kc::Escape {
         return Some(KeyAction::HideUrlBar);
@@ -1075,16 +1307,77 @@ fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
+/// Phase 4.3: force the GTK dark theme + a dark webview background so pages
+/// do not flash white before their CSS loads. Idempotent; called once at
+/// startup. No gradients, no glassmorphism — flat #1e1e1e per AGENTS.md.
+fn install_dark_theme() {
+    gtk::Settings::default()
+        .expect("GTK always provides default settings")
+        .set_gtk_application_prefer_dark_theme(true);
+    let css = b"
+window { background-color: #1e1e1e; }
+headerbar { background: #252526; border-bottom: 1px solid #333; }
+headerbar button { background: transparent; border: none; padding: 2px 8px; min-width: 0; }
+headerbar entry { background: #1e1e1e; color: #ddd; }
+headerbar label.title { font-size: 0px; } /* title hidden: entry IS the address */
+notebook header { background: #252526; }
+notebook tab { background: transparent; padding: 4px 10px; }
+notebook tab:checked { background: #1e1e1e; }
+label.suspend-hint { color: #777; font-family: system-ui; }
+";
+    let provider = gtk::CssProvider::new();
+    provider.load_from_data(css).expect("static CSS must parse");
+    let screen = gtk::gdk::Screen::default().expect("no default screen");
+    gtk::StyleContext::add_provider_for_screen(
+        &screen,
+        &provider,
+        gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+    );
+}
+
+/// Phase 4.4: where downloads land. Config download_dir wins, then
+/// MM_DOWNLOAD_DIR, then the platform Downloads dir, then /tmp. Created on
+/// first use; failures fall through to the next candidate (never panic).
+fn resolve_download_dir() -> PathBuf {
+    let cfg_dir = crate::config::Config::load().download_dir;
+    let candidates: Vec<PathBuf> = [
+        cfg_dir.map(PathBuf::from),
+        std::env::var_os("MM_DOWNLOAD_DIR").map(PathBuf::from),
+        dirs::download_dir(),
+        Some(PathBuf::from("/tmp")),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    for dir in &candidates {
+        if std::fs::create_dir_all(dir).is_ok() {
+            return dir.clone();
+        }
+    }
+    PathBuf::from("/tmp")
+}
+
+/// Phase 4.3: dark error page for crashes. Inline styles (no CSS file), flat
+/// colors, system-ui, no emoji — per AGENTS.md.
+fn error_page_html(reason: &str, url: &str) -> String {
+    format!(
+        "<!doctype html><meta charset=utf-8>\
+<body style=\"background:#1e1e1e;color:#ddd;font-family:system-ui;\
+display:grid;place-items:center;height:100vh;margin:0\">\
+<div style=\"text-align:center\">\
+<p style=\"font-size:15px\">{reason}</p>\
+<p style=\"color:#777;font-size:12px\">{url}</p>\
+<a href=\"#\" onclick=\"location.reload();return false\" style=\"color:#7aa2f7\">Reload</a>\
+</div></body>"
+    )
+}
+
 /// Phase 2.5 crash isolation: when a tab's web process dies (kill -9, OOM,
 /// renderer bug), WebKit fires web-process-terminated on THAT view only.
 /// Show an error page in-place so the UI stays alive and other tabs are
 /// untouched. Reload = load_uri again on the same (now process-less) view,
 /// which spawns a fresh web process.
-fn attach_crash_handler(
-    view: &webkit2gtk::WebView,
-    url: &str,
-    alive: &Rc<std::cell::Cell<bool>>,
-) {
+fn attach_crash_handler(view: &webkit2gtk::WebView, url: &str, alive: &Rc<std::cell::Cell<bool>>) {
     let crash_url = url.to_string();
     let alive = Rc::clone(alive);
     view.connect_web_process_terminated(move |v, reason| {
@@ -1092,14 +1385,7 @@ fn attach_crash_handler(
             return; // intentional teardown (suspend/close), not a crash
         }
         eprintln!("[crash] web process terminated (reason {reason:?}) for {crash_url}");
-        let page = format!(
-            "<!doctype html><meta charset=utf-8><body style=\"background:#1e1e1e;\
-             color:#ddd;font-family:system-ui;display:grid;place-items:center;\
-             height:100vh;margin:0\"><div style=\"text-align:center\">\
-             <p style=\"font-size:15px\">Tab crash — the page process died ({crash_url}).</p>\
-             <a href=\"#\" onclick=\"location.reload();return false\" \
-             style=\"color:#7aa2f7\">Reload</a></div></body>"
-        );
+        let page = error_page_html("Tab crash — the page process died", &crash_url);
         v.load_html(&page, Some(&crash_url));
     });
 }

@@ -8,12 +8,7 @@ fn kb_field(file: &str, prefix: &str) -> u64 {
     };
     for line in status.lines() {
         if let Some(v) = line.strip_prefix(prefix) {
-            return v
-                .trim()
-                .trim_end_matches(" kB")
-                .trim()
-                .parse()
-                .unwrap_or(0);
+            return v.trim().trim_end_matches(" kB").trim().parse().unwrap_or(0);
         }
     }
     0

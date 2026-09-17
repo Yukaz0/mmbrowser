@@ -24,7 +24,7 @@ pub enum RestoreMode {
     Empty,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
     /// I1 budget: how many tabs may hold a WebKitWebProcess at once (§4).
     pub max_live_tabs: usize,
@@ -34,6 +34,9 @@ pub struct Config {
     pub restore_mode: RestoreMode,
     /// Content-blocker switch. Parsed now, consumed in Phase 4 (filters.rs).
     pub adblock: bool,
+    /// 4.4: where downloads land. None = platform Downloads dir (dirs crate),
+    /// overridable at runtime with MM_DOWNLOAD_DIR (labs/CI).
+    pub download_dir: Option<String>,
 }
 
 impl Default for Config {
@@ -43,16 +46,18 @@ impl Default for Config {
             suspend_after_secs: 90,
             restore_mode: RestoreMode::Snapshots,
             adblock: true,
+            download_dir: None,
         }
     }
 }
 
 /// Keys this build knows. Anything else in the file is reported and skipped.
-const KNOWN_KEYS: [&str; 4] = [
+const KNOWN_KEYS: [&str; 5] = [
     "max_live_tabs",
     "suspend_after_secs",
     "restore_mode",
     "adblock",
+    "download_dir",
 ];
 
 impl Config {
@@ -131,6 +136,19 @@ impl Config {
                     "adblock must be true | false; using {}",
                     cfg.adblock
                 )),
+            },
+        }
+
+        match table.get("download_dir") {
+            None => {}
+            Some(v) => match v.as_str() {
+                Some(s) if !s.trim().is_empty() => cfg.download_dir = Some(s.trim().to_string()),
+                Some(_) => {
+                    warn.push("download_dir is empty; using the platform Downloads dir".into())
+                }
+                None => warn.push(
+                    "download_dir must be a string path; using the platform Downloads dir".into(),
+                ),
             },
         }
 
@@ -237,5 +255,27 @@ mod tests {
         let (cfg2, warn2) = parse("restore_mode = \"last-session\"\n");
         assert_eq!(cfg2.restore_mode, RestoreMode::Snapshots);
         assert!(warn2[0].contains("not implemented yet"));
+    }
+
+    #[test]
+    fn download_dir_parsed_and_defaulted() {
+        let (cfg, warn) = parse("download_dir = \"/tmp/dl\"\n");
+        assert!(warn.is_empty(), "{warn:?}");
+        assert_eq!(cfg.download_dir.as_deref(), Some("/tmp/dl"));
+
+        // default: None = platform Downloads dir
+        let (cfg2, warn2) = parse("");
+        assert_eq!(cfg2.download_dir, None);
+        assert!(warn2.is_empty());
+
+        // empty string is rejected (falls back to the platform dir)
+        let (cfg3, warn3) = parse("download_dir = \"   \"\n");
+        assert_eq!(cfg3.download_dir, None);
+        assert!(warn3.len() == 1 && warn3[0].contains("empty"));
+
+        // wrong type warns and keeps the default
+        let (cfg4, warn4) = parse("download_dir = 7\n");
+        assert_eq!(cfg4.download_dir, None);
+        assert!(warn4.len() == 1 && warn4[0].contains("must be a string path"));
     }
 }

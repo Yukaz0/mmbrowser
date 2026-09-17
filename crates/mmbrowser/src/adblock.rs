@@ -20,8 +20,8 @@ use std::ffi::CString;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use glib::translate::{FromGlibPtrFull, ToGlibPtr};
 use glib::gobject_ffi;
+use glib::translate::{FromGlibPtrFull, ToGlibPtr};
 
 use webkit2gtk::ffi as wk;
 use webkit2gtk::{gio, glib, UserContentManager};

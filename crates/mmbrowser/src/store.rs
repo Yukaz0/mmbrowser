@@ -22,8 +22,8 @@ pub enum StoreError {
     BadTransition(&'static str, i64),
 }
 
-/// One row of `tabs`. Mirrors IMPLEMENTATION.md §5 exactly.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// One row of `tabs`. Mirrors IMPLEMENTATION.md §5 exactly (plus 4.5 zoom).
+#[derive(Debug, Clone, PartialEq)]
 pub struct TabRow {
     pub id: i64,
     pub url: String,
@@ -35,6 +35,8 @@ pub struct TabRow {
     pub created_ms: i64,
     pub suspended_ms: Option<i64>,
     pub live: bool,
+    /// 4.5: WebKit zoom level persisted per tab (1.0 = 100%).
+    pub zoom: f64,
 }
 
 const SCHEMA: &str = "
@@ -53,6 +55,35 @@ CREATE TABLE IF NOT EXISTS tabs (
 CREATE TABLE IF NOT EXISTS history (url TEXT, title TEXT, visited_ms INTEGER);
 CREATE INDEX IF NOT EXISTS idx_tabs_last_focus ON tabs(last_focus_ms);
 ";
+
+/// Phase 4.5: schema evolution. Each entry runs once in order; an entry whose
+/// SQL fails is assumed already applied (SQLite has no IF NOT EXISTS for
+/// ALTER TABLE ADD COLUMN). Idempotent across every existing state DB.
+const MIGRATIONS: &[(&str, &str)] = &[(
+    "4.5 tabs.zoom",
+    "ALTER TABLE tabs ADD COLUMN zoom REAL NOT NULL DEFAULT 1.0",
+)];
+
+/// Shared SELECT list for get()/all() — one place per row shape (4.5 zoom).
+const SELECT_TAB: &str = "id, url, title, scroll_y, snapshot_path, keep_alive, \
+                          COALESCE(last_focus_ms,0), COALESCE(created_ms,0), \
+                          suspended_ms, live, zoom";
+
+fn row_to_tab(r: &rusqlite::Row<'_>) -> rusqlite::Result<TabRow> {
+    Ok(TabRow {
+        id: r.get(0)?,
+        url: r.get(1)?,
+        title: r.get(2)?,
+        scroll_y: r.get(3)?,
+        snapshot_path: r.get(4)?,
+        keep_alive: r.get::<_, i64>(5)? != 0,
+        last_focus_ms: r.get(6)?,
+        created_ms: r.get(7)?,
+        suspended_ms: r.get(8)?,
+        live: r.get::<_, i64>(9)? != 0,
+        zoom: r.get(10)?,
+    })
+}
 
 pub struct Store {
     conn: Connection,
@@ -79,6 +110,13 @@ impl Store {
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
         conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")?;
         conn.execute_batch(SCHEMA)?;
+        for (name, sql) in MIGRATIONS {
+            if let Err(e) = conn.execute_batch(sql) {
+                // "duplicate column" = already migrated (fresh DBs get zoom
+                // from SCHEMA directly). Anything else is worth one line.
+                eprintln!("[store] migration '{name}' skipped: {e}");
+            }
+        }
         Ok(Self { conn })
     }
 
@@ -95,51 +133,19 @@ impl Store {
     pub fn get(&self, id: i64) -> Result<TabRow, StoreError> {
         self.conn
             .query_row(
-                "SELECT id, url, title, scroll_y, snapshot_path, keep_alive,
-                        COALESCE(last_focus_ms,0), COALESCE(created_ms,0),
-                        suspended_ms, live
-                 FROM tabs WHERE id = ?1",
+                &format!("SELECT {SELECT_TAB} FROM tabs WHERE id = ?1"),
                 params![id],
-                |r| {
-                    Ok(TabRow {
-                        id: r.get(0)?,
-                        url: r.get(1)?,
-                        title: r.get(2)?,
-                        scroll_y: r.get(3)?,
-                        snapshot_path: r.get(4)?,
-                        keep_alive: r.get::<_, i64>(5)? != 0,
-                        last_focus_ms: r.get(6)?,
-                        created_ms: r.get(7)?,
-                        suspended_ms: r.get(8)?,
-                        live: r.get::<_, i64>(9)? != 0,
-                    })
-                },
+                row_to_tab,
             )
             .optional()?
             .ok_or(StoreError::NotFound(id))
     }
 
     pub fn all(&self) -> Result<Vec<TabRow>, StoreError> {
-        let mut stmt = self.conn.prepare(
-            "SELECT id, url, title, scroll_y, snapshot_path, keep_alive,
-                    COALESCE(last_focus_ms,0), COALESCE(created_ms,0),
-                    suspended_ms, live
-             FROM tabs ORDER BY id",
-        )?;
-        let rows = stmt.query_map([], |r| {
-            Ok(TabRow {
-                id: r.get(0)?,
-                url: r.get(1)?,
-                title: r.get(2)?,
-                scroll_y: r.get(3)?,
-                snapshot_path: r.get(4)?,
-                keep_alive: r.get::<_, i64>(5)? != 0,
-                last_focus_ms: r.get(6)?,
-                created_ms: r.get(7)?,
-                suspended_ms: r.get(8)?,
-                live: r.get::<_, i64>(9)? != 0,
-            })
-        })?;
+        let mut stmt = self
+            .conn
+            .prepare(&format!("SELECT {SELECT_TAB} FROM tabs ORDER BY id"))?;
+        let rows = stmt.query_map([], row_to_tab)?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
@@ -190,6 +196,14 @@ impl Store {
             "UPDATE tabs SET keep_alive=?2 WHERE id=?1",
             params![id, on as i64],
         )?;
+        Ok(())
+    }
+
+    /// Phase 4.5: persist the WebKit zoom level for a tab (restored on
+    /// resume; survives relaunch like every other row state).
+    pub fn set_zoom(&mut self, id: i64, zoom: f64) -> Result<(), StoreError> {
+        self.conn
+            .execute("UPDATE tabs SET zoom=?2 WHERE id=?1", params![id, zoom])?;
         Ok(())
     }
 
@@ -273,10 +287,9 @@ impl Store {
     /// Phase 3.3: navigate a tab to a new URL while suspended (Ctrl+L on a
     /// snapshot tab): the row URL is the thing resume() will load.
     pub fn set_url(&mut self, id: i64, url: &str) -> Result<(), StoreError> {
-        let n = self.conn.execute(
-            "UPDATE tabs SET url=?2 WHERE id=?1",
-            params![id, url],
-        )?;
+        let n = self
+            .conn
+            .execute("UPDATE tabs SET url=?2 WHERE id=?1", params![id, url])?;
         if n == 0 {
             return Err(self.check_exists(id, "set_url"));
         }
@@ -404,7 +417,8 @@ mod tests {
     fn recent_history_newest_first_and_title_backfill() {
         let mut s = store();
         s.record_history("https://b.example", None, 200).unwrap();
-        s.record_history("https://a.example", Some("A"), 100).unwrap();
+        s.record_history("https://a.example", Some("A"), 100)
+            .unwrap();
         s.set_history_title("https://b.example", "B").unwrap();
 
         let rows = s.recent_history(10).unwrap();
@@ -452,6 +466,48 @@ mod tests {
         assert!(!row.live);
         assert_eq!(row.scroll_y, 55);
         drop(row);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn zoom_defaults_to_1_and_persists() {
+        let mut s = store();
+        let id = s.insert("https://z.test", 1000).unwrap();
+        assert_eq!(s.get(id).unwrap().zoom, 1.0);
+        s.set_zoom(id, 1.5).unwrap();
+        assert_eq!(s.get(id).unwrap().zoom, 1.5);
+    }
+
+    /// 4.5 acceptance: a DB written by pre-4.5 binaries (no zoom column)
+    /// must still open — the migration adds the column with 1.0 defaults.
+    #[test]
+    fn migration_adds_zoom_to_legacy_db() {
+        let dir = std::env::temp_dir().join(format!("mmb-mig-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let legacy = "
+CREATE TABLE IF NOT EXISTS tabs (
+  id INTEGER PRIMARY KEY,
+  url TEXT NOT NULL,
+  title TEXT,
+  scroll_y INTEGER DEFAULT 0,
+  snapshot_path TEXT,
+  keep_alive INTEGER DEFAULT 0,
+  last_focus_ms INTEGER,
+  created_ms INTEGER,
+  suspended_ms INTEGER,
+  live INTEGER DEFAULT 0
+);
+INSERT INTO tabs(url, live, scroll_y) VALUES ('https://old.test', 0, 77);
+";
+        {
+            let conn = rusqlite::Connection::open(dir.join("state.db")).unwrap();
+            conn.execute_batch(legacy).unwrap();
+        }
+        let s = Store::open(&dir.join("state.db")).unwrap();
+        let rows = s.all().unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].url, "https://old.test");
+        assert_eq!(rows[0].zoom, 1.0);
         std::fs::remove_dir_all(&dir).ok();
     }
 }

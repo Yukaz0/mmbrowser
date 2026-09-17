@@ -183,6 +183,10 @@ building anything else.
 - [ ] 4.4 Downloads (WebKitDownload signal → progress in headerbar).
       Scope-limit: no download manager UI in v1.
 - [ ] 4.5 Zoom per tab (Ctrl +/-), persisted in tabs table.
+- [ ] 4.6 Toolbar minimal (added 2026-09-02, owner-approved): GTK3
+      HeaderBar titlebar — back/forward/reload, permanent URL entry,
+      `+` new-tab button. Same keyboard-first rules apply; buttons never
+      steal focus from the web view.
 - **Exit criteria:** owner uses it as PRIMARY browser for 5 working days.
   Bugs found → fix list gates Phase 5 (no new features while daily-driver
   bugs open).

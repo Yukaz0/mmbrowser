@@ -105,6 +105,23 @@ Re-run as regression probe: `cargo run --bin spike -- --tabs 3` (20s, auto).
 | Content-filter blocks are **SILENT**: a blocked subresource neither fires `WebResource::failed`/`resource-load-failed` nor surfaces `WEBKIT_POLICY_ERROR_CANNOT_SHOW_URI` (empirically established by the 4.2 lab A/B: blocked-run counter stayed 0 with zero failed signals while the asset provably never executed, control-run loaded it) | lab run 2026-09-02 (scripts/serve_adblock_lab.py + MM_LAB_BLOCK=none control) | wiring a block counter via PolicyError (dead code — verified: never fired) |
 | Block-detection consequence: acceptance labs must read page state (flag set by asset `onload`, via `evaluate_javascript`) instead of GTK error signals | main.rs `--lab-adblock` | verdict from signals that never fire |
 
+## Tasks 4.3-4.6 facts (grep-proven 2026-09-02)
+
+| Fact | Location | Trap it avoids |
+|---|---|---|
+| `WebViewExt::set_zoom_level(f64)` / `zoom_level() -> f64` exist (NOT feature-gated in the crate) | webkit2gtk-2.0.2/src/auto/web_view.rs:1980,1279 | assuming zoom needs raw FFI |
+| `WebViewExt::go_back()` / `go_forward()` / `reload()` exist (void, no args) | web_view.rs:1284,1291,1432 | reaching for history API |
+| `WebViewExt::set_background_color(&gdk::RGBA)` gated only `v2_8` (active via v2_40) | web_view.rs:1871-1878 | "is 4.1 missing it?" |
+| GTK3 dark theme = `gtk::Settings::default()` (Option!) + `SettingsExt::set_gtk_application_prefer_dark_theme(true)` — property `gtk-application-prefer-dark-theme` | gtk-0.18.2/src/auto/settings.rs:28,88-96 | gtk4-style `App::set_prefer_dark` (absent in gtk3 crate) |
+| `WebKitDownload` is a plain object with `DownloadExt`: `connect_decide_destination(Fn(&Self,&str)->bool)`, `set_destination(&str)`, `connect_received_data(Fn(&Self,u64))`, `connect_failed`, `connect_finished`; gated `v2_6` (active) | webkit2gtk-2.0.2/src/auto/download.rs:71-280 | inventing a decide-destination FFI |
+| `download-started` is emitted on **WebContext**, not WebView: `WebViewExt::web_context() -> Option<WebContext>` then `WebContextExt::connect_download_started(Fn(&Self,&Download))` | web_context.rs:794-798; web_view.rs:2012 | wiring the handler on the view and never firing |
+| `webkit_web_view_download_uri(uri) -> Option<Download>` exists for programmatic downloads | web_view.rs:778-783 | |
+| `gdk::RGBA::new(r,g,b,a)` (f64 0..1); `gtk::CssProvider` `load_from_data(&[u8])`; `gtk::StyleContext::add_provider_for_screen(&Screen::default()?, &css, PRIORITY)`; `Screen::default() -> Option` | gdk rgba.rs:11; gtk css_provider.rs:27,75; style_context.rs:43; screen.rs:104 | C-style init structs |
+| Keymap constants live at `gtk::gdk::keys::constants as kc`: `plus`(831), `minus`(836), `equal`(858), `_0`(842, "equivalent to keypad '0'") | gdk-0.18.2/src/keys.rs | hunting a separate keys_constants module |
+| `gtk::WindowExt::set_titlebar(Option<&IsA<Widget>>)` to install a HeaderBar as the window titlebar | gtk-0.18.2/src/auto/window.rs:1371 | adding the bar into the window's child vbox |
+| `HeaderBarExt::pack_start/pack_end/set_custom_title/set_show_close_button` (GTK3 header bar) | gtk-0.18.2/src/auto/header_bar.rs:405-455 | Box layout assumptions |
+| `dirs::download_dir() -> Option<PathBuf>` (dirs 6) exists | dirs-6.0.0/src/lib.rs:238 | hardcoding ~/Downloads |
+
 
 
 
