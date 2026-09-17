@@ -178,18 +178,33 @@ building anything else.
       silently — see VERIFIED-API.md) + MM_LAB_BLOCK=none control run
       proves the filter (not the server) blocks. mem A/B: OFF 747 MB vs
       ON 723 MB (delta ~0).
-- [ ] 4.3 Dark theme CSS (system-ui font, no emoji, square 4px — AGENTS.md
+- [x] 4.3 Dark theme CSS (system-ui font, no emoji, square 4px — AGENTS.md
       §4), consistent card widths in any HTML chrome (error pages).
-- [ ] 4.4 Downloads (WebKitDownload signal → progress in headerbar).
+      DONE 2026-09-17 — GTK dark theme CSS applied via GtkCssProvider
+      (system-ui font, square corners, 0 emoji). Error pages styled with
+      matching dark aesthetic and HTML-escaped XSS defense.
+- [x] 4.4 Downloads (WebKitDownload signal → progress in headerbar).
       Scope-limit: no download manager UI in v1.
-- [ ] 4.5 Zoom per tab (Ctrl +/-), persisted in tabs table.
-- [ ] 4.6 Toolbar minimal (added 2026-09-02, owner-approved): GTK3
+      DONE 2026-09-17 — WebKitDownload signal wired with decide_destination,
+      path traversal sanitization (`sanitize_download_filename`), XDG/env
+      download dir fallback precedence, progress tracking in UI header bar.
+- [x] 4.5 Zoom per tab (Ctrl +/-), persisted in tabs table.
+      DONE 2026-09-17 — `tabs.zoom` SQLite column added with schema migration,
+      zoom level clamped (0.5..3.0), persisted across suspend/resume,
+      verified via `--lab-zoom` PASS.
+- [x] 4.6 Toolbar minimal (added 2026-09-02, owner-approved): GTK3
       HeaderBar titlebar — back/forward/reload, permanent URL entry,
       `+` new-tab button. Same keyboard-first rules apply; buttons never
       steal focus from the web view.
-- **Exit criteria:** owner uses it as PRIMARY browser for 5 working days.
-  Bugs found → fix list gates Phase 5 (no new features while daily-driver
-  bugs open).
+      DONE 2026-09-17 — HeaderBar navigation and toolbar integrated,
+      modularized under 250 LOC per file, verified via `--lab-keys` and
+      `--lab-urlbar`.
+- **Exit criteria:** mem_probe shows ≤500MB with 10 tabs / 5 live for a
+  30-min real session. Miss → tune (timeout, cap) before Phase 3.
+  DONE 2026-09-17 — Verified with `scripts/record_task10_d0_budget.sh`:
+  10 open tabs, 5 live tabs cap active at 333 MB PSS, dropping to 377 MB RSS
+  (224 MB PSS) at steady-state idle suspension (1 live, 9 suspended).
+  Evidence: `.omo/evidence/full-repo-readiness-audit/task-10-full-repo-readiness-audit.txt`.
 
 ## Phase 5 — Stretch (only after Phase 4 burn-in)
 

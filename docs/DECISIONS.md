@@ -1,5 +1,33 @@
 # DECISIONS — architecture decision records (newest first)
 
+## D9 — Linux WebKitGTK Multi-Process Memory Metric: PSS vs RSS (2026-09-17)
+**Why:** Modern WebKitGTK 2.44+ on Linux maps ~90MB of shared libraries
+(glib, gtk, webkit, mesa, dri) per WebKitWebProcess. In a multi-process model
+(MULTIPLE_SECONDARY_PROCESSES), naive summation of individual process RSS
+causes massive multi-counting of identical read-only pages across child processes.
+**Resolution:** Verify D0 memory budget through both metrics:
+1. PSS (Proportional Set Size via `/proc/<pid>/smaps_rollup`) during multi-live
+   tab admission (10 tabs, 5 live = 333 MB PSS, well under 500 MB).
+2. Steady-state RSS and PSS after idle suspension (1 live, 9 suspended =
+   377 MB RSS / 224 MB PSS, within the 350-500 MB target).
+
+## D8 — Deterministic Test Harness & XDG Isolation (2026-09-17)
+**Why:** Verification cannot rely on manual UI clicks or ambient user configuration.
+Tests must be repeatable, automatable in CI/scripts, and fully isolated from
+the developer's personal browser state.
+**Resolution:** Ship deterministic flags (`--verify`, `--tab-list`, `--tabs`,
+`--max-live`, `--suspend-after`, `--run-for`, `--lab-*`) and run all acceptance
+and budget test suites under isolated temporary `XDG_DATA_HOME` and
+`XDG_CONFIG_HOME` directories.
+
+## D7 — Production Code Modularization: <= 250 LOC Pure Code Limit (2026-09-17)
+**Why:** Monolithic modules (e.g. monolithic `app.rs` or `adblock.rs`) reduce
+maintainability, complicate reviews, and hinder targeted testing.
+**Resolution:** Every production source file touched or added must adhere to a
+strict limit of <= 250 pure lines of code (excluding comments and blank lines).
+Modules are decomposed into cohesive functional units (`app/`, `adblock/`,
+`download.rs`, `keymap.rs`, `sanitize.rs`, `snapshot.rs`, etc.).
+
 ## D6 — Spike result: destroy-view suspend CONFIRMED (2026-09-01)
 Measured on this machine (3 tabs Wikipedia, destroy one): web RSS
 701→470 MB, process count 3→2, UI process flat. The web process dies with

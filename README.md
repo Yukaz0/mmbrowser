@@ -9,8 +9,39 @@ vs >1GB in Brave with memory-saver on.
 - Read first: `AGENTS.md` (rules) → `docs/ROADMAP.md` (what/when/verify)
 - How it works: `docs/IMPLEMENTATION.md`
 - Facts the code may rely on: `docs/VERIFIED-API.md` (grep-proven, not remembered)
-- Why choices are choices: `docs/DECISIONS.md`
+- Architecture decisions: `docs/DECISIONS.md`
+- Verification suite: `./scripts/verify.sh`
 
-Status: Phase 0-1 done. Spike PASS: destroy-view returns -231MB/tab (D6).
-Next: Phase 2 — scheduler + real suspend/resume.
-Engine: WebKitGTK (system). Language: Rust.
+Status: Production-ready baseline (Phases 1-4 complete and verified).
+D0 Budget Verified: 10 tabs open, steady-state RSS 377 MB (PSS 224 MB) ≤ 500 MB budget.
+Engine: WebKitGTK 4.1 (system). GUI: GTK 3.24. Language: Rust.
+
+## Quick Start
+
+```bash
+# Build
+cargo build --release --manifest-path crates/mmbrowser/Cargo.toml
+
+# Run browser
+./crates/mmbrowser/target/release/mmbrowser
+
+# Run verification gates (7/7 checks)
+./scripts/verify.sh
+
+# Run complete behavior matrix (12/12 scenarios)
+./scripts/run_task9_matrix.sh
+
+# Verify D0 memory budget
+./scripts/record_task10_d0_budget.sh
+```
+
+## CLI Flags
+
+- `--tabs N`: Seed N tabs at launch (defaults to 1).
+- `--max-live N`: Override maximum active WebKit processes (default: 6).
+- `--suspend-after N`: Override inactivity timeout in seconds (default: 90).
+- `--url <URL>`, `--url2 <URL>`, `--url3 <URL>`: Initial URLs.
+- `--tab-list [1]`: Print machine-readable JSON lines `{id,page,title,url,live}` on stdout and exit.
+- `--run-for N`: Run for N seconds then cleanly exit (for tests/automation).
+- `--verify`: Run internal GTK/WebKit link and initialization smoke check.
+- `--version`, `--help`: Print version and help info.

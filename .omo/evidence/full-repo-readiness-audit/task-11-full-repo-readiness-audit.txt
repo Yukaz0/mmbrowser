@@ -1,0 +1,44 @@
+=== TASK 11 DOCUMENTATION CONSISTENCY AND TRACEABILITY EVIDENCE ===
+Timestamp: 2026-09-17T12:00:00+07:00
+Scope: Repository documentation synchronization and traceability verification.
+
+1. README.md:
+- Updated project status to reflect complete, hardened, and verified baseline (Phases 1-4).
+- Added quickstart guide covering release build, binary launch, verify script, acceptance matrix, and D0 budget probe.
+- Documented deterministic CLI flags (--tabs, --max-live, --suspend-after, --url*, --tab-list, --run-for, --verify, --version, --help).
+- Status: VERIFIED
+
+2. docs/ROADMAP.md:
+- Flipped Phase 4.3 (Dark theme CSS), Phase 4.4 (Downloads), Phase 4.5 (Zoom per tab), and Phase 4.6 (Minimal Toolbar).
+- Documented implementation details, test coverage, and verification mechanisms for each.
+- Updated Phase 4 exit criteria confirming D0 budget test results (377 MB steady-state RSS / 224 MB PSS, <= 500 MB budget) with exact evidence file references.
+- Status: VERIFIED
+
+3. docs/CHANGELOG.md:
+- Added Phase 4.6 Readiness Audit, Hardening & Modularization entry.
+- Detailed architectural fixes: scheduler admission seam, atomic TabState, tab close cleanup, SQLite index and migration noise suppression, security escaping/sanitization, and adblock FFI lifecycle.
+- Documented modularization under 250 pure LOC per file.
+- Documented test harness, verification script, runtime matrix (12/12 scenarios), and memory budget verification.
+- Status: VERIFIED
+
+4. docs/DECISIONS.md:
+- Added D7: Production Code Modularization (<= 250 LOC pure code limit per file).
+- Added D8: Deterministic Test Harness & XDG Isolation.
+- Added D9: Linux WebKitGTK Multi-Process Memory Metric (PSS vs RSS).
+- Status: VERIFIED
+
+5. docs/VERIFIED-API.md:
+- Verified accuracy of existing API entries against /usr/include/webkitgtk-4.1/ and gtk 0.18 / webkit2gtk 2.0.
+- Confirmed WebKitUserContentFilterStore FFI signatures, UserContentManager filter attachment, and silent content blocking semantics.
+- Confirmed PSS accounting notes matching task 10 findings.
+- Status: VERIFIED
+
+6. Toolchain Quality Gates:
+- cargo build (dev): clean
+- cargo build (release): clean
+- cargo test: 64/64 passed, 0 warnings
+- cargo fmt --check: clean
+- cargo clippy -D warnings: clean
+- scripts/verify.sh: 7/7 checks passed
+- scripts/run_task9_matrix.sh: 12/12 scenarios passed
+- scripts/record_task10_d0_budget.sh: D0 budget passed

@@ -1,5 +1,22 @@
 # CHANGELOG — mmbrowser
 
+## Phase 4.6 — Readiness Audit, Hardening & Modularization (2026-09-17)
+
+- **Systemic Audit & Architecture Hardening**:
+  - Restored clean compilable baseline across dev, release, and tests.
+  - Implemented pure scheduler admission seam (`decide_admission`, `decide_idle_tick`) with atomic `TabState` tracking (`Loading`, `Live`, `Suspended`), in-flight duplicate suspend suppression, and pinned/loading tab protection.
+  - Hardened tab close lifecycle: proper tab deletion, snapshot file unlinking, and dynamic page-to-id reindexing.
+  - SQLite persistence hardening: added `idx_history_visited` descending index, suppressed benign duplicate column migration warnings, and ensured isolated directory permissions (0700).
+  - Security boundaries: added HTML entity escaping for XSS prevention on error pages, URL normalization rules, download filename path traversal sanitization, and valid content-blocker rule JSON escaping.
+  - Adblock FFI lifecycle: panic-free C callbacks, proper `GError` deallocation via `g_error_free`, and manager detachment on view destruction.
+- **Production Modularization (LOC <= 250 rule)**:
+  - Decomposed oversized files into targeted submodules: `app/` (builder, lifecycle, navigation, signals, tabs, ui), `adblock/` (engine, rules), `capture.rs`, `download.rs`, `keymap.rs`, `labs.rs`, `procstat.rs`, `sanitize.rs`, `snapshot.rs`, `urlbar.rs`. Every single touched production file complies with pure-LOC <= 250.
+- **Deterministic Test Harness & Verification Matrix**:
+  - Added deterministic CLI options (`--verify`, `--tab-list`, `--tabs`, `--url`, `--url2`, `--url3`, `--max-live`, `--suspend-after`, `--run-for`, `--lab-*`).
+  - Added `scripts/verify.sh` running 7 comprehensive quality gates.
+  - Added `scripts/run_task9_matrix.sh` executing complete 12/12 GTK/WebKit acceptance matrix (keys, urlbar, resume, zoom, 10-tab cap, close middle, adblock block/control, spike, malformed TOML, missing snapshot, SIGKILL recovery).
+  - Added `scripts/record_task10_d0_budget.sh` verifying D0 budget (10 open tabs, 5 live tabs at 333 MB PSS, dropping to 377 MB RSS / 224 MB PSS at steady state).
+
 ## Phase 4.2 — adblock (2026-09-02)
 
 - Content filtering via `WebKitUserContentFilterStore` (raw FFI: the
