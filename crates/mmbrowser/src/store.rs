@@ -396,6 +396,25 @@ mod tests {
     }
 
     #[test]
+    fn close_handles_live_suspended_and_no_snapshot_cases() {
+        let mut s = store();
+        // 1. Live tab without snapshot
+        let id_live = s.insert("https://live.test", 100).unwrap();
+        assert_eq!(s.close(id_live).unwrap(), None);
+
+        // 2. Suspended tab with snapshot
+        let id_sus = s.insert("https://sus.test", 200).unwrap();
+        s.set_snapshot(id_sus, "/tmp/snap.png").unwrap();
+        assert_eq!(s.close(id_sus).unwrap().as_deref(), Some("/tmp/snap.png"));
+
+        // 3. Not found
+        assert!(matches!(
+            s.close(9999).unwrap_err(),
+            StoreError::NotFound(9999)
+        ));
+    }
+
+    #[test]
     fn all_orders_by_id_and_history_appends() {
         let mut s = store();
         let a = s.insert("https://a.test", 1).unwrap();

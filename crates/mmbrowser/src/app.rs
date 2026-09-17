@@ -1142,9 +1142,9 @@ impl BrowserApp {
             .find(|(_, v)| **v == id)
             .map(|(p, _)| *p);
         if let Some(page) = page {
-            let pos = self.notebook.page_num(&tab.stack).unwrap();
+            let pos = self.notebook.page_num(&tab.stack).unwrap_or(page);
             self.notebook.remove_page(Some(pos));
-            self.page_to_id.borrow_mut().remove(&page);
+            reindex_page_to_id(&mut self.page_to_id.borrow_mut(), page);
         }
         if let Some(view) = &tab.view {
             tab.alive.set(false); // intentional close, not a crash
@@ -1153,13 +1153,90 @@ impl BrowserApp {
             }
             unsafe { view.destroy() };
         }
-        self.store.borrow_mut().delete(id).ok();
-        // Same class as the page_to_id panic: the condition's borrow() must
-        // end before the borrow_mut() in the body.
+
+        // Snapshot-returning close transition with safe path check
+        match self.store.borrow_mut().close(id) {
+            Ok(Some(snap_str)) => {
+                let snap_path = PathBuf::from(&snap_str);
+                if is_safe_snapshot_path(&self.snap_dir, id, &snap_path) {
+                    if let Err(e) = std::fs::remove_file(&snap_path) {
+                        if e.kind() != std::io::ErrorKind::NotFound {
+                            eprintln!(
+                                "[close] failed to unlink snapshot {}: {e}",
+                                snap_path.display()
+                            );
+                        } else {
+                            eprintln!("[close] snapshot file already missing for tab {id}: {e}");
+                        }
+                    }
+                } else {
+                    eprintln!("[close] rejecting unsafe snapshot path '{snap_str}' for tab {id}");
+                }
+            }
+            Ok(None) => {}
+            Err(e) => {
+                eprintln!("[close] store close failed for tab {id}: {e}");
+            }
+        }
+
         let was_focused = *self.focused.borrow() == Some(id);
         if was_focused {
-            *self.focused.borrow_mut() = None;
+            let next_focused = self
+                .notebook
+                .current_page()
+                .and_then(|p| self.page_to_id.borrow().get(&p).copied());
+            *self.focused.borrow_mut() = next_focused;
+            if let Some(f_id) = next_focused {
+                let now = now_ms();
+                self.store.borrow_mut().touch_focus(f_id, now).ok();
+                let is_pinned = self
+                    .store
+                    .borrow()
+                    .get(f_id)
+                    .map(|r| r.keep_alive)
+                    .unwrap_or(false);
+                self.btn_pin.set_active(is_pinned);
+                if let Ok(row) = self.store.borrow().get(f_id) {
+                    self.url_entry.set_text(&row.url);
+                }
+            } else {
+                self.btn_pin.set_active(false);
+                self.url_entry.set_text("");
+            }
         }
+    }
+}
+
+pub(crate) fn is_safe_snapshot_path(
+    snap_dir: &std::path::Path,
+    id: i64,
+    path: &std::path::Path,
+) -> bool {
+    let expected_name = format!("{id}.png");
+    if path.file_name().and_then(|s| s.to_str()) != Some(&expected_name) {
+        return false;
+    }
+    for comp in path.components() {
+        if matches!(comp, std::path::Component::ParentDir) {
+            return false;
+        }
+    }
+    if let (Ok(c_snap), Ok(c_path)) = (snap_dir.canonicalize(), path.canonicalize()) {
+        c_path.parent() == Some(&c_snap)
+    } else {
+        path.parent() == Some(snap_dir)
+    }
+}
+
+pub(crate) fn reindex_page_to_id(page_to_id: &mut HashMap<u32, i64>, removed_page: u32) {
+    let old = std::mem::take(page_to_id);
+    for (page, id) in old {
+        if page < removed_page {
+            page_to_id.insert(page, id);
+        } else if page > removed_page {
+            page_to_id.insert(page - 1, id);
+        }
+        // page == removed_page is discarded
     }
 }
 
@@ -1539,6 +1616,7 @@ mod keymap_tests {
 
 #[cfg(test)]
 mod lifecycle_tests {
+    use super::{is_safe_snapshot_path, reindex_page_to_id};
     use crate::scheduler::{self, InFlightGuard, SchedCfg, TabMeta, TabState};
 
     #[test]
@@ -1580,5 +1658,67 @@ mod lifecycle_tests {
         guard.finish_suspend(10);
         assert!(!guard.is_suspending(10));
         assert!(guard.try_start_suspend(10).is_ok());
+    }
+
+    #[test]
+    fn reindex_page_to_id_middle_close() {
+        let mut map = std::collections::HashMap::new();
+        map.insert(0, 10);
+        map.insert(1, 20);
+        map.insert(2, 30);
+        reindex_page_to_id(&mut map, 1);
+        assert_eq!(map.len(), 2);
+        assert_eq!(map.get(&0), Some(&10));
+        assert_eq!(map.get(&1), Some(&30));
+        assert_eq!(map.get(&2), None);
+    }
+
+    #[test]
+    fn safe_snapshot_path_eligibility() {
+        let snap_dir = std::path::Path::new("/tmp/mmb-snaps");
+        let safe = snap_dir.join("42.png");
+        assert!(is_safe_snapshot_path(snap_dir, 42, &safe));
+
+        let wrong_id = snap_dir.join("43.png");
+        assert!(!is_safe_snapshot_path(snap_dir, 42, &wrong_id));
+
+        let etc = std::path::Path::new("/etc/passwd");
+        assert!(!is_safe_snapshot_path(snap_dir, 42, etc));
+
+        let traversal = snap_dir.join("../passwd");
+        assert!(!is_safe_snapshot_path(snap_dir, 42, &traversal));
+    }
+
+    #[test]
+    fn tampered_database_path_not_deleted() {
+        let snap_dir = std::env::temp_dir().join(format!("mmb-snap-test-{}", std::process::id()));
+        std::fs::create_dir_all(&snap_dir).unwrap();
+        let sensitive = std::env::temp_dir().join("mmb-test-passwd.txt");
+        std::fs::write(&sensitive, "secret").unwrap();
+
+        let tampered = sensitive.clone();
+        assert!(!is_safe_snapshot_path(&snap_dir, 1, &tampered));
+
+        assert!(sensitive.exists());
+        let content = std::fs::read_to_string(&sensitive).unwrap();
+        assert_eq!(content, "secret");
+
+        std::fs::remove_file(&sensitive).ok();
+        std::fs::remove_dir_all(&snap_dir).ok();
+    }
+
+    #[test]
+    fn missing_snapshot_file_handled_gracefully() {
+        let snap_dir = std::env::temp_dir().join(format!("mmb-snap-test2-{}", std::process::id()));
+        std::fs::create_dir_all(&snap_dir).unwrap();
+        let target = snap_dir.join("99.png");
+        if target.exists() {
+            std::fs::remove_file(&target).unwrap();
+        }
+        assert!(is_safe_snapshot_path(&snap_dir, 99, &target));
+        let res = std::fs::remove_file(&target);
+        assert!(res.is_err());
+        assert_eq!(res.unwrap_err().kind(), std::io::ErrorKind::NotFound);
+        std::fs::remove_dir_all(&snap_dir).ok();
     }
 }
