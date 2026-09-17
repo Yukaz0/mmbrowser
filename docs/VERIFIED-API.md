@@ -17,6 +17,10 @@ with the given commands if system packages were upgraded.
 | `webkit_web_context_set_process_model()` | webkit/WebKitWebContext.h:315 | **DEPRECATED since 2.40 — do not call.** One web process per WebView is the default behavior in 2.52; the API exists but is dead weight (crate marks it `deprecated` under feature v2_40, auto/web_context.rs:638). |
 | `WEBKIT_PROCESS_MODEL_MULTIPLE_SECONDARY_PROCESSES` | webkit/WebKitWebContext.h:111 | default behavior now; enum kept for compat |
 | `WebKitUserContentManager`, `WebKitUserContentFilterStore` | webkit/WebKitUserContentManager.h, WebKitUserContentFilterStore.h | CSS/JS injection + adblock filters (no extension process!) |
+| `webkit_web_view_get_settings()` + `WebKitSettings` | webkit/WebKitWebView.h:467, webkit/WebKitSettings.h | configure media, user-agent, hardware acceleration |
+| `WebKitWebView::decide-policy` + `WebKitNavigationPolicyDecision` | webkit/WebKitWebView.h:270, webkit/WebKitNavigationPolicyDecision.h | intercept target=_blank, new windows, intents, external schemes |
+| `WebKitWebView::create` | webkit/WebKitWebView.h:260 | handle window.open/new window popup requests safely |
+| `WebKitNetworkError` / `WebKitPolicyError` | webkit/WebKitError.h:45,73 | handle Cancelled (302), PolicyChange (102), CannotShowUri (101) |
 
 ## APIs that DO NOT EXIST (hallucination traps — never call these)
 

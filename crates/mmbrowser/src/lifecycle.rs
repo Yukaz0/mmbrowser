@@ -142,6 +142,7 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
     if let Some(mgr) = view.user_content_manager() {
         app.adblock.attach(&mgr);
     }
+    crate::signals::configure_web_view(app, &view);
     view.set_zoom_level(zoom);
     let alive = Rc::new(std::cell::Cell::new(true));
     wire_history(&view, Rc::clone(&app.store), &app.url_entry, id);

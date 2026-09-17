@@ -140,3 +140,96 @@ pub fn connect_signals(app: &Rc<BrowserApp>) {
         });
     }
 }
+
+pub fn setup_web_view_settings(view: &webkit2gtk::WebView) {
+    use webkit2gtk::SettingsExt;
+    if let Some(s) = webkit2gtk::WebViewExt::settings(view) {
+        s.set_enable_mediasource(true);
+        s.set_enable_webaudio(true);
+        s.set_enable_media_stream(true);
+        s.set_hardware_acceleration_policy(webkit2gtk::HardwareAccelerationPolicy::OnDemand);
+        s.set_user_agent(Some(
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
+        ));
+    }
+}
+
+pub fn wire_policy_decision(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
+    use gtk::glib::Cast;
+    use webkit2gtk::{NavigationPolicyDecisionExt, PolicyDecisionExt, URIRequestExt, WebViewExt};
+
+    let app_rc = Rc::clone(app);
+    let v_clone = view.clone();
+    view.connect_decide_policy(move |_, decision, decision_type| match decision_type {
+        webkit2gtk::PolicyDecisionType::NewWindowAction => {
+            if let Some(nd) = decision.downcast_ref::<webkit2gtk::NavigationPolicyDecision>() {
+                let uri = nd
+                    .navigation_action()
+                    .and_then(|a| a.request())
+                    .and_then(|r| r.uri());
+                if let Some(uri) = uri {
+                    let target = crate::sanitize::resolve_intent_url(uri.as_str())
+                        .unwrap_or_else(|| uri.to_string());
+                    app_rc.open_tab(&target);
+                }
+            }
+            decision.ignore();
+            true
+        }
+        webkit2gtk::PolicyDecisionType::NavigationAction => {
+            if let Some(nd) = decision.downcast_ref::<webkit2gtk::NavigationPolicyDecision>() {
+                if let Some(action) = nd.navigation_action() {
+                    if let Some(req) = action.request() {
+                        if let Some(uri) = req.uri() {
+                            let uri_str = uri.as_str();
+                            let is_middle = action.mouse_button() == 2;
+                            let is_ctrl = (action.modifiers()
+                                & gtk::gdk::ModifierType::CONTROL_MASK.bits())
+                                != 0;
+                            if is_middle || is_ctrl {
+                                let target = crate::sanitize::resolve_intent_url(uri_str)
+                                    .unwrap_or_else(|| uri_str.to_string());
+                                app_rc.open_tab(&target);
+                                decision.ignore();
+                                return true;
+                            }
+                            if let Some(target) = crate::sanitize::resolve_intent_url(uri_str) {
+                                v_clone.load_uri(&target);
+                                decision.ignore();
+                                return true;
+                            }
+                            if uri_str.starts_with("mailto:") || uri_str.starts_with("tel:") {
+                                gio::AppInfo::launch_default_for_uri(
+                                    uri_str,
+                                    None::<&gio::AppLaunchContext>,
+                                )
+                                .ok();
+                                decision.ignore();
+                                return true;
+                            }
+                        }
+                    }
+                }
+            }
+            false
+        }
+        _ => false,
+    });
+
+    let app_rc2 = Rc::clone(app);
+    view.connect_create(move |_, nav_action| {
+        if let Some(req) = nav_action.request() {
+            if let Some(uri) = req.uri() {
+                let target = crate::sanitize::resolve_intent_url(uri.as_str())
+                    .unwrap_or_else(|| uri.to_string());
+                app_rc2.open_tab(&target);
+            }
+        }
+        None
+    });
+}
+
+pub fn configure_web_view(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
+    setup_web_view_settings(view);
+    wire_policy_decision(app, view);
+}

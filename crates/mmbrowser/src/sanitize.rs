@@ -35,18 +35,80 @@ pub(crate) fn url_encode_query(s: &str) -> String {
     encoded
 }
 
+pub(crate) fn url_decode(s: &str) -> String {
+    let mut out = Vec::with_capacity(s.len());
+    let b = s.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let Ok(val) =
+                u8::from_str_radix(std::str::from_utf8(&b[i + 1..=i + 2]).unwrap_or(""), 16)
+            {
+                out.push(val);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(if b[i] == b'+' { b' ' } else { b[i] });
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).to_string()
+}
+
+/// Resolves Android intent: or custom app scheme (vnd.youtube:) into standard web URL.
+pub(crate) fn resolve_intent_url(url: &str) -> Option<String> {
+    if let Some(rest) = url.strip_prefix("vnd.youtube:") {
+        let t = rest.trim_start_matches('/');
+        if t.starts_with("watch?") || t.contains('/') {
+            return Some(format!("https://www.youtube.com/{t}"));
+        } else if !t.is_empty() {
+            return Some(format!("https://www.youtube.com/watch?v={t}"));
+        }
+    }
+    if let Some(rest) = url.strip_prefix("intent://") {
+        let (hp, fragment) = rest
+            .split_once('#')
+            .map(|(h, f)| (h, Some(f)))
+            .unwrap_or((rest, None));
+        if let Some(frag) = fragment {
+            for part in frag.split(';').map(str::trim) {
+                let fb = part
+                    .strip_prefix("S.browser_fallback_url=")
+                    .or_else(|| part.strip_prefix("browser_fallback_url="));
+                if let Some(enc) = fb {
+                    let dec = url_decode(enc);
+                    if dec.starts_with("http://") || dec.starts_with("https://") {
+                        return Some(dec);
+                    }
+                }
+            }
+            for part in frag.split(';').map(str::trim) {
+                if let Some(scheme) = part.strip_prefix("scheme=") {
+                    if !scheme.is_empty() && !hp.is_empty() {
+                        return Some(format!("{scheme}://{hp}"));
+                    }
+                }
+            }
+        }
+        if !hp.is_empty() {
+            return Some(format!("https://{hp}"));
+        }
+    }
+    None
+}
+
 pub(crate) fn search_url_template() -> String {
     if let Ok(u) = std::env::var("MM_SEARCH_URL") {
         if !u.is_empty() {
             return u;
         }
     }
-    "https://www.google.com/search?q={}".to_string()
+    "https://www.bing.com/search?q={}".to_string()
 }
 
 /// Normalizes user-entered URL input. Preserves explicit schemes (`http://`,
 /// `https://`, `about:blank`, `file://`, `data:`). Domain-like strings get `https://`,
-/// free text becomes a search query (Google by default, overridable via MM_SEARCH_URL).
+/// free text becomes a search query (Bing by default, overridable via MM_SEARCH_URL).
 pub(crate) fn normalize_url_input(text: &str) -> String {
     let t = text.trim();
     if t.is_empty() {
@@ -109,6 +171,18 @@ pub(crate) fn attach_error_handlers(
     });
 
     view.connect_load_failed(move |v, _ev, failing_uri, err| {
+        if err.matches(webkit2gtk::NetworkError::Cancelled)
+            || err.matches(webkit2gtk::PolicyError::FrameLoadInterruptedByPolicyChange)
+        {
+            return false;
+        }
+        if err.matches(webkit2gtk::PolicyError::CannotShowUri) {
+            if let Some(target) = resolve_intent_url(failing_uri) {
+                eprintln!("[load] recovered intent uri {failing_uri} -> {target}");
+                v.load_uri(&target);
+                return true;
+            }
+        }
         let err_msg = err.message();
         eprintln!("[load] failed for {failing_uri}: {err_msg}");
         let page = error_page_html(err_msg, failing_uri);
@@ -143,8 +217,38 @@ mod sanitization_tests {
         assert_eq!(normalize_url_input("example.com"), "https://example.com");
         assert_eq!(
             normalize_url_input("rust lang webkit"),
-            "https://www.google.com/search?q=rust+lang+webkit"
+            "https://www.bing.com/search?q=rust+lang+webkit"
         );
+    }
+
+    #[test]
+    fn resolve_intent_and_custom_urls() {
+        let intent1 = "intent://www.youtube.com/watch?v=dQw4w9WgXcQ#Intent;scheme=https;package=com.google.android.youtube;end";
+        assert_eq!(
+            resolve_intent_url(intent1),
+            Some("https://www.youtube.com/watch?v=dQw4w9WgXcQ".to_string())
+        );
+
+        let intent2 = "intent://details?id=app#Intent;package=com.example;S.browser_fallback_url=https%3A%2F%2Fexample.com%2Fstore;end";
+        assert_eq!(
+            resolve_intent_url(intent2),
+            Some("https://example.com/store".to_string())
+        );
+
+        let vnd1 = "vnd.youtube:dQw4w9WgXcQ";
+        assert_eq!(
+            resolve_intent_url(vnd1),
+            Some("https://www.youtube.com/watch?v=dQw4w9WgXcQ".to_string())
+        );
+
+        let vnd2 = "vnd.youtube://channel/UC12345";
+        assert_eq!(
+            resolve_intent_url(vnd2),
+            Some("https://www.youtube.com/channel/UC12345".to_string())
+        );
+
+        assert_eq!(resolve_intent_url("https://www.youtube.com/"), None);
+        assert_eq!(resolve_intent_url("about:blank"), None);
     }
 
     #[test]

@@ -1,5 +1,15 @@
 # CHANGELOG — mmbrowser
 
+## Phase 4.8 — WebKit navigation policy, new-window target handling & YouTube compatibility (2026-09-18)
+
+- **Search & Navigation Compatibility**:
+  - Intercepted `decide-policy` (`PolicyDecisionType::NewWindowAction` and `NavigationAction`) and `connect_create` on `WebView` instances. Links with `target="_blank"` or new window requests now open cleanly in a new tab instead of triggering `WEBKIT_POLICY_ERROR_CANNOT_SHOW_URI` ("The URL can't be shown").
+  - Implemented intent URL parsing and conversion (`resolve_intent_url`): translates `intent://...` and `vnd.youtube:...` scheme redirects into canonical HTTPS YouTube and web URLs.
+  - Ignored non-fatal `NetworkError::Cancelled` and `PolicyError::FrameLoadInterruptedByPolicyChange` in `connect_load_failed` so that standard HTTP redirects (such as YouTube's `?themeRefresh=1`) do not prematurely display error pages.
+  - Set default search provider to Bing (`https://www.bing.com/search?q={}`), which reliably resolves queries in Indonesia without triggering Google's bot/CAPTCHA interstitial on WebKitGTK.
+  - Configured WebKit settings for modern web standards: enabled MediaSource, WebAudio, MediaStream, hardware acceleration on demand, and modern browser User-Agent.
+  - Added support for positional URL CLI arguments (`mmbrowser <URL>`).
+
 ## Phase 4.7 — Desktop launcher and installer (2026-09-17)
 
 - Added `scripts/install.sh`: installs the release binary, a scalable icon under

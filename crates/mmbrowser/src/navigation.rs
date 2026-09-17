@@ -38,6 +38,7 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
     if let Some(mgr) = view.user_content_manager() {
         app.adblock.attach(&mgr);
     }
+    crate::signals::configure_web_view(app, &view);
     view.load_uri(url);
     let label = gtk::Label::new(Some("loading"));
     let alive = Rc::new(std::cell::Cell::new(true));

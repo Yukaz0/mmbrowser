@@ -150,11 +150,14 @@ fn main() {
     let app =
         app::BrowserApp::new(cfg, snap_dir, Rc::clone(&adblock), &file_cfg).expect("open store");
 
+    let positional_url = args.iter().skip(1).find(|a| !a.starts_with('-')).cloned();
+    let has_explicit_url = positional_url.is_some() || args.iter().any(|a| a == "--url");
+    let default_url = positional_url.unwrap_or_else(|| "about:blank".to_string());
     let tabs: usize = util::arg("--tabs", "0").parse().unwrap_or(0);
-    let url = util::arg("--url", "about:blank");
+    let url = util::arg("--url", &default_url);
     let url2 = util::arg("--url2", &url);
     let url3 = util::arg("--url3", &url2);
-    if tabs > 0 || !app.has_tabs() {
+    if tabs > 0 || has_explicit_url || !app.has_tabs() {
         let n = tabs.max(1);
         for i in 0..n {
             let u = match i {
