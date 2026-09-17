@@ -8,10 +8,13 @@ use webkit2gtk::{glib, WebViewExt};
 
 pub mod adblock;
 pub mod app;
+pub mod capture;
 pub mod config;
 pub mod procstat;
 pub mod scheduler;
+pub mod snapshot;
 pub mod store;
+pub mod tabs;
 
 mod util {
     /// Read a CLI arg that has a value (`--key value`), or a default.

@@ -23,50 +23,21 @@
 // Resume (§4) is Phase 2.4, not here.
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
 use gtk::prelude::*;
 use javascriptcore::ValueExt;
 use webkit2gtk::DownloadExt;
-use webkit2gtk::{
-    gio, glib, LoadEvent, SnapshotOptions, SnapshotRegion, WebContextExt, WebViewExt,
-};
+use webkit2gtk::{gio, glib, LoadEvent, WebContextExt, WebViewExt};
 
+use crate::capture::{capture_scroll, with_timeout};
 use crate::procstat;
 use crate::scheduler;
+use crate::snapshot::{capture_snapshot, is_safe_snapshot_path, snapshot_pane, write_png};
 use crate::store::{Store, StoreError};
-
-/// Race `fut` against a 2s timer; whichever wins. `None` on timeout. This is
-/// the §3 "timeout the capture, never leak a process" guard. `glib::timeout_
-/// future` sleeps; `futures_util::future::select` does the race. The futures
-/// handed to us are `Pin<Box<dyn Future>>` (Box is Unpin), so `select`'s
-/// `Unpin` bound is satisfied.
-async fn with_timeout<F: std::future::Future + Unpin>(fut: F, dur: Duration) -> Option<F::Output> {
-    use futures_util::future::{select, Either};
-    let timer = glib::timeout_future(dur);
-    match select(fut, timer).await {
-        Either::Left((out, _)) => Some(out),
-        Either::Right(_) => None,
-    }
-}
-
-#[derive(Clone)]
-struct Tab {
-    url: String,
-    stack: gtk::Stack,
-    view: Option<webkit2gtk::WebView>,
-    label: gtk::Label,
-    state: scheduler::TabState,
-    /// False once WE destroy the view (suspend/close) — stops the crash
-    /// handler from painting an error page during an intentional teardown.
-    alive: Rc<std::cell::Cell<bool>>,
-    /// Scroll position to restore on the NEXT load-changed=FINISHED, shared
-    /// with the view's load hook (set at resume; zeroed on fresh navigation
-    /// and after one use — see resume() and wire_history()).
-    pending_scroll: Rc<std::cell::Cell<i64>>,
-}
+use crate::tabs::{reindex_page_to_id, row_url_display, Tab};
 
 pub struct BrowserApp {
     window: gtk::Window,
@@ -1205,45 +1176,6 @@ impl BrowserApp {
     }
 }
 
-pub(crate) fn is_safe_snapshot_path(
-    snap_dir: &std::path::Path,
-    id: i64,
-    path: &std::path::Path,
-) -> bool {
-    let expected_name = format!("{id}.png");
-    if path.file_name().and_then(|s| s.to_str()) != Some(&expected_name) {
-        return false;
-    }
-    for comp in path.components() {
-        if matches!(comp, std::path::Component::ParentDir) {
-            return false;
-        }
-    }
-    if let (Ok(c_snap), Ok(c_path)) = (snap_dir.canonicalize(), path.canonicalize()) {
-        c_path.parent() == Some(&c_snap)
-    } else {
-        path.parent() == Some(snap_dir)
-    }
-}
-
-pub(crate) fn reindex_page_to_id(page_to_id: &mut HashMap<u32, i64>, removed_page: u32) {
-    let old = std::mem::take(page_to_id);
-    for (page, id) in old {
-        if page < removed_page {
-            page_to_id.insert(page, id);
-        } else if page > removed_page {
-            page_to_id.insert(page - 1, id);
-        }
-        // page == removed_page is discarded
-    }
-}
-
-impl Tab {
-    fn url_display(&self) -> String {
-        row_url_display(&self.url)
-    }
-}
-
 /// Phase 3.3: history capture for every view we ever create. On COMMITTED
 /// (first navigation of each load — redirects fire one COMMITTED per hop, the
 /// LAST one is the real page) insert into the history table; when the
@@ -1390,84 +1322,6 @@ pub(crate) fn map_key(keyval: u32, state: u32) -> Option<KeyAction> {
 /// GString is UTF-8, so no other control chars in practice).
 fn json_escape(s: &str) -> String {
     s.replace('\\', "\\\\").replace('"', "\\\"")
-}
-
-/// Short, scheme-less URL text for tab labels (restore path has no Tab yet).
-fn row_url_display(url: &str) -> String {
-    let mut s = url.to_string();
-    if s.len() > 28 {
-        s.truncate(27);
-        s.push('…');
-    }
-    s.replace("https://", "").replace("http://", "")
-}
-
-/// Evaluate `window.scrollY` + title, 2s timeout. None on timeout/error — we
-/// settle for losing scroll rather than leaking a process (§3).
-async fn capture_scroll(view: &webkit2gtk::WebView) -> Option<(i64, String)> {
-    let js = "JSON.stringify({y: window.scrollY, t: document.title})";
-    let fut = view.evaluate_javascript_future(js, None, None);
-    let res = with_timeout(fut, Duration::from_secs(2)).await;
-    // evaluate_javascript_future resolves to Result<Value, Error>, so `res`
-    // is Option<Result<..>>; `?` folds the timeout, `.ok()?` the load error.
-    let val = res?.ok()?;
-    let s = val.to_str().to_string();
-    Some((parse_scroll(&s), parse_title(&s)))
-}
-
-fn parse_scroll(s: &str) -> i64 {
-    let y = s
-        .split("\"y\":")
-        .nth(1)
-        .and_then(|rest| rest.split(',').next())
-        .and_then(|v| v.trim().parse::<f64>().ok())
-        .unwrap_or(0.0);
-    y as i64
-}
-
-fn parse_title(s: &str) -> String {
-    if let Some(rest) = s.split("\"t\":\"").nth(1) {
-        if let Some(end) = rest.find('"') {
-            return rest[..end].to_string();
-        }
-    }
-    String::new()
-}
-
-/// Snapshot the visible region -> PNG bytes, 2s timeout.
-async fn capture_snapshot(view: &webkit2gtk::WebView) -> Option<Vec<u8>> {
-    let fut = view.snapshot_future(SnapshotRegion::Visible, SnapshotOptions::NONE);
-    let res = with_timeout(fut, Duration::from_secs(2)).await;
-    // snapshot_future resolves to Result<Surface, Error> (Err e.g. zero-size
-    // view); `?` folds the timeout, `.ok()?` the error.
-    let surface = res?.ok()?;
-    let mut png: Vec<u8> = Vec::new();
-    surface.write_to_png(&mut png).ok()?;
-    Some(png)
-}
-
-fn write_png(path: &Path, png: &[u8]) {
-    if png.is_empty() {
-        return;
-    }
-    if let Err(e) = std::fs::write(path, png) {
-        eprintln!("[suspend] snapshot write failed: {e:?}");
-    }
-}
-
-fn snapshot_pane(path: &Path) -> gtk::Widget {
-    use gtk::{Image, Label, Orientation};
-    let v = gtk::Box::new(Orientation::Vertical, 6);
-    if path.exists() {
-        let img = Image::from_file(path);
-        img.set_vexpand(true);
-        img.set_hexpand(true);
-        v.pack_start(&img, true, true, 0);
-    }
-    let hint = Label::new(Some("suspended — this tab is not using any RAM"));
-    v.pack_start(&hint, false, false, 0);
-    v.show_all();
-    v.upcast::<gtk::Widget>()
 }
 
 fn now_ms() -> i64 {
@@ -1724,9 +1578,7 @@ mod keymap_tests {
 
 #[cfg(test)]
 mod lifecycle_tests {
-    use super::{
-        is_safe_snapshot_path, reindex_page_to_id, resolve_data_dir, resolve_download_dir,
-    };
+    use super::{resolve_data_dir, resolve_download_dir};
     use crate::scheduler::{self, InFlightGuard, SchedCfg, TabMeta, TabState};
 
     #[test]
@@ -1768,68 +1620,6 @@ mod lifecycle_tests {
         guard.finish_suspend(10);
         assert!(!guard.is_suspending(10));
         assert!(guard.try_start_suspend(10).is_ok());
-    }
-
-    #[test]
-    fn reindex_page_to_id_middle_close() {
-        let mut map = std::collections::HashMap::new();
-        map.insert(0, 10);
-        map.insert(1, 20);
-        map.insert(2, 30);
-        reindex_page_to_id(&mut map, 1);
-        assert_eq!(map.len(), 2);
-        assert_eq!(map.get(&0), Some(&10));
-        assert_eq!(map.get(&1), Some(&30));
-        assert_eq!(map.get(&2), None);
-    }
-
-    #[test]
-    fn safe_snapshot_path_eligibility() {
-        let snap_dir = std::path::Path::new("/tmp/mmb-snaps");
-        let safe = snap_dir.join("42.png");
-        assert!(is_safe_snapshot_path(snap_dir, 42, &safe));
-
-        let wrong_id = snap_dir.join("43.png");
-        assert!(!is_safe_snapshot_path(snap_dir, 42, &wrong_id));
-
-        let etc = std::path::Path::new("/etc/passwd");
-        assert!(!is_safe_snapshot_path(snap_dir, 42, etc));
-
-        let traversal = snap_dir.join("../passwd");
-        assert!(!is_safe_snapshot_path(snap_dir, 42, &traversal));
-    }
-
-    #[test]
-    fn tampered_database_path_not_deleted() {
-        let snap_dir = std::env::temp_dir().join(format!("mmb-snap-test-{}", std::process::id()));
-        std::fs::create_dir_all(&snap_dir).unwrap();
-        let sensitive = std::env::temp_dir().join("mmb-test-passwd.txt");
-        std::fs::write(&sensitive, "secret").unwrap();
-
-        let tampered = sensitive.clone();
-        assert!(!is_safe_snapshot_path(&snap_dir, 1, &tampered));
-
-        assert!(sensitive.exists());
-        let content = std::fs::read_to_string(&sensitive).unwrap();
-        assert_eq!(content, "secret");
-
-        std::fs::remove_file(&sensitive).ok();
-        std::fs::remove_dir_all(&snap_dir).ok();
-    }
-
-    #[test]
-    fn missing_snapshot_file_handled_gracefully() {
-        let snap_dir = std::env::temp_dir().join(format!("mmb-snap-test2-{}", std::process::id()));
-        std::fs::create_dir_all(&snap_dir).unwrap();
-        let target = snap_dir.join("99.png");
-        if target.exists() {
-            std::fs::remove_file(&target).unwrap();
-        }
-        assert!(is_safe_snapshot_path(&snap_dir, 99, &target));
-        let res = std::fs::remove_file(&target);
-        assert!(res.is_err());
-        assert_eq!(res.unwrap_err().kind(), std::io::ErrorKind::NotFound);
-        std::fs::remove_dir_all(&snap_dir).ok();
     }
 
     #[test]
