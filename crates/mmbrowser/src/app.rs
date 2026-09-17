@@ -52,19 +52,13 @@ async fn with_timeout<F: std::future::Future + Unpin>(fut: F, dur: Duration) -> 
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
-enum PageShown {
-    Live,
-    Sus,
-}
-
 #[derive(Clone)]
 struct Tab {
     url: String,
     stack: gtk::Stack,
     view: Option<webkit2gtk::WebView>,
     label: gtk::Label,
-    shown: PageShown,
+    state: scheduler::TabState,
     /// False once WE destroy the view (suspend/close) — stops the crash
     /// handler from painting an error page during an intentional teardown.
     alive: Rc<std::cell::Cell<bool>>,
@@ -106,6 +100,9 @@ pub struct BrowserApp {
     btn_fwd: gtk::Button,
     btn_reload: gtk::Button,
     btn_new: gtk::Button,
+    /// Per-tab keep-alive toggle in the header
+    pub(crate) btn_pin: gtk::ToggleButton,
+    in_flight: RefCell<scheduler::InFlightGuard>,
     /// 4.4: resolved destination directory for downloads (config download_dir
     /// > MM_DOWNLOAD_DIR > platform Downloads dir > /tmp), created lazily.
     download_dir: PathBuf,
@@ -151,6 +148,10 @@ impl BrowserApp {
         url_entry.set_width_chars(42);
         url_entry.set_placeholder_text(Some("search or type a URL (Ctrl+L)"));
         header.set_custom_title(Some(&url_entry));
+        let btn_pin = gtk::ToggleButton::with_label("pin");
+        btn_pin.set_tooltip_text(Some("keep alive (never auto-suspend)"));
+        btn_pin.set_focus_on_click(false);
+        header.pack_end(&btn_pin);
         let btn_new = gtk::Button::with_label("+");
         btn_new.set_tooltip_text(Some("new tab (Ctrl+T)"));
         btn_new.set_focus_on_click(false);
@@ -199,6 +200,8 @@ impl BrowserApp {
             btn_fwd,
             btn_reload,
             btn_new,
+            btn_pin,
+            in_flight: RefCell::new(scheduler::InFlightGuard::new()),
             download_dir: resolve_download_dir(),
         });
         // Phase 3.1: restore BEFORE connect_signals — appending pages fires
@@ -251,7 +254,7 @@ impl BrowserApp {
                     stack,
                     view: None,
                     label,
-                    shown: PageShown::Sus,
+                    state: scheduler::TabState::Sus,
                     alive: Rc::new(std::cell::Cell::new(false)),
                     pending_scroll: Rc::new(std::cell::Cell::new(0)),
                 },
@@ -554,6 +557,13 @@ impl BrowserApp {
             *me.focused.borrow_mut() = Some(id);
             let now = now_ms();
             me.store.borrow_mut().touch_focus(id, now).ok();
+            let is_pinned = me
+                .store
+                .borrow()
+                .get(id)
+                .map(|r| r.keep_alive)
+                .unwrap_or(false);
+            me.btn_pin.set_active(is_pinned);
             // UX rule: the tab you are looking at is never a dead
             // thumbnail — switching to a suspended tab resumes it (§3).
             // Gated until after startup: GTK auto-selects page 0 during
@@ -563,7 +573,7 @@ impl BrowserApp {
                     .tabs
                     .borrow()
                     .get(&id)
-                    .is_some_and(|t| t.shown == PageShown::Sus)
+                    .is_some_and(|t| t.state == scheduler::TabState::Sus)
             {
                 let me2 = Rc::clone(&me);
                 glib::MainContext::default().spawn_local(async move {
@@ -571,6 +581,27 @@ impl BrowserApp {
                 });
             }
         });
+
+        {
+            let me = Rc::clone(self);
+            self.btn_pin.connect_toggled(move |btn| {
+                if let Some(focused_id) = *me.focused.borrow() {
+                    let active = btn.is_active();
+                    let current = me
+                        .store
+                        .borrow()
+                        .get(focused_id)
+                        .map(|r| r.keep_alive)
+                        .unwrap_or(false);
+                    if active != current {
+                        me.store
+                            .borrow_mut()
+                            .set_keep_alive(focused_id, active)
+                            .ok();
+                    }
+                }
+            });
+        }
 
         let me = Rc::clone(self);
         glib::timeout_add_local(Duration::from_secs(5), move || {
@@ -650,7 +681,19 @@ impl BrowserApp {
         gtk::main();
     }
 
-    pub fn open_tab(&self, url: &str) -> i64 {
+    pub fn open_tab(self: &Rc<Self>, url: &str) -> i64 {
+        // Enforce I1 cap BEFORE creating view
+        let metas = self.collect_tab_metas();
+        let evictions = scheduler::decide_admission(&metas, None, &self.cfg);
+        for cmd in evictions {
+            if let scheduler::Cmd::Suspend(evict_id) = cmd {
+                let me = Rc::clone(self);
+                glib::MainContext::default().spawn_local(async move {
+                    me.suspend(evict_id).await;
+                });
+            }
+        }
+
         let now = now_ms();
         let id = self
             .store
@@ -668,6 +711,19 @@ impl BrowserApp {
         let alive = Rc::new(std::cell::Cell::new(true));
         attach_crash_handler(&view, url, &alive);
         wire_history(&view, Rc::clone(&self.store), &self.url_entry, id);
+
+        {
+            let app = Rc::clone(self);
+            view.connect_load_changed(move |_, ev| {
+                if ev == LoadEvent::Committed || ev == LoadEvent::Finished {
+                    let now = now_ms();
+                    app.store.borrow_mut().touch_focus(id, now).ok();
+                    if let Some(t) = app.tabs.borrow_mut().get_mut(&id) {
+                        t.state = scheduler::TabState::Live;
+                    }
+                }
+            });
+        }
 
         let stack = gtk::Stack::new();
         stack.set_vexpand(true);
@@ -702,7 +758,7 @@ impl BrowserApp {
                 stack,
                 view: Some(view),
                 label,
-                shown: PageShown::Live,
+                state: scheduler::TabState::Loading,
                 alive,
                 pending_scroll: Rc::new(std::cell::Cell::new(0)),
             },
@@ -716,6 +772,13 @@ impl BrowserApp {
         // The tab open_tab just created IS the page now shown.
         *self.focused.borrow_mut() = Some(id);
         self.store.borrow_mut().touch_focus(id, now).ok();
+        let is_pinned = self
+            .store
+            .borrow()
+            .get(id)
+            .map(|r| r.keep_alive)
+            .unwrap_or(false);
+        self.btn_pin.set_active(is_pinned);
         id
     }
 
@@ -827,30 +890,31 @@ impl BrowserApp {
         }
     }
 
-    fn tick(self: &Rc<Self>) {
-        let now = now_ms();
-        let metas: Vec<scheduler::TabMeta> = self
-            .tabs
+    pub(crate) fn collect_tab_metas(&self) -> Vec<scheduler::TabMeta> {
+        self.tabs
             .borrow()
             .iter()
-            .filter(|(_, t)| t.shown == PageShown::Live)
-            .map(|(id, _)| {
-                let last = self
+            .map(|(id, t)| {
+                let (last, keep) = self
                     .store
                     .borrow()
                     .get(*id)
-                    .map(|r| r.last_focus_ms)
-                    .unwrap_or(0);
-                scheduler::TabMeta {
-                    id: *id,
-                    live: true,
-                    keep_alive: false,
-                    focused: Some(*id) == *self.focused.borrow(),
-                    last_focus_ms: last,
-                }
+                    .map(|r| (r.last_focus_ms, r.keep_alive))
+                    .unwrap_or((0, false));
+                scheduler::TabMeta::new(
+                    *id,
+                    t.state,
+                    keep,
+                    Some(*id) == *self.focused.borrow(),
+                    last,
+                )
             })
-            .collect();
+            .collect()
+    }
 
+    fn tick(self: &Rc<Self>) {
+        let now = now_ms();
+        let metas = self.collect_tab_metas();
         let cmds = scheduler::decide(&metas, now, &self.cfg);
         for cmd in cmds {
             if let scheduler::Cmd::Suspend(id) = cmd {
@@ -864,9 +928,19 @@ impl BrowserApp {
 
     /// The real suspend path (§3). Runs inside a spawn_local future.
     async fn suspend(self: &Rc<Self>, id: i64) {
+        if self.in_flight.borrow_mut().try_start_suspend(id).is_err() {
+            eprintln!("[suspend] tab {id} already in-flight suspending");
+            return;
+        }
+
         let Some(view) = self.tabs.borrow().get(&id).and_then(|t| t.view.clone()) else {
+            self.in_flight.borrow_mut().finish_suspend(id);
             return;
         };
+
+        if let Some(t) = self.tabs.borrow_mut().get_mut(&id) {
+            t.state = scheduler::TabState::Suspending;
+        }
 
         let snap_path = self.snap_dir.join(format!("{id}.png"));
 
@@ -926,8 +1000,9 @@ impl BrowserApp {
         unsafe { view.destroy() };
         if let Some(t) = self.tabs.borrow_mut().get_mut(&id) {
             t.view = None;
-            t.shown = PageShown::Sus;
+            t.state = scheduler::TabState::Sus;
         }
+        self.in_flight.borrow_mut().finish_suspend(id);
 
         let (n, web_rss, web_pss) = procstat::web_processes();
         eprintln!(
@@ -945,10 +1020,26 @@ impl BrowserApp {
         {
             let tabs = self.tabs.borrow();
             match tabs.get(&id) {
-                Some(t) if t.shown == PageShown::Sus => {}
+                Some(t) if t.state == scheduler::TabState::Sus => {}
                 _ => return,
             }
         }
+        // Enforce I1 cap before creating a new view
+        let metas = self.collect_tab_metas();
+        let evictions = scheduler::decide_admission(&metas, Some(id), &self.cfg);
+        for cmd in evictions {
+            if let scheduler::Cmd::Suspend(evict_id) = cmd {
+                let me = Rc::clone(self);
+                glib::MainContext::default().spawn_local(async move {
+                    me.suspend(evict_id).await;
+                });
+            }
+        }
+
+        if let Some(t) = self.tabs.borrow_mut().get_mut(&id) {
+            t.state = scheduler::TabState::Loading;
+        }
+
         let (stack, label, pending, fallback_url) = {
             let tabs = self.tabs.borrow();
             let t = tabs.get(&id).unwrap();
@@ -997,11 +1088,15 @@ impl BrowserApp {
         pending.set(scroll_y);
         {
             let v = view.clone();
-            // FINISHED, not COMMITTED: at COMMITTED a big cold page (e.g.
-            // Wikipedia) is still growing, so scrollTo(1500) clamps to the
-            // current height (measured: 577). At FINISHED subresources are
-            // in and the document has its full height.
+            let app = Rc::clone(self);
             view.connect_load_changed(move |_, ev| {
+                if ev == LoadEvent::Committed || ev == LoadEvent::Finished {
+                    let now = now_ms();
+                    app.store.borrow_mut().touch_focus(id, now).ok();
+                    if let Some(t) = app.tabs.borrow_mut().get_mut(&id) {
+                        t.state = scheduler::TabState::Live;
+                    }
+                }
                 let y = pending.get();
                 if ev == LoadEvent::Finished && !has_fragment && y > 0 {
                     pending.set(0); // consume: applies to this load only
@@ -1024,7 +1119,7 @@ impl BrowserApp {
             let mut tabs = self.tabs.borrow_mut();
             if let Some(t) = tabs.get_mut(&id) {
                 t.view = Some(view);
-                t.shown = PageShown::Live;
+                t.state = scheduler::TabState::Loading;
                 t.alive = alive;
             }
         }
@@ -1032,7 +1127,8 @@ impl BrowserApp {
         eprintln!("[resume] tab {id} resumed (scroll_y={scroll_y}, fragment={has_fragment})");
     }
 
-    pub fn close_tab(&self, id: i64) {
+    pub fn close_tab(self: &Rc<Self>, id: i64) {
+        self.in_flight.borrow_mut().finish_suspend(id);
         let Some(tab) = self.tabs.borrow_mut().remove(&id) else {
             return;
         };
@@ -1438,5 +1534,51 @@ mod keymap_tests {
         assert_eq!(map_key(*kc::_1, 0), None); // Alt required
         assert_eq!(map_key(*kc::_0, alt()), None); // only 1..=9
         assert_eq!(map_key(*kc::t, 0), None); // Ctrl required
+    }
+}
+
+#[cfg(test)]
+mod lifecycle_tests {
+    use crate::scheduler::{self, InFlightGuard, SchedCfg, TabMeta, TabState};
+
+    #[test]
+    fn cap_admission_evicts_lru_and_protects_loading() {
+        let metas = vec![
+            TabMeta::new(1, TabState::Loading, false, false, 100),
+            TabMeta::new(2, TabState::Live, false, true, 200),
+            TabMeta::new(3, TabState::Live, false, false, 300),
+        ];
+        let cfg = SchedCfg {
+            suspend_after_ms: 90_000,
+            max_live: 2,
+        };
+        let evictions = scheduler::decide_admission(&metas, None, &cfg);
+        // Loading (1) and focused (2) protected; only 3 evicted
+        assert_eq!(evictions, vec![scheduler::Cmd::Suspend(3)]);
+    }
+
+    #[test]
+    fn keep_alive_protection_busts_cap_when_all_pinned() {
+        let metas = vec![
+            TabMeta::new(1, TabState::Live, true, false, 100),
+            TabMeta::new(2, TabState::Live, true, false, 200),
+        ];
+        let cfg = SchedCfg {
+            suspend_after_ms: 90_000,
+            max_live: 1,
+        };
+        let evictions = scheduler::decide_admission(&metas, None, &cfg);
+        assert!(evictions.is_empty());
+    }
+
+    #[test]
+    fn in_flight_duplicate_suspend_suppression() {
+        let mut guard = InFlightGuard::new();
+        assert!(guard.try_start_suspend(10).is_ok());
+        assert!(guard.is_suspending(10));
+        assert!(guard.try_start_suspend(10).is_err());
+        guard.finish_suspend(10);
+        assert!(!guard.is_suspending(10));
+        assert!(guard.try_start_suspend(10).is_ok());
     }
 }

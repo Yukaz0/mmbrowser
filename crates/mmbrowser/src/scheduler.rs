@@ -14,12 +14,91 @@
 // a budget, not a suicide pact. Documented here and tested below.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TabState {
+    Live,
+    Loading,
+    Suspending,
+    Sus,
+}
+
+impl TabState {
+    pub fn is_live(self) -> bool {
+        matches!(
+            self,
+            TabState::Live | TabState::Loading | TabState::Suspending
+        )
+    }
+
+    pub fn can_suspend(self) -> bool {
+        matches!(self, TabState::Live)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TabMeta {
     pub id: i64,
     pub live: bool,
+    pub state: TabState,
     pub keep_alive: bool,
     pub focused: bool,
     pub last_focus_ms: i64,
+}
+
+impl TabMeta {
+    pub fn new(
+        id: i64,
+        state: TabState,
+        keep_alive: bool,
+        focused: bool,
+        last_focus_ms: i64,
+    ) -> Self {
+        Self {
+            id,
+            live: state.is_live(),
+            state,
+            keep_alive,
+            focused,
+            last_focus_ms,
+        }
+    }
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct InFlightGuard {
+    suspending: std::collections::HashSet<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DuplicateSuspendError(pub i64);
+
+impl std::fmt::Display for DuplicateSuspendError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "duplicate suspend for in-flight tab {}", self.0)
+    }
+}
+
+impl std::error::Error for DuplicateSuspendError {}
+
+impl InFlightGuard {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn try_start_suspend(&mut self, id: i64) -> Result<(), DuplicateSuspendError> {
+        if self.suspending.insert(id) {
+            Ok(())
+        } else {
+            Err(DuplicateSuspendError(id))
+        }
+    }
+
+    pub fn finish_suspend(&mut self, id: i64) {
+        self.suspending.remove(&id);
+    }
+
+    pub fn is_suspending(&self, id: i64) -> bool {
+        self.suspending.contains(&id)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,15 +127,53 @@ pub enum Cmd {
     Resume(i64),
 }
 
+/// Pure admission/eviction seam for I1 before `WebView::new()`.
+/// Decides which tabs (if any) must be suspended before admitting a new view.
+/// `incoming_id`: None if opening a brand-new tab, Some(id) if resuming an existing suspended tab.
+pub fn decide_admission(tabs: &[TabMeta], incoming_id: Option<i64>, cfg: &SchedCfg) -> Vec<Cmd> {
+    let already_live =
+        incoming_id.is_some_and(|id| tabs.iter().any(|t| t.id == id && t.state.is_live()));
+    let current_live = tabs.iter().filter(|t| t.state.is_live()).count();
+    let projected_live = if already_live {
+        current_live
+    } else {
+        current_live + 1
+    };
+
+    if projected_live <= cfg.max_live {
+        return Vec::new();
+    }
+
+    let excess = projected_live - cfg.max_live;
+    let mut candidates: Vec<TabMeta> = tabs
+        .iter()
+        .filter(|t| {
+            t.state == TabState::Live && !t.focused && !t.keep_alive && Some(t.id) != incoming_id
+        })
+        .copied()
+        .collect();
+
+    candidates.sort_by_key(|t| t.last_focus_ms);
+    candidates
+        .into_iter()
+        .take(excess)
+        .map(|t| Cmd::Suspend(t.id))
+        .collect()
+}
+
+pub fn evict_for_admission(tabs: &[TabMeta], cfg: &SchedCfg) -> Vec<Cmd> {
+    decide_admission(tabs, None, cfg)
+}
+
 /// Decide what to suspend. Order of returned commands is LRU-first, so a
 /// UI that executes them one per tick degrades gracefully under load.
 pub fn decide(tabs: &[TabMeta], now_ms: i64, cfg: &SchedCfg) -> Vec<Cmd> {
     let mut doomed: Vec<TabMeta> = Vec::new();
 
-    // Pass 1 — idle timeout (I2, I3 guard here).
+    // Pass 1 — idle timeout (I2, I3, Loading, Suspending guards here).
     for t in tabs
         .iter()
-        .filter(|t| t.live && !t.focused && !t.keep_alive)
+        .filter(|t| t.state == TabState::Live && !t.focused && !t.keep_alive)
     {
         // Clock skew guard: last_focus in the future (suspend/resume across
         // hibernate, NTP jump) => elapsed treated as 0, never negative.
@@ -68,12 +185,14 @@ pub fn decide(tabs: &[TabMeta], now_ms: i64, cfg: &SchedCfg) -> Vec<Cmd> {
 
     // Pass 2 — cap enforcement (I1), LRU-first, among still-live tabs that
     // are neither focused nor keep-alive (I2/I3 precedence, see header).
-    let live_after_timeout = tabs.iter().filter(|t| t.live).count() - doomed.len();
+    let live_after_timeout = tabs.iter().filter(|t| t.state.is_live()).count() - doomed.len();
     if live_after_timeout > cfg.max_live {
         let excess = live_after_timeout - cfg.max_live;
         let mut rest: Vec<TabMeta> = tabs
             .iter()
-            .filter(|t| t.live && !t.focused && !t.keep_alive && !doomed.contains(t))
+            .filter(|t| {
+                t.state == TabState::Live && !t.focused && !t.keep_alive && !doomed.contains(t)
+            })
             .copied()
             .collect();
         rest.sort_by_key(|t| t.last_focus_ms);
@@ -90,9 +209,22 @@ mod tests {
     use super::*;
 
     fn tab(id: i64, live: bool, keep: bool, focused: bool, last: i64) -> TabMeta {
+        let state = if live { TabState::Live } else { TabState::Sus };
         TabMeta {
             id,
             live,
+            state,
+            keep_alive: keep,
+            focused,
+            last_focus_ms: last,
+        }
+    }
+
+    fn tab_with_state(id: i64, state: TabState, keep: bool, focused: bool, last: i64) -> TabMeta {
+        TabMeta {
+            id,
+            live: state.is_live(),
+            state,
             keep_alive: keep,
             focused,
             last_focus_ms: last,
@@ -190,5 +322,51 @@ mod tests {
     #[test]
     fn empty_input_empty_output() {
         assert!(decide(&[], 0, &SchedCfg::default()).is_empty());
+    }
+
+    #[test]
+    fn cap_before_view_admission_evicts_lru() {
+        let tabs = [
+            tab_with_state(1, TabState::Live, false, false, 100),
+            tab_with_state(2, TabState::Live, false, false, 200),
+        ];
+        let c = cfg(90_000, 2);
+        let evictions = suspended(&decide_admission(&tabs, None, &c));
+        assert_eq!(evictions, vec![1]);
+    }
+
+    #[test]
+    fn admission_with_all_keep_alive_busts_cap_and_suspends_none() {
+        let tabs = [
+            tab_with_state(1, TabState::Live, true, false, 100),
+            tab_with_state(2, TabState::Live, true, false, 200),
+        ];
+        let c = cfg(90_000, 2);
+        let evictions = decide_admission(&tabs, None, &c);
+        assert!(evictions.is_empty());
+    }
+
+    #[test]
+    fn focused_and_loading_protected_from_admission_and_idle() {
+        let tabs = [
+            tab_with_state(1, TabState::Loading, false, false, 100),
+            tab_with_state(2, TabState::Live, false, true, 200),
+            tab_with_state(3, TabState::Live, false, false, 300),
+        ];
+        let c = cfg(90_000, 2);
+        let evictions = suspended(&decide_admission(&tabs, None, &c));
+        assert_eq!(evictions, vec![3]);
+
+        let idle = decide(&tabs, 10_000_000, &cfg(90_000, 5));
+        assert_eq!(suspended(&idle), vec![3]);
+    }
+
+    #[test]
+    fn duplicate_suspend_suppression() {
+        let mut guard = InFlightGuard::new();
+        assert!(guard.try_start_suspend(1).is_ok());
+        assert_eq!(guard.try_start_suspend(1), Err(DuplicateSuspendError(1)));
+        guard.finish_suspend(1);
+        assert!(guard.try_start_suspend(1).is_ok());
     }
 }
