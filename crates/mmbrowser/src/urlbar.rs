@@ -28,10 +28,10 @@ pub fn refresh_url_completion(app: &BrowserApp) {
     }
 }
 
-fn url_from_row_text(s: &str) -> String {
+pub(crate) fn url_from_row_text(s: &str) -> String {
     match s.rsplit_once(" — ") {
-        Some((_, url)) => url.to_string(),
-        None => s.to_string(),
+        Some((_, url)) => url.trim().to_string(),
+        None => s.trim().to_string(),
     }
 }
 
@@ -46,10 +46,11 @@ pub fn commit_url_bar(app: &Rc<BrowserApp>) {
 }
 
 pub fn commit_header_url(app: &Rc<BrowserApp>) {
-    let text = app.url_entry.text().trim().to_string();
-    if text.is_empty() {
+    let raw = app.url_entry.text().trim().to_string();
+    if raw.is_empty() {
         return;
     }
+    let text = url_from_row_text(&raw);
     let target = normalize_url_input(&text);
     if !target.is_empty() {
         app.url_entry.set_text(&target);

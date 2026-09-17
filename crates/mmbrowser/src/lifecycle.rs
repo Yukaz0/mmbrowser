@@ -134,9 +134,10 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
         )
     };
     let row = app.store.borrow().get(id).ok();
-    let (url, scroll_y, zoom) =
+    let (raw_url, scroll_y, zoom) =
         row.map(|r| (r.url, r.scroll_y, r.zoom))
             .unwrap_or((fallback_url, 0, 1.0));
+    let url = crate::sanitize::normalize_url_input(&raw_url);
 
     let view = webkit2gtk::WebView::new();
     if let Some(mgr) = view.user_content_manager() {

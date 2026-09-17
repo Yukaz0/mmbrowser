@@ -110,18 +110,30 @@ pub(crate) fn search_url_template() -> String {
 /// `https://`, `about:blank`, `file://`, `data:`). Domain-like strings get `https://`,
 /// free text becomes a search query (Bing by default, overridable via MM_SEARCH_URL).
 pub(crate) fn normalize_url_input(text: &str) -> String {
-    let t = text.trim();
+    let mut t = text.trim();
     if t.is_empty() {
         return String::new();
+    }
+    if let Some((_, u)) = t.rsplit_once(" — ") {
+        t = u.trim();
     }
     if t.starts_with("about:")
         || t.starts_with("http://")
         || t.starts_with("https://")
         || t.starts_with("file://")
         || t.starts_with("data:")
-        || t.contains("://")
     {
         return t.to_string();
+    }
+    if let Some((scheme, _)) = t.split_once("://") {
+        if !scheme.is_empty()
+            && !scheme.contains(' ')
+            && scheme
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '+' || c == '-' || c == '.')
+        {
+            return t.to_string();
+        }
     }
     if t.contains('.') && !t.contains(' ') {
         return format!("https://{t}");
@@ -223,32 +235,29 @@ mod sanitization_tests {
 
     #[test]
     fn resolve_intent_and_custom_urls() {
-        let intent1 = "intent://www.youtube.com/watch?v=dQw4w9WgXcQ#Intent;scheme=https;package=com.google.android.youtube;end";
+        let yt = "https://www.youtube.com/watch?v=dQw4w9WgXcQ".to_string();
+        let it1 = "intent://www.youtube.com/watch?v=dQw4w9WgXcQ#Intent;scheme=https;package=com.google.android.youtube;end";
+        let it2 = "intent://details?id=app#Intent;package=com.example;S.browser_fallback_url=https%3A%2F%2Fexample.com%2Fstore;end";
+        assert_eq!(resolve_intent_url(it1), Some(yt.clone()));
         assert_eq!(
-            resolve_intent_url(intent1),
-            Some("https://www.youtube.com/watch?v=dQw4w9WgXcQ".to_string())
-        );
-
-        let intent2 = "intent://details?id=app#Intent;package=com.example;S.browser_fallback_url=https%3A%2F%2Fexample.com%2Fstore;end";
-        assert_eq!(
-            resolve_intent_url(intent2),
+            resolve_intent_url(it2),
             Some("https://example.com/store".to_string())
         );
-
-        let vnd1 = "vnd.youtube:dQw4w9WgXcQ";
+        assert_eq!(resolve_intent_url("vnd.youtube:dQw4w9WgXcQ"), Some(yt));
         assert_eq!(
-            resolve_intent_url(vnd1),
-            Some("https://www.youtube.com/watch?v=dQw4w9WgXcQ".to_string())
-        );
-
-        let vnd2 = "vnd.youtube://channel/UC12345";
-        assert_eq!(
-            resolve_intent_url(vnd2),
+            resolve_intent_url("vnd.youtube://channel/UC12345"),
             Some("https://www.youtube.com/channel/UC12345".to_string())
         );
-
         assert_eq!(resolve_intent_url("https://www.youtube.com/"), None);
         assert_eq!(resolve_intent_url("about:blank"), None);
+        assert_eq!(
+            normalize_url_input("YouTube — https://www.youtube.com/"),
+            "https://www.youtube.com/"
+        );
+        assert_eq!(
+            normalize_url_input("Google — https://www.google.com/search?q=test"),
+            "https://www.google.com/search?q=test"
+        );
     }
 
     #[test]

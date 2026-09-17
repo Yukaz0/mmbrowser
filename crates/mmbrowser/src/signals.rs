@@ -103,7 +103,8 @@ pub fn connect_signals(app: &Rc<BrowserApp>) {
         let entry = app.url_entry.clone();
         comp.connect_match_selected(move |_c, model, iter| {
             let val = model.value(iter, 0).get::<String>().unwrap_or_default();
-            entry.set_text(&val);
+            let clean = crate::urlbar::url_from_row_text(&val);
+            entry.set_text(&clean);
             me.commit_header_url();
             glib::Propagation::Stop
         });
