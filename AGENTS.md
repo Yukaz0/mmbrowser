@@ -15,9 +15,8 @@ Goal: 10+ open tabs while active RAM stays ~350–500MB by treating tabs as
    `docs/DECISIONS.md`.
 3. **Memory is the product.** Any feature that adds >50MB steady-state cost
    needs a `DECISIONS.md` entry justifying it.
-4. **UI constraints (owner preference):** no emoji anywhere in UI or code
-   comments; icons are text or CSS; font `system-ui`; no glassmorphism or
-   gradients; dark theme; square corners (4px max radius).
+4. **UI constraints (owner preference):** font `system-ui`; no glassmorphism
+   or gradients; dark theme; square corners (4px max radius).
 5. **Commit messages in English.** Conversation with owner in Indonesian.
 6. **SELECT-only on anything production.** This project touches no
    production DB; local SQLite state file only, under `$XDG_DATA_HOME`.

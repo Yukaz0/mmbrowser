@@ -107,7 +107,8 @@ pub(crate) fn search_url_template() -> String {
 }
 
 /// Normalizes user-entered URL input. Preserves explicit schemes (`http://`,
-/// `https://`, `about:blank`, `file://`, `data:`). Domain-like strings get `https://`,
+/// `https://`, `about:*`, `file://`, `data:`). Supports omnibox bangs
+/// (`@ddg`, `@yt`, `@gh`, `@wiki`). Domain-like strings get `https://`,
 /// free text becomes a search query (Bing by default, overridable via MM_SEARCH_URL).
 pub(crate) fn normalize_url_input(text: &str) -> String {
     let mut t = text.trim();
@@ -116,6 +117,25 @@ pub(crate) fn normalize_url_input(text: &str) -> String {
     }
     if let Some((_, u)) = t.rsplit_once(" — ") {
         t = u.trim();
+    }
+    // Omnibox bangs — resolved before domain/search detection
+    if let Some(rest) = t.strip_prefix("@ddg ").or_else(|| t.strip_prefix("@duck ")) {
+        return format!("https://duckduckgo.com/?q={}", url_encode_query(rest));
+    }
+    if let Some(rest) = t.strip_prefix("@yt ") {
+        return format!(
+            "https://www.youtube.com/results?search_query={}",
+            url_encode_query(rest)
+        );
+    }
+    if let Some(rest) = t.strip_prefix("@gh ") {
+        return format!("https://github.com/search?q={}", url_encode_query(rest));
+    }
+    if let Some(rest) = t.strip_prefix("@wiki ") {
+        return format!(
+            "https://en.wikipedia.org/w/index.php?search={}",
+            url_encode_query(rest)
+        );
     }
     if t.starts_with("about:")
         || t.starts_with("http://")
@@ -148,7 +168,7 @@ pub(crate) fn normalize_url_input(text: &str) -> String {
 }
 
 /// Phase 4.3: dark error page for crashes and load failures. Inline styles (no CSS file),
-/// flat colors, system-ui, no emoji — per AGENTS.md.
+/// flat colors, system-ui — per AGENTS.md UI constraints.
 pub(crate) fn error_page_html(reason: &str, url: &str) -> String {
     let escaped_reason = escape_html(reason);
     let escaped_url = escape_html(url);
@@ -162,6 +182,68 @@ display:grid;place-items:center;height:100vh;margin:0\">\
 <a href=\"#\" onclick=\"location.reload();return false\" style=\"color:#7aa2f7\">Reload</a>\
 </div></body>"
     )
+}
+
+/// Base URI for synthetic internal pages rendered with `load_html()`.
+///
+/// `about:home` is not a registered WebKit URI, so using it as the base makes
+/// WebKit reject the load with `CannotShowUri` ("The URL can't be shown").
+/// `about:blank` is accepted; the fragment gives the page a recognizable
+/// identity distinct from a user-navigated about:blank.
+pub(crate) const HOME_BASE_URI: &str = "about:blank#mmbrowser-home";
+
+/// True for the logical homepage identity (stored URL / omnibox input) and for
+/// the base URI actually handed to WebKit.
+pub(crate) fn is_home_uri(uri: &str) -> bool {
+    uri == "about:home" || uri == HOME_BASE_URI
+}
+
+/// True for URIs backing in-app synthetic pages, which are never failed
+/// network resources and must not be painted as errors.
+pub(crate) fn is_internal_page_uri(uri: &str) -> bool {
+    is_home_uri(uri) || uri == "about:blank"
+}
+
+/// Pick a `load_html()` base URI that WebKit will accept for `url`.
+pub(crate) fn load_base_uri(url: &str) -> &str {
+    if is_internal_page_uri(url) {
+        HOME_BASE_URI
+    } else {
+        url
+    }
+}
+
+/// Outcome of a WebKit `load-failed` signal, decided without touching WebKit.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum LoadFailureAction {
+    /// Let WebKit run its default handling (cancelled / policy-change).
+    Unhandled,
+    /// Swallow: the failing URI backs an in-app synthetic page.
+    IgnoreInternal,
+    /// Navigate to the URL recovered from an unusable intent:// URI.
+    RecoverIntent(String),
+    /// Paint the dark error page for a genuine network failure.
+    ShowErrorPage,
+}
+
+pub(crate) fn classify_load_failure(
+    failing_uri: &str,
+    cancelled: bool,
+    policy_change: bool,
+    cannot_show_uri: bool,
+) -> LoadFailureAction {
+    if cancelled || policy_change {
+        return LoadFailureAction::Unhandled;
+    }
+    if cannot_show_uri {
+        if let Some(target) = resolve_intent_url(failing_uri) {
+            return LoadFailureAction::RecoverIntent(target);
+        }
+    }
+    if is_internal_page_uri(failing_uri) {
+        return LoadFailureAction::IgnoreInternal;
+    }
+    LoadFailureAction::ShowErrorPage
 }
 
 /// Attaches both process termination (crash isolation) and load-failure handlers.
@@ -179,27 +261,31 @@ pub(crate) fn attach_error_handlers(
         let reason_str = format!("{reason:?}");
         eprintln!("[crash] web process terminated (reason {reason_str}) for {crash_url}");
         let page = error_page_html("Tab crash — the page process died", &crash_url);
-        v.load_html(&page, Some(&crash_url));
+        v.load_html(&page, Some(load_base_uri(&crash_url)));
     });
 
     view.connect_load_failed(move |v, _ev, failing_uri, err| {
-        if err.matches(webkit2gtk::NetworkError::Cancelled)
-            || err.matches(webkit2gtk::PolicyError::FrameLoadInterruptedByPolicyChange)
-        {
-            return false;
-        }
-        if err.matches(webkit2gtk::PolicyError::CannotShowUri) {
-            if let Some(target) = resolve_intent_url(failing_uri) {
+        match classify_load_failure(
+            failing_uri,
+            err.matches(webkit2gtk::NetworkError::Cancelled),
+            err.matches(webkit2gtk::PolicyError::FrameLoadInterruptedByPolicyChange),
+            err.matches(webkit2gtk::PolicyError::CannotShowUri),
+        ) {
+            LoadFailureAction::Unhandled => false,
+            LoadFailureAction::IgnoreInternal => true,
+            LoadFailureAction::RecoverIntent(target) => {
                 eprintln!("[load] recovered intent uri {failing_uri} -> {target}");
                 v.load_uri(&target);
-                return true;
+                true
+            }
+            LoadFailureAction::ShowErrorPage => {
+                let err_msg = err.message();
+                eprintln!("[load] failed for {failing_uri}: {err_msg}");
+                let page = error_page_html(err_msg, failing_uri);
+                v.load_html(&page, Some(failing_uri));
+                true
             }
         }
-        let err_msg = err.message();
-        eprintln!("[load] failed for {failing_uri}: {err_msg}");
-        let page = error_page_html(err_msg, failing_uri);
-        v.load_html(&page, Some(failing_uri));
-        true
     });
 }
 
@@ -222,6 +308,7 @@ mod sanitization_tests {
         assert_eq!(normalize_url_input(""), "");
         assert_eq!(normalize_url_input("   "), "");
         assert_eq!(normalize_url_input("about:blank"), "about:blank");
+        assert_eq!(normalize_url_input("about:home"), "about:home");
         assert_eq!(
             normalize_url_input("http://example.com"),
             "http://example.com"
@@ -230,6 +317,35 @@ mod sanitization_tests {
         assert_eq!(
             normalize_url_input("rust lang webkit"),
             "https://www.bing.com/search?q=rust+lang+webkit"
+        );
+    }
+
+    #[test]
+    fn omnibox_bangs_expand_correctly() {
+        assert_eq!(
+            normalize_url_input("@ddg rust async"),
+            "https://duckduckgo.com/?q=rust+async"
+        );
+        assert_eq!(
+            normalize_url_input("@duck hello world"),
+            "https://duckduckgo.com/?q=hello+world"
+        );
+        assert_eq!(
+            normalize_url_input("@yt lo-fi chill"),
+            "https://www.youtube.com/results?search_query=lo-fi+chill"
+        );
+        assert_eq!(
+            normalize_url_input("@gh tokio"),
+            "https://github.com/search?q=tokio"
+        );
+        assert_eq!(
+            normalize_url_input("@wiki Rust language"),
+            "https://en.wikipedia.org/w/index.php?search=Rust+language"
+        );
+        // Unknown bang-like text remains a regular search query.
+        assert_eq!(
+            normalize_url_input("@noexist test"),
+            "https://www.bing.com/search?q=%40noexist+test"
         );
     }
 
@@ -267,5 +383,82 @@ mod sanitization_tests {
         assert!(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
         assert!(!html.contains("q=<bad>"));
         assert!(html.contains("q=&lt;bad&gt;"));
+    }
+
+    #[test]
+    fn internal_page_uris_are_recognized() {
+        assert!(is_home_uri("about:home"));
+        assert!(is_home_uri(HOME_BASE_URI));
+        // The accepted load_html base must NOT be the rejected about:home.
+        assert_ne!(HOME_BASE_URI, "about:home");
+        assert!(is_internal_page_uri("about:home"));
+        assert!(is_internal_page_uri(HOME_BASE_URI));
+        assert!(is_internal_page_uri("about:blank"));
+        assert!(!is_internal_page_uri("https://example.com"));
+        assert!(!is_internal_page_uri("about:config"));
+    }
+
+    #[test]
+    fn load_base_uri_swaps_rejected_about_home_for_accepted_base() {
+        assert_eq!(load_base_uri("about:home"), HOME_BASE_URI);
+        assert_eq!(load_base_uri("about:blank"), HOME_BASE_URI);
+        assert_eq!(load_base_uri(HOME_BASE_URI), HOME_BASE_URI);
+        assert_eq!(load_base_uri("https://example.com"), "https://example.com");
+    }
+
+    #[test]
+    fn synthetic_page_load_failure_is_ignored_not_an_error_page() {
+        // Phase 5.0 regression: load_html(content, base=about:home) makes WebKit
+        // emit CannotShowUri ("The URL can't be shown"). Rendering the dark error
+        // page via load_html with that same rejected base recursed forever.
+        // Synthetic internal pages must be swallowed, never painted as errors.
+        assert!(matches!(
+            classify_load_failure("about:home", false, false, true),
+            LoadFailureAction::IgnoreInternal
+        ));
+        assert!(matches!(
+            classify_load_failure(HOME_BASE_URI, false, false, true),
+            LoadFailureAction::IgnoreInternal
+        ));
+        assert!(matches!(
+            classify_load_failure("about:blank", false, false, false),
+            LoadFailureAction::IgnoreInternal
+        ));
+    }
+
+    #[test]
+    fn real_network_failure_still_shows_error_page() {
+        assert!(matches!(
+            classify_load_failure("https://nope.invalid/", false, false, false),
+            LoadFailureAction::ShowErrorPage
+        ));
+        // CannotShowUri on a real (non-intent) URI is still a genuine failure.
+        assert!(matches!(
+            classify_load_failure("https://nope.invalid/", false, false, true),
+            LoadFailureAction::ShowErrorPage
+        ));
+    }
+
+    #[test]
+    fn cancelled_and_policy_change_failures_stay_unhandled() {
+        assert!(matches!(
+            classify_load_failure("https://x.test/", true, false, false),
+            LoadFailureAction::Unhandled
+        ));
+        assert!(matches!(
+            classify_load_failure("https://x.test/", false, true, false),
+            LoadFailureAction::Unhandled
+        ));
+    }
+
+    #[test]
+    fn cannot_show_uri_intent_recovery_is_preserved() {
+        let it = "intent://www.youtube.com/watch?v=abc#Intent;scheme=https;end";
+        match classify_load_failure(it, false, false, true) {
+            LoadFailureAction::RecoverIntent(t) => {
+                assert_eq!(t, "https://www.youtube.com/watch?v=abc");
+            }
+            other => panic!("expected RecoverIntent, got {other:?}"),
+        }
     }
 }

@@ -53,19 +53,42 @@ CREATE TABLE IF NOT EXISTS tabs (
   live INTEGER DEFAULT 0        -- restored as suspended; never persist live=1
 );
 CREATE TABLE IF NOT EXISTS history (url TEXT, title TEXT, visited_ms INTEGER);
+CREATE TABLE IF NOT EXISTS pinned_sites (
+  id INTEGER PRIMARY KEY,
+  url TEXT NOT NULL,
+  label TEXT NOT NULL,
+  sort_order INTEGER DEFAULT 0
+);
 CREATE INDEX IF NOT EXISTS idx_tabs_last_focus ON tabs(last_focus_ms);
 CREATE INDEX IF NOT EXISTS idx_history_visited ON history(visited_ms DESC);
 ";
 
 pub const MAX_HISTORY_ROWS: usize = 5000;
 
-/// Phase 4.5: schema evolution. Each entry runs once in order; an entry whose
+/// Phase 4.5 / 5.0: schema evolution. Each entry runs once in order; an entry whose
 /// SQL fails is assumed already applied (SQLite has no IF NOT EXISTS for
 /// ALTER TABLE ADD COLUMN). Idempotent across every existing state DB.
-const MIGRATIONS: &[(&str, &str)] = &[(
-    "4.5 tabs.zoom",
-    "ALTER TABLE tabs ADD COLUMN zoom REAL NOT NULL DEFAULT 1.0",
-)];
+const MIGRATIONS: &[(&str, &str)] = &[
+    (
+        "4.5 tabs.zoom",
+        "ALTER TABLE tabs ADD COLUMN zoom REAL NOT NULL DEFAULT 1.0",
+    ),
+    (
+        "5.0 pinned_sites",
+        "CREATE TABLE IF NOT EXISTS pinned_sites (\
+          id INTEGER PRIMARY KEY, url TEXT NOT NULL, \
+          label TEXT NOT NULL, sort_order INTEGER DEFAULT 0)",
+    ),
+];
+
+/// One row of `pinned_sites` — homepage speed dial entry.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PinnedSite {
+    pub id: i64,
+    pub url: String,
+    pub label: String,
+    pub sort_order: i64,
+}
 
 /// Shared SELECT list for get()/all() — one place per row shape (4.5 zoom).
 const SELECT_TAB: &str = "id, url, title, scroll_y, snapshot_path, keep_alive, \
@@ -331,6 +354,73 @@ impl Store {
             StoreError::BadTransition(what, id)
         }
     }
+
+    // -------------------------------------------------------------------------
+    // Phase 5.0: Speed Dial (pinned_sites)
+    // -------------------------------------------------------------------------
+
+    /// Return all pinned sites ordered by sort_order, then id.
+    pub fn pinned_list(&self) -> Result<Vec<PinnedSite>, StoreError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, url, label, sort_order FROM pinned_sites ORDER BY sort_order, id",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(PinnedSite {
+                id: r.get(0)?,
+                url: r.get(1)?,
+                label: r.get(2)?,
+                sort_order: r.get(3)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    pub fn pin_add(&mut self, url: &str, label: &str) -> Result<i64, StoreError> {
+        let existing: Option<i64> = self
+            .conn
+            .query_row(
+                "SELECT id FROM pinned_sites WHERE url = ?1",
+                params![url],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if let Some(id) = existing {
+            self.conn.execute(
+                "UPDATE pinned_sites SET label = ?1 WHERE id = ?2",
+                params![label, id],
+            )?;
+            return Ok(id);
+        }
+        self.conn.execute(
+            "INSERT INTO pinned_sites(url, label) VALUES (?1, ?2)",
+            params![url, label],
+        )?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    pub fn pin_remove(&mut self, id: i64) -> Result<(), StoreError> {
+        self.conn
+            .execute("DELETE FROM pinned_sites WHERE id=?1", params![id])?;
+        Ok(())
+    }
+
+    /// Seeds default speed dial entries when the table is empty (first run).
+    pub fn ensure_pinned_defaults(&mut self) -> Result<(), StoreError> {
+        let count: i64 = self
+            .conn
+            .query_row("SELECT COUNT(*) FROM pinned_sites", [], |r| r.get(0))?;
+        if count == 0 {
+            let defaults = [
+                ("https://github.com", "GitHub"),
+                ("https://youtube.com", "YouTube"),
+                ("https://docs.rs", "Docs.rs"),
+            ];
+            for (url, label) in defaults {
+                self.pin_add(url, label)?;
+            }
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -589,5 +679,71 @@ INSERT INTO tabs(url, live, scroll_y) VALUES ('https://old.test', 0, 77);
         let recent = s.recent_history(100).unwrap();
         assert_eq!(recent.len(), 10);
         assert_eq!(recent[0].0, "https://test99.com");
+    }
+
+    #[test]
+    fn pinned_sites_crud_and_defaults() {
+        let mut s = store();
+        assert_eq!(s.pinned_list().unwrap(), vec![]);
+
+        s.ensure_pinned_defaults().unwrap();
+        let list = s.pinned_list().unwrap();
+        assert_eq!(list.len(), 3);
+        assert_eq!(list[0].label, "GitHub");
+        assert_eq!(list[0].url, "https://github.com");
+        assert_eq!(list[1].label, "YouTube");
+        assert_eq!(list[2].label, "Docs.rs");
+
+        // Idempotent: does not duplicate rows
+        s.ensure_pinned_defaults().unwrap();
+        assert_eq!(s.pinned_list().unwrap().len(), 3);
+
+        // Pin add new site
+        let new_id = s.pin_add("https://crates.io", "Crates.io").unwrap();
+        let list = s.pinned_list().unwrap();
+        assert_eq!(list.len(), 4);
+        assert_eq!(list[3].id, new_id);
+        assert_eq!(list[3].url, "https://crates.io");
+
+        // Pin add existing URL updates label without adding duplicate row
+        let same_id = s.pin_add("https://crates.io", "Rust Crates").unwrap();
+        assert_eq!(new_id, same_id);
+        let list = s.pinned_list().unwrap();
+        assert_eq!(list.len(), 4);
+        assert_eq!(list[3].label, "Rust Crates");
+
+        // Pin remove
+        s.pin_remove(new_id).unwrap();
+        assert_eq!(s.pinned_list().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn migration_adds_pinned_sites_to_legacy_db() {
+        let dir = std::env::temp_dir().join(format!("mmb-pinned-mig-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let legacy = "
+CREATE TABLE IF NOT EXISTS tabs (
+  id INTEGER PRIMARY KEY,
+  url TEXT NOT NULL,
+  title TEXT,
+  scroll_y INTEGER DEFAULT 0,
+  snapshot_path TEXT,
+  keep_alive INTEGER DEFAULT 0,
+  last_focus_ms INTEGER,
+  created_ms INTEGER,
+  suspended_ms INTEGER,
+  live INTEGER DEFAULT 0,
+  zoom REAL NOT NULL DEFAULT 1.0
+);
+";
+        let db_file = dir.join("state.db");
+        {
+            let conn = rusqlite::Connection::open(&db_file).unwrap();
+            conn.execute_batch(legacy).unwrap();
+        }
+        let s = Store::open(&db_file).unwrap();
+        let list = s.pinned_list().unwrap();
+        assert_eq!(list, vec![]);
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

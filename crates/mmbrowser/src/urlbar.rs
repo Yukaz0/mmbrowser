@@ -106,6 +106,13 @@ pub fn navigate_focused(app: &Rc<BrowserApp>, text: &str) {
         }
     };
     match live {
+        Some(view) if target == "about:home" => {
+            if let Some(tmut) = app.tabs.borrow_mut().get_mut(&id) {
+                tmut.url = target.clone();
+            }
+            app.store.borrow_mut().set_url(id, &target).ok();
+            crate::navigation::load_homepage(app, &view);
+        }
         Some(view) => view.load_uri(&target),
         None => {
             if let Some(tmut) = app.tabs.borrow_mut().get_mut(&id) {

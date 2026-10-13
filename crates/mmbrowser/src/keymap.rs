@@ -21,13 +21,17 @@ pub(crate) enum KeyAction {
     Reload,
     Back,
     Forward,
+    /// 5.0: toggle the burger menu popover.
+    BurgerMenu,
+    /// 5.0: toggle keep-alive (pin) state on the focused tab.
+    PinTab,
 }
 
 /// 4.5: zoom steps (WebKit fraction, 1.0 = 100%).
 pub(crate) const ZOOM_STEPS: [f64; 9] = [0.25, 0.33, 0.5, 0.67, 0.75, 1.0, 1.1, 1.25, 1.5];
 pub(crate) const ZOOM_DEFAULT: usize = 5; // index of 1.0
 
-/// Phase 4.1 keymap (extended 4.5/4.6): (keyval, modifier state) -> action.
+/// Phase 4.1 keymap (extended 4.5/4.6/5.0): (keyval, modifier state) -> action.
 /// Pure function so the mapping is unit-tested without a running GTK loop.
 pub(crate) fn map_key(keyval: u32, state: u32) -> Option<KeyAction> {
     let m = MT::from_bits_truncate(state);
@@ -40,6 +44,9 @@ pub(crate) fn map_key(keyval: u32, state: u32) -> Option<KeyAction> {
         }
         if keyval == *kc::l {
             return Some(KeyAction::UrlBar);
+        }
+        if keyval == *kc::r {
+            return Some(KeyAction::Reload);
         }
         if keyval == *kc::Tab {
             let back = m.contains(MT::SHIFT_MASK);
@@ -76,6 +83,12 @@ pub(crate) fn map_key(keyval: u32, state: u32) -> Option<KeyAction> {
         if keyval == *kc::Right {
             return Some(KeyAction::Forward);
         }
+        if keyval == *kc::m {
+            return Some(KeyAction::BurgerMenu);
+        }
+        if keyval == *kc::p {
+            return Some(KeyAction::PinTab);
+        }
     }
     if keyval == *kc::F5 {
         return Some(KeyAction::Reload);
@@ -107,6 +120,13 @@ mod keymap_tests {
         assert_eq!(map_key(*kc::t, ctrl()), Some(KeyAction::NewTab));
         assert_eq!(map_key(*kc::w, ctrl()), Some(KeyAction::CloseTab));
         assert_eq!(map_key(*kc::l, ctrl()), Some(KeyAction::UrlBar));
+        assert_eq!(map_key(*kc::r, ctrl()), Some(KeyAction::Reload));
+    }
+
+    #[test]
+    fn alt_letters_map_to_actions() {
+        assert_eq!(map_key(*kc::m, alt()), Some(KeyAction::BurgerMenu));
+        assert_eq!(map_key(*kc::p, alt()), Some(KeyAction::PinTab));
     }
 
     #[test]

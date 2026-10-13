@@ -1,5 +1,23 @@
 # CHANGELOG — mmbrowser
 
+## Phase 5.0 — Homepage and browser menu (2026-09-18)
+
+- Added `about:home` as the default new-tab page. It renders a self-contained,
+  dark HTML homepage with DuckDuckGo search, DDG bangs, persisted speed-dial
+  sites, and explicit PSS/RSS memory figures.
+- Added omnibox `@ddg`, `@duck`, `@yt`, `@gh`, and `@wiki` shortcuts.
+- Added a HeaderBar menu with keyboard shortcuts, session export, data saver,
+  current-site pinning, and in-tab homepage navigation via Alt+M.
+- Added the SQLite `pinned_sites` schema migration and first-run defaults for
+  GitHub, YouTube, and Docs.rs.
+- Fixed the `about:home` load-failure loop: WebKit rejects `about:home` as a
+  `load_html()` base URI ("The URL can't be shown"), and the load-failed
+  handler re-rendered the error page with that same rejected base on every
+  iteration. Internal pages now load under an accepted base, and synthetic-page
+  failures are classified as ignorable instead of being painted as errors;
+  reload and resume keep re-rendering the homepage, and real network failures
+  still show the error page.
+
 ## Phase 4.8 — WebKit navigation policy, new-window target handling & YouTube compatibility (2026-09-18)
 
 - **Search & Navigation Compatibility**:

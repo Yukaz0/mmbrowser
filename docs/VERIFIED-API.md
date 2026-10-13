@@ -82,6 +82,10 @@ Proven against the vendored sources in `~/.cargo/registry` + a real
 | `gdk::test_simulate_key(&gdk::Window, x, y, keyval: u32, mods, EventType::KeyPress) -> bool` (gdk_test_simulate_key). `gdk::Event::new` CANNOT build key events — no keyval setter | gdk-0.18.2/src/auto/functions.rs:428; event.rs:313+ only screen/device setters | keyboard lab that tries Event::new fails |
 | gdk digits are `keys::constants::_1.._9` (NOT Key_1); `Tab` and lowercase letters exist; `Key` derefs to u32 via `*key` | gdk-0.18.2/src/keys.rs:842-851,127,11 | wrong const names |
 | `WidgetExt::window() -> Option<gdk::Window>` (needs a realized window) | gtk-0.18.2/src/auto/widget.rs:1100 | — |
+| `gtk::MenuButton::new()` and `MenuButtonExt::set_popover()` exist; `set_popup()` also exists for a menu widget | gtk-0.18.2/src/auto/menu_button.rs:25,491,501 | GTK3 burger popover wiring |
+| `gtk::FileChooserWidget::new(FileChooserAction::Save)` exists; use it inside `Dialog::with_buttons()` because the generated `FileChooserDialog::new(..., ...)` varargs constructor is unavailable | gtk-0.18.2/src/auto/file_chooser_widget.rs:25-42; src/file_chooser_dialog.rs:25 | unsupported Rust constructor |
+| `webkit_settings_set_auto_load_images(WebKitSettings*, gboolean)` exists; Rust binding is `SettingsExt::set_auto_load_images(bool)` | webkit/WebKitSettings.h:91-94; verified by `cargo test` | data saver image toggle |
+| `open-menu-symbolic.svg` is installed in the Adwaita icon theme | /usr/share/icons/Adwaita/symbolic/actions/open-menu-symbolic.svg | burger icon availability |
 
 ## Spike result (task 1.4, 2026-09-01): destroy-view returns RAM — PASS
 3 Wikipedia tabs: `web_processes=3 web_rss=701MB ui_rss=153MB` → destroy

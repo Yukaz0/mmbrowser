@@ -232,5 +232,12 @@ pub fn wire_policy_decision(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
 
 pub fn configure_web_view(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
     setup_web_view_settings(view);
+    // Apply Hemat Data mode if active
+    if app.data_saver.get() {
+        use webkit2gtk::SettingsExt;
+        if let Some(s) = webkit2gtk::WebViewExt::settings(view) {
+            s.set_auto_load_images(false);
+        }
+    }
     wire_policy_decision(app, view);
 }

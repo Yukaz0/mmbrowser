@@ -36,6 +36,8 @@ pub struct BrowserApp {
     pub(crate) btn_reload: gtk::Button,
     pub(crate) btn_new: gtk::Button,
     pub(crate) btn_pin: gtk::ToggleButton,
+    pub(crate) btn_burger: gtk::MenuButton,
+    pub(crate) data_saver: Rc<std::cell::Cell<bool>>,
     pub(crate) in_flight: RefCell<scheduler::InFlightGuard>,
     pub(crate) download_dir: PathBuf,
 }
@@ -52,6 +54,7 @@ impl BrowserApp {
         std::fs::create_dir_all(&snap_dir)?;
 
         let ui = crate::builder::build_ui();
+        let data_saver = Rc::new(std::cell::Cell::new(false));
         let app = Rc::new(Self {
             window: ui.window,
             notebook: ui.notebook,
@@ -71,11 +74,20 @@ impl BrowserApp {
             btn_reload: ui.btn_reload,
             btn_new: ui.btn_new,
             btn_pin: ui.btn_pin,
+            btn_burger: ui.btn_burger,
+            data_saver,
             in_flight: RefCell::new(scheduler::InFlightGuard::new()),
             download_dir: crate::download::resolve_download_dir(file_cfg.download_dir.as_deref()),
         });
         install_dark_theme();
         crate::download::connect_downloads(&app);
+        // Attach burger popover after app Rc is constructed so closures can clone it
+        let popover = crate::burger::build_menu_popup(&app, &app.data_saver);
+        app.btn_burger.set_popover(Some(&popover));
+        app.store
+            .borrow_mut()
+            .ensure_pinned_defaults()
+            .unwrap_or_else(|e| eprintln!("[store] pinned defaults: {e}"));
         let restored = app.restore_tabs();
         if restored > 0 {
             eprintln!("[app] restored {restored} tabs as suspended snapshots");
@@ -149,7 +161,7 @@ impl BrowserApp {
         crate::navigation::focus_tab(self, id)
     }
 
-    pub fn reload_tab(&self, id: i64) {
+    pub fn reload_tab(self: &Rc<Self>, id: i64) {
         crate::navigation::reload_tab(self, id)
     }
 
@@ -182,7 +194,7 @@ impl BrowserApp {
     pub(crate) fn handle_key_action(self: &Rc<Self>, action: KeyAction) -> bool {
         match action {
             KeyAction::NewTab => {
-                self.open_tab("about:blank");
+                self.open_tab("about:home");
             }
             KeyAction::CloseTab => {
                 let Some(id) = *self.focused.borrow() else {
@@ -194,7 +206,11 @@ impl BrowserApp {
             KeyAction::Cycle(dir) => self.cycle_tab(dir),
             KeyAction::Jump(n) => self.jump_tab(n),
             KeyAction::Zoom(dir) => return crate::navigation::zoom_step(self, dir),
-            KeyAction::Reload => self.current_view_action(|v| v.reload()),
+            KeyAction::Reload => {
+                if let Some(id) = *self.focused.borrow() {
+                    self.reload_tab(id);
+                }
+            }
             KeyAction::Back => self.current_view_action(|v| v.go_back()),
             KeyAction::Forward => self.current_view_action(|v| v.go_forward()),
             KeyAction::HideUrlBar => {
@@ -203,6 +219,12 @@ impl BrowserApp {
                 } else {
                     return false;
                 }
+            }
+            KeyAction::BurgerMenu => {
+                self.btn_burger.clicked();
+            }
+            KeyAction::PinTab => {
+                self.btn_pin.set_active(!self.btn_pin.is_active());
             }
         }
         true

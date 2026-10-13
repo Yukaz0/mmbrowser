@@ -12,6 +12,7 @@ pub struct UiWidgets {
     pub btn_reload: gtk::Button,
     pub btn_new: gtk::Button,
     pub btn_pin: gtk::ToggleButton,
+    pub btn_burger: gtk::MenuButton,
 }
 
 pub fn build_ui() -> UiWidgets {
@@ -53,6 +54,14 @@ pub fn build_ui() -> UiWidgets {
     btn_new.set_tooltip_text(Some("New tab (Ctrl+T)"));
     btn_new.set_focus_on_click(false);
     header.pack_end(&btn_new);
+
+    let btn_burger = gtk::MenuButton::new();
+    let img_burger = gtk::Image::from_icon_name(Some("open-menu-symbolic"), gtk::IconSize::Button);
+    btn_burger.set_image(Some(&img_burger));
+    btn_burger.set_tooltip_text(Some("Menu (Alt+M)"));
+    btn_burger.set_focus_on_click(false);
+    header.pack_end(&btn_burger);
+
     window.set_titlebar(Some(&header));
 
     let notebook = gtk::Notebook::new();
@@ -92,5 +101,6 @@ pub fn build_ui() -> UiWidgets {
         btn_reload,
         btn_new,
         btn_pin,
+        btn_burger,
     }
 }

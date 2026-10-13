@@ -8,9 +8,11 @@ use webkit2gtk::{glib, WebViewExt};
 pub mod adblock;
 pub mod app;
 pub mod builder;
+pub mod burger;
 pub mod capture;
 pub mod config;
 pub mod download;
+pub mod homepage;
 pub mod keymap;
 pub mod labs;
 pub mod lifecycle;
@@ -152,7 +154,7 @@ fn main() {
 
     let positional_url = args.iter().skip(1).find(|a| !a.starts_with('-')).cloned();
     let has_explicit_url = positional_url.is_some() || args.iter().any(|a| a == "--url");
-    let default_url = positional_url.unwrap_or_else(|| "about:blank".to_string());
+    let default_url = positional_url.unwrap_or_else(|| "about:home".to_string());
     let tabs: usize = util::arg("--tabs", "0").parse().unwrap_or(0);
     let url = util::arg("--url", &default_url);
     let url2 = util::arg("--url2", &url);

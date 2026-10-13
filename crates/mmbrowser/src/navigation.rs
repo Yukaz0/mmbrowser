@@ -15,7 +15,7 @@ use crate::ui::{now_ms, wire_history};
 pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
     let normalized = normalize_url_input(raw_url);
     let url = if normalized.is_empty() {
-        "about:blank"
+        "about:home"
     } else {
         &normalized
     };
@@ -39,7 +39,11 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
         app.adblock.attach(&mgr);
     }
     crate::signals::configure_web_view(app, &view);
-    view.load_uri(url);
+    if url == "about:home" {
+        load_homepage(app, &view);
+    } else {
+        view.load_uri(url);
+    }
     let label = gtk::Label::new(Some("loading"));
     let alive = Rc::new(std::cell::Cell::new(true));
     attach_error_handlers(&view, url, &alive);
@@ -186,11 +190,25 @@ pub fn focus_tab(app: &BrowserApp, id: i64) {
     }
 }
 
-pub fn reload_tab(app: &BrowserApp, id: i64) {
+pub fn reload_tab(app: &Rc<BrowserApp>, id: i64) {
     let view = app.tabs.borrow().get(&id).and_then(|t| t.view.clone());
-    let url = app.tabs.borrow().get(&id).map(|t| t.url.clone());
-    if let (Some(view), Some(url)) = (view, url) {
-        view.load_uri(&url);
+    let stored = app.tabs.borrow().get(&id).map(|t| t.url.clone());
+    let Some(view) = view else {
+        return;
+    };
+    // Prefer the view's live URI: after in-tab navigation (e.g. a click away
+    // from about:home) the stored Tab.url is stale. The synthetic homepage is
+    // painted via load_html() with HOME_BASE_URI, so it must be re-rendered
+    // rather than navigated to.
+    let current = view
+        .uri()
+        .map(|u| u.to_string())
+        .or(stored)
+        .unwrap_or_default();
+    if crate::sanitize::is_home_uri(&current) {
+        load_homepage(app, &view);
+    } else if !current.is_empty() {
+        view.load_uri(&current);
     }
 }
 
@@ -234,4 +252,29 @@ pub fn zoom_step(app: &BrowserApp, dir: i32) -> bool {
     view.set_zoom_level(target);
     app.store.borrow_mut().set_zoom(id, target).ok();
     true
+}
+
+/// Render and load the about:home page into a WebView.
+///
+/// Collects live/suspended counts from the tab map and memory figures from
+/// /proc, then calls homepage::render() and loads the result via load_html().
+///
+/// Web processes are read both ways: PSS counts shared pages once (honest
+/// marginal cost, see VERIFIED-API.md) while RSS counts every mapped page.
+/// The UI process has no cheap PSS read, so its RSS is added to both figures.
+pub(crate) fn load_homepage(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
+    let tabs = app.tabs.borrow();
+    let live_count = tabs.values().filter(|t| t.view.is_some()).count();
+    let sus_count = tabs.values().filter(|t| t.view.is_none()).count();
+    drop(tabs);
+
+    let (_, web_rss_kb, web_pss_kb) = crate::procstat::web_processes();
+    let ui_rss_kb = crate::procstat::rss_kb_self();
+    let pss_mb = (web_pss_kb + ui_rss_kb) / 1024;
+    let rss_mb = (web_rss_kb + ui_rss_kb) / 1024;
+
+    let pinned = app.store.borrow().pinned_list().unwrap_or_default();
+
+    let html = crate::homepage::render(&pinned, live_count, sus_count, pss_mb, rss_mb);
+    view.load_html(&html, Some(crate::sanitize::HOME_BASE_URI));
 }

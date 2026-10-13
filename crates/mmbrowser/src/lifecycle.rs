@@ -157,6 +157,9 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
     }
     let has_fragment = url.contains('#');
     pending.set(scroll_y);
+    if url == "about:home" {
+        crate::navigation::load_homepage(app, &view);
+    }
     {
         let v = view.clone();
         let app_rc = Rc::clone(app);
@@ -182,8 +185,10 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
     if let Some(sus) = stack.child_by_name("sus") {
         stack.remove(&sus);
     }
-    crate::sanitize::attach_error_handlers(&view, &url, &alive);
-    view.load_uri(&url);
+    if url != "about:home" {
+        crate::sanitize::attach_error_handlers(&view, &url, &alive);
+        view.load_uri(&url);
+    }
 
     let now = now_ms();
     app.store.borrow_mut().mark_live(id, now).ok();

@@ -216,6 +216,11 @@ building anything else.
 
 ## Phase 5 — Stretch (only after Phase 4 burn-in)
 
+- [x] 5.0 Homepage and browser menu. `about:home` is the default new-tab page
+  with DuckDuckGo search, DDG/omnibox bangs, persisted speed dial, and live
+  memory figures. The HeaderBar menu provides shortcuts, session export, data
+  saver, pin-current-site, and homepage navigation. Verify: `cargo test`,
+  `cargo clippy -- -D warnings`, then manual GTK/WebKit smoke.
 - [ ] 5.1 Memory backpressure: MemAvailable < 1.5GB → aggressive tick.
 - [ ] 5.2 Audio/video playing = never auto-suspend (detect via JS probe).
 - [ ] 5.3 Form-field snapshot (text inputs survive reload) — capture.js
