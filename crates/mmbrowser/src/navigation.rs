@@ -33,6 +33,8 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
 
     let now = now_ms();
     let id = app.store.borrow_mut().insert(url, now).expect("insert tab");
+    let ws = app.sidebar.ws.state.current.get();
+    app.store.borrow_mut().set_tab_workspace(id, ws).ok();
 
     let view = webkit2gtk::WebView::new();
     if let Some(mgr) = view.user_content_manager() {

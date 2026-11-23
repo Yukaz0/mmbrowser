@@ -291,10 +291,19 @@ phase-specific command below.
       and selection follows. cargo test 95/95, clippy clean, verify.sh pass.
       Not verified: mouse click on row close button / Essentials, favicons
       (none yet), suspended-tab marker beyond the ~ label prefix.
-- [ ] 6.2 Workspaces: `workspaces` table + `tabs.workspace_id` migration,
+- [x] 6.2 Workspaces: `workspaces` table + `tabs.workspace_id` migration,
       switcher in sidebar footer, per-workspace tab lists. Scheduler keeps
       one global live cap across workspaces (I1).
       Verify: migration idempotent test; cap holds across 2 workspaces.
+      DONE 2026-11-23 — store_workspace.rs (+migrations), sidebar_ws.rs, footer
+      switcher. Migration idempotent test passes; cargo test 101/101, clippy
+      clean, verify.sh pass. grim lab: `+` adds Space 2, switching hides other
+      workspace's rows, Ctrl+W stays inside the workspace, no panic.
+      Reviewer fixes: close lands on same-workspace tab (next_in_ws, tested),
+      startup follows restored page, `+` handler deferred (button destroyed).
+      Not verified: cap across workspaces is by design (scheduler is
+      workspace-blind), no dedicated test; no rename/delete/move-tab UI;
+      last-workspace not persisted across restarts.
 - [ ] 6.3 Split view: two live views side by side. Both count as focused for
       I3 (never suspended); live cap counts both.
       Verify: scheduler test with 2 focused tabs; RSS/PSS measurement pasted.

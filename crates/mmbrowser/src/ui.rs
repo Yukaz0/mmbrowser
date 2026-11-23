@@ -36,6 +36,8 @@ notebook { background: #1b1b20; }
 .sidebar row:hover { background: #26262d; }
 .sidebar row:selected { background: #34343e; color: #fff; }
 .sidebar button { background: transparent; border: none; border-radius: 8px; color: #b8b8c2; box-shadow: none; }
+.ws-bar button { padding: 2px 8px; }
+.sidebar .ws-bar .ws-active { background: #34343e; color: #fff; }
 .sidebar button:hover { background: #2c2c34; color: #fff; }
 label.suspend-hint { color: #777; font-family: system-ui; }
 ";

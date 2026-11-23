@@ -8,9 +8,9 @@ use std::rc::Rc;
 
 use crate::app::BrowserApp;
 
-type Cb<T> = Rc<RefCell<Option<Rc<dyn Fn(T)>>>>;
+pub(crate) type Cb<T> = Rc<RefCell<Option<Rc<dyn Fn(T)>>>>;
 
-fn fire<T>(cb: &Cb<T>, v: T) {
+pub(crate) fn fire<T>(cb: &Cb<T>, v: T) {
     let f = cb.borrow().clone();
     if let Some(f) = f {
         f(v);
@@ -21,6 +21,7 @@ pub struct Sidebar {
     pub root: gtk::Box,
     pub list: gtk::ListBox,
     essentials: gtk::FlowBox,
+    pub ws: crate::sidebar_ws::WsBar,
     on_close: Cb<i64>,
     on_open: Cb<String>,
 }
@@ -44,6 +45,13 @@ impl Sidebar {
         scroll.add(&list);
         root.pack_start(&scroll, true, true, 0);
 
+        let ws = crate::sidebar_ws::WsBar::build();
+        root.pack_end(&ws.root, false, false, 4);
+        let st = Rc::clone(&ws.state);
+        list.set_filter_func(Some(Box::new(move |r| {
+            crate::sidebar_ws::row_visible(&st, r.index())
+        })));
+
         let on_open: Cb<String> = Rc::default();
         let new_btn = gtk::Button::with_label("+  New Tab");
         new_btn.set_relief(gtk::ReliefStyle::None);
@@ -56,12 +64,14 @@ impl Sidebar {
             root,
             list,
             essentials,
+            ws,
             on_close: Rc::default(),
             on_open,
         }
     }
 
-    pub fn add_row(&self, id: i64, label: &gtk::Label) {
+    pub fn add_row(&self, id: i64, label: &gtk::Label, ws: i64) {
+        self.ws.state.row_ws.borrow_mut().push(ws);
         let row = gtk::ListBoxRow::new();
         let hb = gtk::Box::new(gtk::Orientation::Horizontal, 4);
         hb.pack_start(label, true, true, 0);
@@ -78,8 +88,23 @@ impl Sidebar {
     }
 
     pub fn remove_row(&self, page: u32) {
+        let mut v = self.ws.state.row_ws.borrow_mut();
+        if (page as usize) < v.len() {
+            v.remove(page as usize);
+        }
+        drop(v);
         if let Some(r) = self.list.row_at_index(page as i32) {
             self.list.remove(&r);
+        }
+    }
+
+    /// Make the workspace of `page` current (Ctrl+Tab / close can land on another one).
+    pub fn follow(&self, page: u32) {
+        let ws = self.ws.state.row_ws.borrow().get(page as usize).copied();
+        if let Some(ws) = ws.filter(|w| *w != self.ws.state.current.get()) {
+            self.ws.state.current.set(ws);
+            self.list.invalidate_filter();
+            self.ws.mark(ws);
         }
     }
 
@@ -111,7 +136,8 @@ impl Sidebar {
 pub(crate) fn append_tab(app: &BrowserApp, stack: &gtk::Stack, label: &gtk::Label, id: i64) -> u32 {
     let page = app.notebook.append_page(stack, None::<&gtk::Widget>);
     app.page_to_id.borrow_mut().insert(page, id);
-    app.sidebar.add_row(id, label);
+    let ws = app.store.borrow().tab_workspace(id);
+    app.sidebar.add_row(id, label, ws);
     page
 }
 
@@ -119,6 +145,14 @@ pub(crate) fn append_tab(app: &BrowserApp, stack: &gtk::Stack, label: &gtk::Labe
 /// switch-page selects the right (already re-indexed) row.
 pub(crate) fn remove_tab(app: &BrowserApp, stack: &gtk::Stack, page: u32) {
     let pos = app.notebook.page_num(stack).unwrap_or(page);
+    if app.notebook.current_page() == Some(pos) {
+        // GTK would pick the next page by index, possibly in another workspace.
+        let next =
+            crate::sidebar_ws::next_in_ws(&app.sidebar.ws.state.row_ws.borrow(), pos as usize);
+        if let Some(n) = next {
+            app.notebook.set_current_page(Some(n as u32));
+        }
+    }
     app.sidebar.remove_row(pos);
     app.notebook.remove_page(Some(pos));
     crate::tabs::reindex_page_to_id(&mut app.page_to_id.borrow_mut(), page);
@@ -143,6 +177,7 @@ pub fn wire(app: &Rc<BrowserApp>) {
             nb.set_current_page(Some(r.index() as u32));
         }
     });
+    wire_workspaces(app);
     let sites = app
         .store
         .borrow()
@@ -153,4 +188,53 @@ pub fn wire(app: &Rc<BrowserApp>) {
         .map(|p| (p.label, p.url))
         .collect::<Vec<_>>();
     app.sidebar.set_essentials(&sites);
+}
+
+fn wire_workspaces(app: &Rc<BrowserApp>) {
+    let me = Rc::clone(app);
+    *app.sidebar.ws.on_switch.borrow_mut() = Some(Rc::new(move |ws| switch_workspace(&me, ws)));
+    let me = Rc::clone(app);
+    *app.sidebar.ws.on_add.borrow_mut() = Some(Rc::new(move |()| {
+        let me = Rc::clone(&me);
+        // Deferred: refresh destroys the "+" button whose click we are inside.
+        webkit2gtk::glib::idle_add_local_once(move || add_workspace(&me));
+    }));
+    refresh_workspaces(app);
+    if let Some(p) = app.notebook.current_page() {
+        app.sidebar.follow(p); // restore_tabs may have landed in a non-default workspace
+        app.sidebar.select(p);
+    }
+}
+
+fn add_workspace(me: &Rc<BrowserApp>) {
+    let list = me.store.borrow().workspace_list().unwrap_or_default();
+    let name = crate::sidebar_ws::next_space_name(&list);
+    let added = me.store.borrow_mut().workspace_add(&name);
+    if let Ok(id) = added {
+        refresh_workspaces(me);
+        switch_workspace(me, id);
+    }
+}
+
+fn refresh_workspaces(app: &BrowserApp) {
+    let list = app.store.borrow().workspace_list().unwrap_or_default();
+    app.sidebar.ws.refresh(&list);
+}
+
+/// Show only `ws` tabs and focus its first tab (or open a fresh one if empty).
+pub(crate) fn switch_workspace(app: &Rc<BrowserApp>, ws: i64) {
+    let st = &app.sidebar.ws.state;
+    let target = crate::sidebar_ws::first_page_in(&st.row_ws.borrow(), ws);
+    st.current.set(ws);
+    app.sidebar.list.invalidate_filter();
+    app.sidebar.ws.mark(ws);
+    match target {
+        Some(p) => {
+            app.notebook.set_current_page(Some(p as u32));
+            app.sidebar.select(p as u32);
+        }
+        None => {
+            app.open_tab("about:home");
+        }
+    }
 }

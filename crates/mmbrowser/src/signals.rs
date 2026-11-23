@@ -16,6 +16,7 @@ pub fn connect_signals(app: &Rc<BrowserApp>) {
         let Some(&id) = me.page_to_id.borrow().get(&page_num) else {
             return;
         };
+        me.sidebar.follow(page_num);
         me.sidebar.select(page_num);
         *me.focused.borrow_mut() = Some(id);
         let now = now_ms();

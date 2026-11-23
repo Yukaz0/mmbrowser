@@ -1,0 +1,107 @@
+use rusqlite::{params, OptionalExtension};
+
+use crate::store::{Store, StoreError};
+
+/// Workspace that always exists (seeded by the 6.2 migration); legacy tabs belong to it.
+pub const DEFAULT_WORKSPACE: i64 = 1;
+
+/// Schema migrations for 6.2 (kept here so store.rs stays within the D7 budget).
+pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
+    (
+        "6.2 workspaces",
+        "CREATE TABLE IF NOT EXISTS workspaces (id INTEGER PRIMARY KEY, name TEXT NOT NULL); \
+         INSERT OR IGNORE INTO workspaces(id, name) VALUES (1, 'Personal')",
+    ),
+    (
+        "6.2 tabs.workspace_id",
+        "ALTER TABLE tabs ADD COLUMN workspace_id INTEGER NOT NULL DEFAULT 1",
+    ),
+];
+
+impl Store {
+    /// All workspaces as (id, name), oldest first.
+    pub fn workspace_list(&self) -> Result<Vec<(i64, String)>, StoreError> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, name FROM workspaces ORDER BY id")?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    pub fn workspace_add(&mut self, name: &str) -> Result<i64, StoreError> {
+        self.conn
+            .execute("INSERT INTO workspaces(name) VALUES (?1)", params![name])?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    /// Workspace of a tab; unknown tabs fall back to the default workspace.
+    pub fn tab_workspace(&self, tab_id: i64) -> i64 {
+        self.conn
+            .query_row(
+                "SELECT workspace_id FROM tabs WHERE id = ?1",
+                params![tab_id],
+                |r| r.get(0),
+            )
+            .optional()
+            .ok()
+            .flatten()
+            .unwrap_or(DEFAULT_WORKSPACE)
+    }
+
+    pub fn set_tab_workspace(&mut self, tab_id: i64, ws: i64) -> Result<(), StoreError> {
+        self.conn.execute(
+            "UPDATE tabs SET workspace_id = ?2 WHERE id = ?1",
+            params![tab_id, ws],
+        )?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_workspace_seeded_and_add() {
+        let mut s = Store::open_in_memory().unwrap();
+        assert_eq!(s.workspace_list().unwrap().len(), 1);
+        assert_eq!(s.workspace_list().unwrap()[0].0, DEFAULT_WORKSPACE);
+        let w = s.workspace_add("Work").unwrap();
+        assert_eq!(s.workspace_list().unwrap().len(), 2);
+        assert_ne!(w, DEFAULT_WORKSPACE);
+    }
+
+    #[test]
+    fn tab_workspace_defaults_and_moves() {
+        let mut s = Store::open_in_memory().unwrap();
+        let t = s.insert("https://a.test", 1).unwrap();
+        assert_eq!(s.tab_workspace(t), DEFAULT_WORKSPACE);
+        let w = s.workspace_add("Work").unwrap();
+        s.set_tab_workspace(t, w).unwrap();
+        assert_eq!(s.tab_workspace(t), w);
+        assert_eq!(s.tab_workspace(9999), DEFAULT_WORKSPACE);
+    }
+
+    #[test]
+    fn migration_idempotent_and_legacy_tabs_get_default() {
+        let dir = std::env::temp_dir().join(format!("mmb-ws-mig-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = dir.join("state.db");
+        {
+            let c = rusqlite::Connection::open(&db).unwrap();
+            c.execute_batch(
+                "CREATE TABLE tabs (id INTEGER PRIMARY KEY, url TEXT NOT NULL, title TEXT,
+                 scroll_y INTEGER DEFAULT 0, snapshot_path TEXT, keep_alive INTEGER DEFAULT 0,
+                 last_focus_ms INTEGER, created_ms INTEGER, suspended_ms INTEGER,
+                 live INTEGER DEFAULT 0, zoom REAL DEFAULT 1.0);
+                 INSERT INTO tabs(url) VALUES ('https://old.test');",
+            )
+            .unwrap();
+        }
+        let id = Store::open(&db).unwrap().all().unwrap()[0].id;
+        let s = Store::open(&db).unwrap(); // second open: migrations must be a no-op
+        assert_eq!(s.tab_workspace(id), DEFAULT_WORKSPACE);
+        assert_eq!(s.workspace_list().unwrap().len(), 1);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+}
