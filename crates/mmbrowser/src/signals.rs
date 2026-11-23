@@ -9,12 +9,14 @@ use crate::scheduler;
 use crate::ui::now_ms;
 
 pub fn connect_signals(app: &Rc<BrowserApp>) {
+    crate::sidebar::wire(app);
     let nb = app.notebook.clone();
     let me = Rc::clone(app);
     nb.connect_switch_page(move |_, _, page_num| {
         let Some(&id) = me.page_to_id.borrow().get(&page_num) else {
             return;
         };
+        me.sidebar.select(page_num);
         *me.focused.borrow_mut() = Some(id);
         let now = now_ms();
         me.store.borrow_mut().touch_focus(id, now).ok();

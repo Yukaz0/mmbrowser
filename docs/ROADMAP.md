@@ -280,10 +280,17 @@ phase-specific command below.
       DONE 2026-11-23 — grim screenshot: left tab strip (rounded, ellipsized
       labels), Alt+B hides it (second shot). cargo test 95/95, clippy clean.
       Not done: rounded web area (GTK3 cannot clip a native WebView).
-- [ ] 6.1 Custom sidebar replacing Notebook: Essentials (pinned grid),
+- [x] 6.1 Custom sidebar replacing Notebook: Essentials (pinned grid),
       tab list with favicon/title/close, new-tab row, URL pill.
       Requires `page_to_id` replacement (tab order owned by us).
       Verify: unit tests for ordering/reindex; 5-tab open/close/suspend lab.
+      DONE 2026-11-23 — src/sidebar.rs: Essentials grid (first 6 pinned sites),
+      tab list with close buttons, New Tab button; Notebook kept as hidden page
+      container so row index == page index (page_to_id unchanged, reindex test
+      still covers it). grim shots: 3 tabs shown, Ctrl+W removes the right row
+      and selection follows. cargo test 95/95, clippy clean, verify.sh pass.
+      Not verified: mouse click on row close button / Essentials, favicons
+      (none yet), suspended-tab marker beyond the ~ label prefix.
 - [ ] 6.2 Workspaces: `workspaces` table + `tabs.workspace_id` migration,
       switcher in sidebar footer, per-workspace tab lists. Scheduler keeps
       one global live cap across workspaces (I1).

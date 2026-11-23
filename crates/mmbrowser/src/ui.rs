@@ -30,11 +30,13 @@ headerbar button:hover { background: #2c2c34; }
 headerbar entry { background: #2a2a32; color: #e6e6ea; border: none; border-radius: 10px; padding: 4px 12px; box-shadow: none; }
 headerbar label.title { font-size: 0px; }
 notebook { background: #1b1b20; }
-notebook header { background: #1b1b20; border: none; padding: 6px; }
-notebook header.left tabs { margin: 0; }
-notebook tab { background: transparent; border: none; border-radius: 10px; margin: 1px 0; padding: 8px 10px; min-width: 170px; color: #b8b8c2; }
-notebook tab:hover { background: #26262d; }
-notebook tab:checked { background: #34343e; color: #fff; }
+.sidebar { background: #1b1b20; padding: 6px; }
+.sidebar list { background: transparent; }
+.sidebar row { border-radius: 10px; margin: 1px 0; padding: 6px 8px; color: #b8b8c2; }
+.sidebar row:hover { background: #26262d; }
+.sidebar row:selected { background: #34343e; color: #fff; }
+.sidebar button { background: transparent; border: none; border-radius: 8px; color: #b8b8c2; box-shadow: none; }
+.sidebar button:hover { background: #2c2c34; color: #fff; }
 label.suspend-hint { color: #777; font-family: system-ui; }
 ";
     let provider = gtk::CssProvider::new();

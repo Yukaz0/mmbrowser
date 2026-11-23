@@ -9,7 +9,7 @@ use crate::lifecycle::suspend;
 use crate::sanitize::{attach_error_handlers, normalize_url_input};
 use crate::scheduler;
 use crate::snapshot::is_safe_snapshot_path;
-use crate::tabs::{reindex_page_to_id, Tab};
+use crate::tabs::Tab;
 use crate::ui::{now_ms, wire_history};
 
 pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
@@ -76,10 +76,9 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
         });
     }
 
-    let page_num = app.notebook.append_page(&stack, Some(&label));
+    let page_num = crate::sidebar::append_tab(app, &stack, &label, id);
     stack.show_all();
     label.show();
-    app.page_to_id.borrow_mut().insert(page_num, id);
     app.tabs.borrow_mut().insert(
         id,
         Tab {
@@ -94,6 +93,7 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
         },
     );
     app.notebook.set_current_page(Some(page_num));
+    app.sidebar.select(page_num);
     *app.focused.borrow_mut() = Some(id);
     app.store.borrow_mut().touch_focus(id, now).ok();
     let is_pinned = app
@@ -118,9 +118,7 @@ pub fn close_tab(app: &Rc<BrowserApp>, id: i64) {
         .find(|(_, v)| **v == id)
         .map(|(p, _)| *p);
     if let Some(page) = page {
-        let pos = app.notebook.page_num(&tab.stack).unwrap_or(page);
-        app.notebook.remove_page(Some(pos));
-        reindex_page_to_id(&mut app.page_to_id.borrow_mut(), page);
+        crate::sidebar::remove_tab(app, &tab.stack, page);
     }
     if let Some(view) = &tab.view {
         tab.alive.set(false);

@@ -88,8 +88,7 @@ pub(crate) fn restore_tabs(app: &crate::app::BrowserApp) -> usize {
         stack.add_named(&crate::snapshot::snapshot_pane(&snap), "sus");
         stack.set_visible_child_name("sus");
 
-        let page_num = app.notebook.append_page(&stack, Some(&label));
-        app.page_to_id.borrow_mut().insert(page_num, row.id);
+        crate::sidebar::append_tab(app, &stack, &label, row.id);
         app.tabs.borrow_mut().insert(
             row.id,
             Tab {
@@ -113,6 +112,7 @@ pub(crate) fn restore_tabs(app: &crate::app::BrowserApp) -> usize {
         n += 1;
     }
     app.notebook.set_current_page(None);
+    app.sidebar.list.unselect_all();
     n
 }
 

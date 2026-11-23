@@ -19,6 +19,7 @@ pub(crate) use crate::ui::resolve_data_dir;
 pub struct BrowserApp {
     pub(crate) window: gtk::Window,
     pub(crate) notebook: gtk::Notebook,
+    pub(crate) sidebar: crate::sidebar::Sidebar,
     pub(crate) store: Rc<RefCell<Store>>,
     pub(crate) cfg: scheduler::SchedCfg,
     pub(crate) snap_dir: PathBuf,
@@ -58,6 +59,7 @@ impl BrowserApp {
         let app = Rc::new(Self {
             window: ui.window,
             notebook: ui.notebook,
+            sidebar: ui.sidebar,
             store: Rc::new(RefCell::new(store)),
             cfg,
             snap_dir,
@@ -188,7 +190,8 @@ impl BrowserApp {
                 self.btn_burger.clicked();
             }
             KeyAction::ToggleSidebar => {
-                self.notebook.set_show_tabs(!self.notebook.shows_tabs());
+                let root = &self.sidebar.root;
+                root.set_visible(!gtk::prelude::WidgetExt::is_visible(root));
             }
             KeyAction::PinTab => {
                 self.btn_pin.set_active(!self.btn_pin.is_active());

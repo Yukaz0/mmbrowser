@@ -4,6 +4,7 @@ use webkit2gtk::glib;
 pub struct UiWidgets {
     pub window: gtk::Window,
     pub notebook: gtk::Notebook,
+    pub sidebar: crate::sidebar::Sidebar,
     pub url_bar: gtk::Entry,
     pub url_completion: (gtk::ListStore, gtk::EntryCompletion),
     pub url_entry: gtk::Entry,
@@ -66,11 +67,16 @@ pub fn build_ui() -> UiWidgets {
 
     let notebook = gtk::Notebook::new();
     notebook.set_scrollable(true);
-    // 6.0 Zen-style: vertical tab strip on the left (Alt+B toggles it).
-    notebook.set_tab_pos(gtk::PositionType::Left);
+    // 6.1: tabs live in the sidebar; the notebook is only the page container.
+    notebook.set_show_tabs(false);
+    notebook.set_show_border(false);
+    let sidebar = crate::sidebar::Sidebar::build();
+    let content = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    content.pack_start(&sidebar.root, false, false, 0);
+    content.pack_start(&notebook, true, true, 0);
 
     let overlay = gtk::Overlay::new();
-    overlay.add(&notebook);
+    overlay.add(&content);
     let url_bar = gtk::Entry::new();
     url_bar.set_placeholder_text(Some("search history or type a URL"));
     url_bar.set_no_show_all(true);
@@ -95,6 +101,7 @@ pub fn build_ui() -> UiWidgets {
     UiWidgets {
         window,
         notebook,
+        sidebar,
         url_bar,
         url_completion: (url_completion_model, url_completion),
         url_entry,
