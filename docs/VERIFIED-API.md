@@ -21,6 +21,8 @@ with the given commands if system packages were upgraded.
 | `WebKitWebView::decide-policy` + `WebKitNavigationPolicyDecision` | webkit/WebKitWebView.h:270, webkit/WebKitNavigationPolicyDecision.h | intercept target=_blank, new windows, intents, external schemes |
 | `WebKitWebView::create` | webkit/WebKitWebView.h:260 | handle window.open/new window popup requests safely |
 | `WebKitNetworkError` / `WebKitPolicyError` | webkit/WebKitError.h:45,73 | handle Cancelled (302), PolicyChange (102), CannotShowUri (101) |
+| `webkit_web_view_is_playing_audio()` | webkit/WebKitWebView.h:399 | detect active audio output in view |
+| `WebKitWebView::notify::is-playing-audio` (`connect_is_playing_audio_notify`) | webkit2gtk-2.0 auto/web_view.rs | signal callback on audio start/stop |
 
 ## APIs that DO NOT EXIST (hallucination traps — never call these)
 

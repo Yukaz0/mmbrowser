@@ -11,11 +11,10 @@ use webkit2gtk::{glib, WebViewExt};
 use crate::capture::with_timeout;
 pub(crate) use crate::keymap::{map_key, KeyAction};
 use crate::scheduler;
-use crate::snapshot::snapshot_pane;
 use crate::store::{Store, StoreError};
-use crate::tabs::{row_url_display, Tab};
+use crate::tabs::Tab;
+use crate::ui::install_dark_theme;
 pub(crate) use crate::ui::resolve_data_dir;
-use crate::ui::{install_dark_theme, now_ms};
 
 pub struct BrowserApp {
     pub(crate) window: gtk::Window,
@@ -40,6 +39,7 @@ pub struct BrowserApp {
     pub(crate) data_saver: Rc<std::cell::Cell<bool>>,
     pub(crate) in_flight: RefCell<scheduler::InFlightGuard>,
     pub(crate) download_dir: PathBuf,
+    pub(crate) config: crate::config::Config,
 }
 
 impl BrowserApp {
@@ -78,6 +78,7 @@ impl BrowserApp {
             data_saver,
             in_flight: RefCell::new(scheduler::InFlightGuard::new()),
             download_dir: crate::download::resolve_download_dir(file_cfg.download_dir.as_deref()),
+            config: file_cfg.clone(),
         });
         install_dark_theme();
         crate::download::connect_downloads(&app);
@@ -88,7 +89,7 @@ impl BrowserApp {
             .borrow_mut()
             .ensure_pinned_defaults()
             .unwrap_or_else(|e| eprintln!("[store] pinned defaults: {e}"));
-        let restored = app.restore_tabs();
+        let restored = crate::tabs::restore_tabs(&app);
         if restored > 0 {
             eprintln!("[app] restored {restored} tabs as suspended snapshots");
         }
@@ -96,53 +97,19 @@ impl BrowserApp {
         Ok(app)
     }
 
-    fn restore_tabs(&self) -> usize {
-        let rows = match self.store.borrow().all() {
-            Ok(r) => r,
-            Err(_) => return 0,
-        };
-        let mut n = 0;
-        for row in rows {
-            if self.tabs.borrow().contains_key(&row.id) {
-                continue;
-            }
-            let label_text = match &row.title {
-                Some(t) if !t.is_empty() => format!("~{t}"),
-                _ => format!("~{}", row_url_display(&row.url)),
-            };
-            let label = gtk::Label::new(Some(&label_text));
-            let stack = gtk::Stack::new();
-            stack.set_vexpand(true);
-            stack.set_hexpand(true);
-            let snap = row.snapshot_path.map(PathBuf::from).unwrap_or_default();
-            stack.add_named(&snapshot_pane(&snap), "sus");
-            stack.set_visible_child_name("sus");
-
-            let page_num = self.notebook.append_page(&stack, Some(&label));
-            self.page_to_id.borrow_mut().insert(page_num, row.id);
-            self.tabs.borrow_mut().insert(
-                row.id,
-                Tab {
-                    url: row.url.clone(),
-                    stack,
-                    view: None,
-                    label,
-                    state: scheduler::TabState::Sus,
-                    alive: Rc::new(std::cell::Cell::new(false)),
-                    pending_scroll: Rc::new(std::cell::Cell::new(0)),
-                },
-            );
-            if row.live {
-                let now = now_ms();
-                self.store
-                    .borrow_mut()
-                    .mark_suspended(row.id, row.scroll_y, None, now)
-                    .ok();
-            }
-            n += 1;
+    pub fn is_mem_backpressure(&self) -> bool {
+        let threshold_kb = self.config.mem_backpressure_threshold_kb();
+        if threshold_kb == 0 {
+            return false;
         }
-        self.notebook.set_current_page(None);
-        n
+        let avail_kb = crate::procstat::mem_available_kb();
+        avail_kb > 0 && avail_kb < threshold_kb
+    }
+
+    pub fn sched_cfg(&self) -> scheduler::SchedCfg {
+        let mut cfg = self.cfg;
+        cfg.aggressive = self.is_mem_backpressure();
+        cfg
     }
 
     pub fn has_tabs(&self) -> bool {
@@ -281,6 +248,7 @@ impl BrowserApp {
                     keep,
                     Some(*id) == *self.focused.borrow(),
                     last,
+                    t.media_playing.get(),
                 )
             })
             .collect()

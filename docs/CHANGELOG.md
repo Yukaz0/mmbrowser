@@ -1,5 +1,55 @@
 # CHANGELOG — mmbrowser
 
+## Phase 5.5 — xdg-portal file picker (2026-11-23)
+
+- `main.rs` sets `GTK_USE_PORTAL=1` before `gtk::init` (unless already set) so
+  WebKit's `<input type=file>` chooser goes through xdg-desktop-portal on
+  Hyprland/Wayland instead of an in-process GTK dialog.
+
+## Phase 5.3 — Form-field snapshot & store modularization (2026-10-13)
+
+- Implemented non-sensitive form input capture (`capture_form_fields`) and restoration
+  (`restore_form_fields`) in `capture.rs`.
+- Enforced strict security invariants: `input[type="password"]`, `input[type="hidden"]`,
+  `input[type="file"]`, and fields with `autocomplete` containing `password`, `cc-`, or
+  `credit-card` are **NEVER captured or restored**.
+- Added SQLite schema migration `"5.3 tabs.form_data"`, storing serialized field data in
+  `state.db` under protected `$XDG_DATA_HOME/mmbrowser` (permissions mode 0700).
+- Restored captured form fields on tab resume (`LoadEvent::Finished`) and immediately
+  cleared persisted form data from SQLite.
+- Modularized `store.rs` by extracting `store_pinned.rs` and `store_history.rs`, bringing
+  100% of all 26 source files in `crates/mmbrowser/src/` into strict compliance with
+  D7 (<= 250 pure LOC).
+
+## Phase 5.2 — Media keep-alive guard (2026-10-13)
+
+- Implemented media playback detection combining native WebKit `is_playing_audio()`
+  notification and DOM JavaScript probe (`probe_media_playing`) for `<video>` and
+  `<audio>` elements.
+- Added `media_playing` state tracking to `Tab` (`tabs.rs`) and `TabMeta` (`scheduler.rs`).
+- Enforced invariant I4 in `scheduler.rs`: tabs with active audio/video playback are
+  never auto-suspended by idle timeout, cap enforcement, or memory backpressure.
+- Wired `connect_is_playing_audio_notify` in `capture.rs` and periodic DOM media probe
+  in `lifecycle::tick`.
+- All modules verified within strict D7 limit (<= 250 pure LOC).
+
+## Phase 5.1 — Memory backpressure & adaptive scheduler tick (2026-10-13)
+
+- Added `/proc/meminfo` `MemAvailable` reader in `procstat.rs` with
+  `MM_SIMULATE_MEM_AVAILABLE_KB` override for deterministic testing.
+- Added `mem_backpressure_mb` setting in `config.toml` (default: 1500 MB / 1.5 GB;
+  0 disables).
+- Implemented aggressive scheduler eviction in `scheduler.rs`: when system memory
+  is below the threshold, all unfocused, non-keep-alive tabs are evicted immediately
+  in LRU order while strictly preserving invariant I2 (keep-alive) and I3 (focused tab).
+- Clamped admission live tab cap to 1 during memory backpressure to prevent memory
+  exhaustion when opening or resuming tabs.
+- Added adaptive scheduler tick in `signals.rs`: increases evaluation frequency
+  from 5s to 2s under backpressure, then smoothly returns to 5s once memory
+  pressure clears.
+- Modularized `restore_tabs` from `app.rs` into `tabs.rs` to keep all modified
+  modules strictly <= 250 pure LOC per D7.
+
 ## Phase 5.0 — Homepage and browser menu (2026-09-18)
 
 - Added `about:home` as the default new-tab page. It renders a self-contained,

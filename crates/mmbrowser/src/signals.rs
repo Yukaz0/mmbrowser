@@ -60,12 +60,19 @@ pub fn connect_signals(app: &Rc<BrowserApp>) {
         });
     }
 
-    let me = Rc::clone(app);
-    glib::timeout_add_local(Duration::from_secs(5), move || {
-        crate::lifecycle::tick(&me);
-        glib::ControlFlow::Continue
-    });
-
+    fn schedule_tick(app: &Rc<BrowserApp>) {
+        let me = Rc::clone(app);
+        let interval = if me.is_mem_backpressure() {
+            Duration::from_secs(2)
+        } else {
+            Duration::from_secs(5)
+        };
+        glib::timeout_add_local_once(interval, move || {
+            crate::lifecycle::tick(&me);
+            schedule_tick(&me);
+        });
+    }
+    schedule_tick(app);
     let me = Rc::clone(app);
     app.window.connect_key_press_event(move |_, ev| {
         let Some(action) = map_key(*ev.keyval(), ev.state().bits()) else {
@@ -240,4 +247,5 @@ pub fn configure_web_view(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
         }
     }
     wire_policy_decision(app, view);
+    crate::capture::wire_media_signals(app, view);
 }

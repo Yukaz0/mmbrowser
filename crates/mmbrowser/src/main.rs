@@ -23,6 +23,8 @@ pub mod scheduler;
 pub mod signals;
 pub mod snapshot;
 pub mod store;
+pub mod store_history;
+pub mod store_pinned;
 pub mod tabs;
 pub mod ui;
 pub mod urlbar;
@@ -109,6 +111,11 @@ fn main() {
         return;
     }
 
+    // WebKit's file chooser is a GtkFileChooserNative; GTK3 only routes it through
+    // xdg-desktop-portal when this is set. Respect an explicit user override.
+    if std::env::var_os("GTK_USE_PORTAL").is_none() {
+        std::env::set_var("GTK_USE_PORTAL", "1");
+    }
     gtk::init().expect("gtk init");
     {
         let v = webkit2gtk::WebView::new();

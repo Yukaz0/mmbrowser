@@ -3,13 +3,14 @@ use crate::scheduler::{self, InFlightGuard, SchedCfg, TabMeta, TabState};
 #[test]
 fn cap_admission_evicts_lru_and_protects_loading() {
     let metas = vec![
-        TabMeta::new(1, TabState::Loading, false, false, 100),
-        TabMeta::new(2, TabState::Live, false, true, 200),
-        TabMeta::new(3, TabState::Live, false, false, 300),
+        TabMeta::new(1, TabState::Loading, false, false, 100, false),
+        TabMeta::new(2, TabState::Live, false, true, 200, false),
+        TabMeta::new(3, TabState::Live, false, false, 300, false),
     ];
     let cfg = SchedCfg {
         suspend_after_ms: 90_000,
         max_live: 2,
+        aggressive: false,
     };
     let evictions = scheduler::decide_admission(&metas, None, &cfg);
     assert_eq!(evictions, vec![scheduler::Cmd::Suspend(3)]);
@@ -18,12 +19,13 @@ fn cap_admission_evicts_lru_and_protects_loading() {
 #[test]
 fn keep_alive_protection_busts_cap_when_all_pinned() {
     let metas = vec![
-        TabMeta::new(1, TabState::Live, true, false, 100),
-        TabMeta::new(2, TabState::Live, true, true, 200),
+        TabMeta::new(1, TabState::Live, true, false, 100, false),
+        TabMeta::new(2, TabState::Live, true, true, 200, false),
     ];
     let cfg = SchedCfg {
         suspend_after_ms: 90_000,
         max_live: 1,
+        aggressive: false,
     };
     let evictions = scheduler::decide_admission(&metas, None, &cfg);
     assert_eq!(evictions, vec![]);

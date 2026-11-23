@@ -45,6 +45,124 @@ pub(crate) fn parse_title(s: &str) -> String {
     String::new()
 }
 
+/// Script evaluated in DOM to detect playing video or audio elements.
+pub(crate) const MEDIA_PROBE_JS: &str = "(() => { \
+    const els = document.querySelectorAll('video, audio'); \
+    for (const el of els) { \
+        if (!el.paused && !el.ended && el.readyState > 2 && !el.muted && el.volume > 0) return true; \
+    } \
+    return false; \
+})()";
+
+/// Probe whether active audio or video element is playing in the view.
+/// First checks native WebKit `is_playing_audio()`; if false, evaluates DOM JS probe.
+pub(crate) async fn probe_media_playing(view: &webkit2gtk::WebView) -> bool {
+    if view.is_playing_audio() {
+        return true;
+    }
+    let fut = view.evaluate_javascript_future(MEDIA_PROBE_JS, None, None);
+    let res = with_timeout(fut, Duration::from_millis(500)).await;
+    match res {
+        Some(Ok(val)) => val.to_boolean(),
+        _ => false,
+    }
+}
+
+/// Wire GObject property notification for WebKit is-playing-audio.
+pub(crate) fn wire_media_signals(
+    app: &std::rc::Rc<crate::app::BrowserApp>,
+    view: &webkit2gtk::WebView,
+) {
+    let me = std::rc::Rc::clone(app);
+    view.connect_is_playing_audio_notify(move |v| {
+        let playing = v.is_playing_audio();
+        let tabs = me.tabs.borrow();
+        for tab in tabs.values() {
+            if tab.view.as_ref() == Some(v) {
+                tab.media_playing.set(playing);
+                break;
+            }
+        }
+    });
+}
+
+/// Script evaluated in DOM to capture non-sensitive form input values.
+/// SECURITY INVARIANT: input[type="password"], input[type="hidden"],
+/// credit card, and password autocomplete fields are NEVER captured.
+pub(crate) const FORM_CAPTURE_JS: &str = "(() => { \
+    const out = []; \
+    const els = document.querySelectorAll('input:not([type=\"password\"]):not([type=\"hidden\"]):not([type=\"file\"]):not([type=\"submit\"]):not([type=\"button\"]):not([type=\"reset\"]), textarea'); \
+    for (const el of els) { \
+        const ac = (el.getAttribute('autocomplete') || '').toLowerCase(); \
+        if (ac === 'off' || ac.includes('password') || ac.includes('cc-') || ac.includes('credit-card') || ac.includes('one-time-code')) continue; \
+        const id = el.id || ''; \
+        const n = el.name || ''; \
+        if (!id && !n) continue; \
+        if (/pass|pwd|card|cc|cvv|cvc|ssn|otp|pin|secret|token/i.test(id + ' ' + n)) continue; \
+        if (el.type === 'checkbox' || el.type === 'radio') { \
+            out.push({ id, n, v: el.checked ? 'true' : 'false', t: el.type }); \
+        } else if (el.value) { \
+            const v = el.value.slice(0, 10240); \
+            out.push({ id, n, v, t: el.tagName.toLowerCase() }); \
+        } \
+    } \
+    return JSON.stringify(out); \
+})()";
+
+/// Build JavaScript to restore form values from saved JSON data.
+/// Strictly re-checks that targets are never password or hidden inputs.
+pub(crate) fn form_restore_script(json: &str) -> String {
+    format!(
+        "((data) => {{ \
+            try {{ \
+                for (const item of data) {{ \
+                    try {{ \
+                        let el = item.id ? document.getElementById(item.id) : null; \
+                        if (!el && item.n) el = document.querySelector('[name=\"' + CSS.escape(item.n) + '\"]'); \
+                        if (!el || ['password', 'hidden', 'file'].includes(el.type)) continue; \
+                        if (item.t === 'checkbox' || item.t === 'radio') {{ \
+                            el.checked = item.v === 'true'; \
+                        }} else {{ \
+                            el.value = item.v; \
+                        }} \
+                        el.dispatchEvent(new Event('input', {{ bubbles: true }})); \
+                        el.dispatchEvent(new Event('change', {{ bubbles: true }})); \
+                    }} catch (_) {{}} \
+                }} \
+            }} catch (_) {{}} \
+        }})({})",
+        json
+    )
+}
+
+/// Capture non-sensitive form fields from a WebView, with 1s timeout.
+pub(crate) async fn capture_form_fields(view: &webkit2gtk::WebView) -> Option<String> {
+    let fut = view.evaluate_javascript_future(FORM_CAPTURE_JS, None, None);
+    let res = with_timeout(fut, Duration::from_secs(1)).await;
+    let val = res?.ok()?;
+    let s = val.to_str().to_string();
+    if s == "[]" || s.is_empty() {
+        None
+    } else {
+        Some(s)
+    }
+}
+
+/// Restore form fields in a WebView.
+pub(crate) fn restore_form_fields(view: &webkit2gtk::WebView, json: &str) {
+    if json.is_empty() || json == "[]" {
+        return;
+    }
+    let script = form_restore_script(json);
+    view.evaluate_javascript(
+        &script,
+        None,
+        None,
+        webkit2gtk::gio::Cancellable::NONE,
+        |_| {},
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -60,5 +178,35 @@ mod tests {
     fn parse_title_extracts_string() {
         assert_eq!(parse_title("{\"y\":100,\"t\":\"My Title\"}"), "My Title");
         assert_eq!(parse_title("{\"y\":100}"), "");
+    }
+
+    #[test]
+    fn media_probe_script_syntax_valid() {
+        assert!(MEDIA_PROBE_JS.contains("querySelectorAll"));
+        assert!(MEDIA_PROBE_JS.contains("!el.paused"));
+    }
+
+    #[test]
+    fn form_capture_js_security_invariants() {
+        assert!(FORM_CAPTURE_JS.contains(":not([type=\"password\"])"));
+        assert!(FORM_CAPTURE_JS.contains(":not([type=\"hidden\"])"));
+        assert!(FORM_CAPTURE_JS.contains("ac.includes('password')"));
+        assert!(FORM_CAPTURE_JS.contains("ac.includes('cc-')"));
+    }
+
+    #[test]
+    fn form_restore_script_security_and_syntax() {
+        let script =
+            form_restore_script("[{\"id\":\"q\",\"n\":\"q\",\"v\":\"hello\",\"t\":\"input\"}]");
+        assert!(script.contains("['password', 'hidden', 'file'].includes(el.type)"));
+        assert!(script.contains("CSS.escape(item.n)"));
+        assert!(script.contains("dispatchEvent"));
+    }
+
+    #[test]
+    fn form_capture_script_skips_sensitive_fields() {
+        assert!(FORM_CAPTURE_JS.contains("ac === 'off'"));
+        assert!(FORM_CAPTURE_JS.contains("one-time-code"));
+        assert!(FORM_CAPTURE_JS.contains("cvv"));
     }
 }

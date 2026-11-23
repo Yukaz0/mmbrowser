@@ -74,6 +74,11 @@ dashboards); Servo v0.0.1 (Oct 2025) is promising but too young for daily
 compatibility. From-scratch engine: multi-year, rejected outright.
 **Revisit trigger:** Servo reaches v0.5+ with WebKit-parity on our top-20
 site list → benchmark, then decide.
+**Revisit 2026-11-23 (ROADMAP 5.4):** Servo 0.8.0 benchmarked on 12 sites,
+one page each: mean PSS 630 MB vs WebKitGTK 419 MB; Servo failed YouTube
+(`SendRequest`) and hit Cloudflare on StackOverflow. Servo has no suspend
+policy to exploit our scheduler. Decision: keep WebKitGTK. Re-run
+`scripts/bench_servo.sh` at the next Servo release.
 
 ## D0 — Project exists to fix ONE measurable failure of Brave
 **Goal metric:** 10 tabs open, ≤5 active at once → total browser RSS

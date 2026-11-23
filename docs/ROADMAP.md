@@ -221,13 +221,47 @@ building anything else.
   memory figures. The HeaderBar menu provides shortcuts, session export, data
   saver, pin-current-site, and homepage navigation. Verify: `cargo test`,
   `cargo clippy -- -D warnings`, then manual GTK/WebKit smoke.
-- [ ] 5.1 Memory backpressure: MemAvailable < 1.5GB → aggressive tick.
-- [ ] 5.2 Audio/video playing = never auto-suspend (detect via JS probe).
-- [ ] 5.3 Form-field snapshot (text inputs survive reload) — capture.js
+- [x] 5.1 Memory backpressure: MemAvailable < 1.5GB → aggressive tick. DONE
+      2026-10-13 — /proc/meminfo reader with MM_SIMULATE_MEM_AVAILABLE_KB test
+      override, mem_backpressure_mb config option (default 1500 MB), aggressive
+      scheduler eviction (zero idle delay for background tabs, I2/I3 preserved,
+      max_live=1 admission cap), and adaptive 2s/5s GLib tick interval.
+      Verified: cargo test (84/84 green), verify.sh ALL PASSED, simulated low
+      memory triggers [backpressure] aggressive tick.
+- [x] 5.2 Audio/video playing = never auto-suspend (detect via JS probe). DONE
+      2026-10-13 — WebKit is_playing_audio() GObject notify + DOM <video>/<audio>
+      JS probe (probe_media_playing), media_playing flag on Tab and TabMeta,
+      invariant I4 protection in scheduler decide and decide_admission against
+      idle timeout, cap eviction, and memory backpressure. Verified: cargo test
+      (88/88 green), verify.sh ALL PASSED.
+- [x] 5.3 Form-field snapshot (text inputs survive reload) — capture.js
       extension; security review: values stored plaintext in $XDG_DATA_HOME
-      → chmod 700, document, consider secret-service later.
-- [ ] 5.4 Servo benchmark comparison (DECISIONS D1 revisit trigger).
-- [ ] 5.5 Wayland/xdg-portal file picker check under Hyprland.
+      → chmod 700, document, consider secret-service later. DONE 2026-10-13 —
+      FORM_CAPTURE_JS captures non-sensitive text/textarea inputs with strict
+      exclusion of passwords, hidden fields, files, and credit card/password
+      autocomplete; stored in state.db via migration 5.3 tabs.form_data (0700
+      dir perms); restored on resume LoadEvent::Finished and cleared immediately.
+      Modularized store.rs (store_pinned.rs + store_history.rs) ensuring 100%
+      of codebase files pass D7 (<= 250 pure LOC). Verified: cargo test (91/91
+      green), verify.sh ALL PASSED.
+- [x] 5.4 Servo benchmark comparison (DECISIONS D1 revisit trigger). DONE
+      2026-11-23 — `scripts/bench_servo.sh`: 12 sites, one page per run, 20 s
+      settle, servoshell 0.8.0 (windowed) vs mmbrowser release (WebKitGTK), PSS
+      via mem_probe tree. Mean PSS: servo 630 MB vs webkit 419 MB (n=12, one
+      run each). Servo used less PSS on 1/12 sites (detik 827 vs 1319); on
+      kompas Servo was far higher (1639 vs 638). Servo render check (headless screenshot, 4 viewed): github and
+      tokopedia render; youtube "client error (SendRequest)"; stackoverflow
+      stuck on Cloudflare check. Raw: `/tmp/mmb-bench-servo/mem.tsv`.
+      Not measured: multi-tab, WebKit render parity, repeated runs/variance.
+      Decision: keep WebKitGTK (D1 unchanged).
+- [x] 5.5 Wayland/xdg-portal file picker check under Hyprland. DONE 2026-11-23 —
+      WebKit uses GtkFileChooserNative, which GTK3 routes via xdg-desktop-portal
+      only with GTK_USE_PORTAL=1; main.rs now sets it (user override respected).
+      Lab (isolated XDG_DATA_HOME, <input type=file>, keys via hyprctl
+      send_shortcut): with fix -> DBus `org.freedesktop.portal.FileChooser
+      member=OpenFile` seen, window class `xdg-desktop-portal-gtk` "Select File";
+      control GTK_USE_PORTAL=0 -> 0 OpenFile calls, dialog window class
+      `mmbrowser` (in-process). Picking a file/upload not exercised.
 
 ## Explicit non-goals (v1)
 

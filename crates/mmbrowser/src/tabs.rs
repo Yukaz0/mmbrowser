@@ -17,6 +17,8 @@ pub(crate) struct Tab {
     /// with the view's load hook (set at resume; zeroed on fresh navigation
     /// and after one use — see resume() and wire_history()).
     pub(crate) pending_scroll: Rc<Cell<i64>>,
+    /// 5.2: True when active audio or video element is playing in this tab.
+    pub(crate) media_playing: Rc<Cell<bool>>,
 }
 
 pub(crate) fn row_url_display(url: &str) -> String {
@@ -48,6 +50,59 @@ pub(crate) fn reindex_page_to_id(mapping: &mut HashMap<u32, i64>, removed_page: 
         }
     }
     *mapping = updated;
+}
+pub(crate) fn restore_tabs(app: &crate::app::BrowserApp) -> usize {
+    use gtk::prelude::*;
+    let rows = match app.store.borrow().all() {
+        Ok(r) => r,
+        Err(_) => return 0,
+    };
+    let mut n = 0;
+    for row in rows {
+        if app.tabs.borrow().contains_key(&row.id) {
+            continue;
+        }
+        let label_text = match &row.title {
+            Some(t) if !t.is_empty() => format!("~{t}"),
+            _ => format!("~{}", row_url_display(&row.url)),
+        };
+        let label = gtk::Label::new(Some(&label_text));
+        let stack = gtk::Stack::new();
+        stack.set_vexpand(true);
+        stack.set_hexpand(true);
+        let snap = row
+            .snapshot_path
+            .map(std::path::PathBuf::from)
+            .unwrap_or_default();
+        stack.add_named(&crate::snapshot::snapshot_pane(&snap), "sus");
+        stack.set_visible_child_name("sus");
+
+        let page_num = app.notebook.append_page(&stack, Some(&label));
+        app.page_to_id.borrow_mut().insert(page_num, row.id);
+        app.tabs.borrow_mut().insert(
+            row.id,
+            Tab {
+                url: row.url.clone(),
+                stack,
+                view: None,
+                label,
+                state: scheduler::TabState::Sus,
+                alive: Rc::new(Cell::new(false)),
+                pending_scroll: Rc::new(Cell::new(0)),
+                media_playing: Rc::new(Cell::new(false)),
+            },
+        );
+        if row.live {
+            let now = crate::ui::now_ms();
+            app.store
+                .borrow_mut()
+                .mark_suspended(row.id, row.scroll_y, None, now, None)
+                .ok();
+        }
+        n += 1;
+    }
+    app.notebook.set_current_page(None);
+    n
 }
 
 pub(crate) fn tab_list_json(app: &crate::app::BrowserApp) -> String {

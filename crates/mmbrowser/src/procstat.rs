@@ -17,6 +17,16 @@ fn kb_field(file: &str, prefix: &str) -> u64 {
 pub fn rss_kb_self() -> u64 {
     kb_field("/proc/self/status", "VmRSS:")
 }
+/// Read MemAvailable from /proc/meminfo in KB.
+/// Supports MM_SIMULATE_MEM_AVAILABLE_KB environment override for deterministic testing.
+pub fn mem_available_kb() -> u64 {
+    if let Ok(sim) = std::env::var("MM_SIMULATE_MEM_AVAILABLE_KB") {
+        if let Ok(val) = sim.trim().parse::<u64>() {
+            return val;
+        }
+    }
+    kb_field("/proc/meminfo", "MemAvailable:")
+}
 
 /// (count, total_rss_kb, total_pss_kb) of live WebKit web processes.
 /// PSS splits shared pages fairly between sharers — honest marginal per-tab
@@ -57,4 +67,20 @@ pub fn report(tag: &str) {
         web_pss / 1024,
         rss_kb_self() / 1024
     );
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mem_available_kb_read_and_override() {
+        let real = mem_available_kb();
+        if std::path::Path::new("/proc/meminfo").exists() {
+            assert!(real > 0);
+        }
+        std::env::set_var("MM_SIMULATE_MEM_AVAILABLE_KB", "1048576");
+        let simulated = mem_available_kb();
+        std::env::remove_var("MM_SIMULATE_MEM_AVAILABLE_KB");
+        assert_eq!(simulated, 1048576);
+    }
 }

@@ -11,9 +11,34 @@ use crate::tabs::row_url_display;
 use crate::ui::{now_ms, wire_history};
 
 pub fn tick(app: &Rc<BrowserApp>) {
+    for tab in app.tabs.borrow().values() {
+        if let Some(view) = &tab.view {
+            if view.is_playing_audio() {
+                tab.media_playing.set(true);
+            } else if tab.state.is_live() {
+                let v = view.clone();
+                let m = Rc::clone(&tab.media_playing);
+                glib::MainContext::default().spawn_local(async move {
+                    let playing = crate::capture::probe_media_playing(&v).await;
+                    m.set(playing);
+                });
+            }
+        }
+    }
+
     let now = now_ms();
     let metas = app.collect_tab_metas();
-    let cmds = scheduler::decide(&metas, now, &app.cfg);
+    let sched_cfg = app.sched_cfg();
+    if sched_cfg.aggressive {
+        let avail_kb = procstat::mem_available_kb();
+        let thresh_kb = app.config.mem_backpressure_threshold_kb();
+        eprintln!(
+            "[backpressure] MemAvailable ({} MB) < threshold ({} MB) -> aggressive tick",
+            avail_kb / 1024,
+            thresh_kb / 1024
+        );
+    }
+    let cmds = scheduler::decide(&metas, now, &sched_cfg);
     for cmd in cmds {
         if let scheduler::Cmd::Suspend(id) = cmd {
             let me = Rc::clone(app);
@@ -42,6 +67,7 @@ pub async fn suspend(app: &Rc<BrowserApp>, id: i64) {
     let snap_path = app.snap_dir.join(format!("{id}.png"));
 
     let scroll_and_title = capture_scroll(&view).await;
+    let form_data = crate::capture::capture_form_fields(&view).await;
     let png = capture_snapshot(&view).await;
     if let Some(png) = &png {
         write_png(&snap_path, png);
@@ -54,7 +80,7 @@ pub async fn suspend(app: &Rc<BrowserApp>, id: i64) {
     let now = now_ms();
     let mut store = app.store.borrow_mut();
     store
-        .mark_suspended(id, scroll_y, title.as_deref(), now)
+        .mark_suspended(id, scroll_y, title.as_deref(), now, form_data.as_deref())
         .ok();
     store.set_snapshot(id, &snap_path.to_string_lossy()).ok();
     drop(store);
@@ -109,7 +135,7 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
         }
     }
     let metas = app.collect_tab_metas();
-    let evictions = scheduler::decide_admission(&metas, Some(id), &app.cfg);
+    let evictions = scheduler::decide_admission(&metas, Some(id), &app.sched_cfg());
     for cmd in evictions {
         if let scheduler::Cmd::Suspend(evict_id) = cmd {
             let me = Rc::clone(app);
@@ -134,6 +160,8 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
         )
     };
     let row = app.store.borrow().get(id).ok();
+    // take()n on the first Finished so values never replay on later navigations.
+    let saved_form = std::cell::RefCell::new(row.as_ref().and_then(|r| r.form_data.clone()));
     let (raw_url, scroll_y, zoom) =
         row.map(|r| (r.url, r.scroll_y, r.zoom))
             .unwrap_or((fallback_url, 0, 1.0));
@@ -172,10 +200,16 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
                 }
             }
             let y = pending.get();
-            if ev == LoadEvent::Finished && !has_fragment && y > 0 {
-                pending.set(0);
-                let js = format!("window.scrollTo(0, {y})");
-                v.evaluate_javascript(&js, None, None, gio::Cancellable::NONE, |_| {});
+            if ev == LoadEvent::Finished {
+                if let Some(data) = saved_form.borrow_mut().take() {
+                    crate::capture::restore_form_fields(&v, &data);
+                    app_rc.store.borrow_mut().clear_form_data(id).ok();
+                }
+                if !has_fragment && y > 0 {
+                    pending.set(0);
+                    let js = format!("window.scrollTo(0, {y})");
+                    v.evaluate_javascript(&js, None, None, gio::Cancellable::NONE, |_| {});
+                }
             }
         });
     }

@@ -75,6 +75,17 @@ context behind a 2s `futures_util::select` timeout (see `capture.rs` and
 `snapshot.rs`). The C entry points named in the sketch are the underlying
 calls, not a second code path.
 
+### Form Field Snapshot & Security Policy (Phase 5.3)
+Before destroying a view on suspend, non-sensitive text inputs and textareas are captured
+(`FORM_CAPTURE_JS`) with strict security invariants:
+- `input[type="password"]`, `input[type="hidden"]`, `input[type="file"]`, and inputs with
+  `autocomplete` containing `password`, `cc-`, or `credit-card` are **strictly excluded**.
+- Values are truncated at 10KB per field to avoid bloat.
+- Serialized JSON is stored in SQLite column `tabs.form_data` inside `$XDG_DATA_HOME/mmbrowser`
+  (mode 0700 permissions).
+- On resume, upon `LoadEvent::Finished`, `restore_form_fields` re-populates values, triggers
+  `input` and `change` events, and immediately clears `form_data` from SQLite.
+
 ### Resume path
 1. Swap SnapshotPane PNG in (instant, <16ms).
 2. `webkit_web_view_load_uri(saved_url)` on a fresh view.

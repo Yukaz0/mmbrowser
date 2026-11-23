@@ -42,6 +42,8 @@ pub struct TabMeta {
     pub keep_alive: bool,
     pub focused: bool,
     pub last_focus_ms: i64,
+    /// 5.2: True when active audio or video element is playing in this tab.
+    pub media_playing: bool,
 }
 
 impl TabMeta {
@@ -51,6 +53,7 @@ impl TabMeta {
         keep_alive: bool,
         focused: bool,
         last_focus_ms: i64,
+        media_playing: bool,
     ) -> Self {
         Self {
             id,
@@ -59,6 +62,7 @@ impl TabMeta {
             keep_alive,
             focused,
             last_focus_ms,
+            media_playing,
         }
     }
 }
@@ -107,6 +111,8 @@ pub struct SchedCfg {
     pub suspend_after_ms: i64,
     /// I1 budget.
     pub max_live: usize,
+    /// 5.1: If true (memory backpressure), aggressively evicts unfocused background tabs immediately.
+    pub aggressive: bool,
 }
 
 impl Default for SchedCfg {
@@ -114,6 +120,7 @@ impl Default for SchedCfg {
         Self {
             suspend_after_ms: 90_000,
             max_live: 5,
+            aggressive: false,
         }
     }
 }
@@ -140,15 +147,20 @@ pub fn decide_admission(tabs: &[TabMeta], incoming_id: Option<i64>, cfg: &SchedC
         current_live + 1
     };
 
-    if projected_live <= cfg.max_live {
+    let max_live = if cfg.aggressive { 1 } else { cfg.max_live };
+    if projected_live <= max_live {
         return Vec::new();
     }
 
-    let excess = projected_live - cfg.max_live;
+    let excess = projected_live - max_live;
     let mut candidates: Vec<TabMeta> = tabs
         .iter()
         .filter(|t| {
-            t.state == TabState::Live && !t.focused && !t.keep_alive && Some(t.id) != incoming_id
+            t.state == TabState::Live
+                && !t.focused
+                && !t.keep_alive
+                && !t.media_playing
+                && Some(t.id) != incoming_id
         })
         .copied()
         .collect();
@@ -169,29 +181,32 @@ pub fn evict_for_admission(tabs: &[TabMeta], cfg: &SchedCfg) -> Vec<Cmd> {
 /// UI that executes them one per tick degrades gracefully under load.
 pub fn decide(tabs: &[TabMeta], now_ms: i64, cfg: &SchedCfg) -> Vec<Cmd> {
     let mut doomed: Vec<TabMeta> = Vec::new();
-
-    // Pass 1 — idle timeout (I2, I3, Loading, Suspending guards here).
     for t in tabs
         .iter()
-        .filter(|t| t.state == TabState::Live && !t.focused && !t.keep_alive)
+        .filter(|t| t.state == TabState::Live && !t.focused && !t.keep_alive && !t.media_playing)
     {
         // Clock skew guard: last_focus in the future (suspend/resume across
         // hibernate, NTP jump) => elapsed treated as 0, never negative.
         let idle = now_ms.saturating_sub(t.last_focus_ms);
-        if idle >= cfg.suspend_after_ms {
+        if cfg.aggressive || idle >= cfg.suspend_after_ms {
             doomed.push(*t);
         }
     }
 
     // Pass 2 — cap enforcement (I1), LRU-first, among still-live tabs that
     // are neither focused nor keep-alive (I2/I3 precedence, see header).
+    let max_live = if cfg.aggressive { 1 } else { cfg.max_live };
     let live_after_timeout = tabs.iter().filter(|t| t.state.is_live()).count() - doomed.len();
-    if live_after_timeout > cfg.max_live {
-        let excess = live_after_timeout - cfg.max_live;
+    if live_after_timeout > max_live {
+        let excess = live_after_timeout - max_live;
         let mut rest: Vec<TabMeta> = tabs
             .iter()
             .filter(|t| {
-                t.state == TabState::Live && !t.focused && !t.keep_alive && !doomed.contains(t)
+                t.state == TabState::Live
+                    && !t.focused
+                    && !t.keep_alive
+                    && !t.media_playing
+                    && !doomed.contains(t)
             })
             .copied()
             .collect();
@@ -217,6 +232,27 @@ mod tests {
             keep_alive: keep,
             focused,
             last_focus_ms: last,
+            media_playing: false,
+        }
+    }
+
+    fn tab_media(
+        id: i64,
+        live: bool,
+        keep: bool,
+        focused: bool,
+        last: i64,
+        media: bool,
+    ) -> TabMeta {
+        let state = if live { TabState::Live } else { TabState::Sus };
+        TabMeta {
+            id,
+            live,
+            state,
+            keep_alive: keep,
+            focused,
+            last_focus_ms: last,
+            media_playing: media,
         }
     }
 
@@ -228,6 +264,7 @@ mod tests {
             keep_alive: keep,
             focused,
             last_focus_ms: last,
+            media_playing: false,
         }
     }
 
@@ -235,6 +272,15 @@ mod tests {
         SchedCfg {
             suspend_after_ms: after,
             max_live,
+            aggressive: false,
+        }
+    }
+
+    fn cfg_aggressive() -> SchedCfg {
+        SchedCfg {
+            suspend_after_ms: 90_000,
+            max_live: 5,
+            aggressive: true,
         }
     }
 
@@ -368,5 +414,58 @@ mod tests {
         assert_eq!(guard.try_start_suspend(1), Err(DuplicateSuspendError(1)));
         guard.finish_suspend(1);
         assert!(guard.try_start_suspend(1).is_ok());
+    }
+
+    #[test]
+    fn aggressive_evicts_all_unfocused_non_keepalive_tabs_immediately() {
+        let tabs = [
+            tab(1, true, false, false, 500),
+            tab(2, true, false, false, 200),
+            tab(3, true, true, false, 100),
+            tab(4, true, false, true, 300),
+        ];
+        let c = cfg_aggressive();
+        let got = suspended(&decide(&tabs, 501, &c));
+        assert_eq!(got, vec![2, 1]);
+    }
+
+    #[test]
+    fn aggressive_admission_clamps_to_single_live_tab() {
+        let tabs = [
+            tab(1, true, false, false, 100),
+            tab(2, false, false, false, 0),
+        ];
+        let c = cfg_aggressive();
+        let evictions = suspended(&decide_admission(&tabs, Some(2), &c));
+        assert_eq!(evictions, vec![1]);
+    }
+
+    #[test]
+    fn media_playing_tab_never_suspended_by_idle_timeout() {
+        let tabs = [tab_media(1, true, false, false, 0, true)];
+        assert!(decide(&tabs, 10_000_000, &cfg(90_000, 5)).is_empty());
+    }
+
+    #[test]
+    fn media_playing_tab_never_evicted_by_cap() {
+        let tabs = [
+            tab(10, true, false, true, 400),
+            tab_media(11, true, false, false, 100, true),
+            tab(12, true, false, false, 200),
+        ];
+        let got = suspended(&decide(&tabs, 500, &cfg(100_000, 2)));
+        assert_eq!(got, vec![12]);
+    }
+
+    #[test]
+    fn media_playing_tab_protected_during_backpressure() {
+        let tabs = [
+            tab(1, true, false, true, 300),
+            tab_media(2, true, false, false, 100, true),
+            tab(3, true, false, false, 200),
+        ];
+        let c = cfg_aggressive();
+        let got = suspended(&decide(&tabs, 500, &c));
+        assert_eq!(got, vec![3]);
     }
 }

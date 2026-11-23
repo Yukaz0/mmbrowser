@@ -37,6 +37,8 @@ pub struct TabRow {
     pub live: bool,
     /// 4.5: WebKit zoom level persisted per tab (1.0 = 100%).
     pub zoom: f64,
+    /// 5.3: Captured non-sensitive form input values as JSON string.
+    pub form_data: Option<String>,
 }
 
 const SCHEMA: &str = "
@@ -50,7 +52,8 @@ CREATE TABLE IF NOT EXISTS tabs (
   last_focus_ms INTEGER,
   created_ms INTEGER,
   suspended_ms INTEGER,
-  live INTEGER DEFAULT 0        -- restored as suspended; never persist live=1
+  live INTEGER DEFAULT 0,       -- restored as suspended; never persist live=1
+  form_data TEXT DEFAULT NULL
 );
 CREATE TABLE IF NOT EXISTS history (url TEXT, title TEXT, visited_ms INTEGER);
 CREATE TABLE IF NOT EXISTS pinned_sites (
@@ -79,21 +82,18 @@ const MIGRATIONS: &[(&str, &str)] = &[
           id INTEGER PRIMARY KEY, url TEXT NOT NULL, \
           label TEXT NOT NULL, sort_order INTEGER DEFAULT 0)",
     ),
+    (
+        "5.3 tabs.form_data",
+        "ALTER TABLE tabs ADD COLUMN form_data TEXT DEFAULT NULL",
+    ),
 ];
 
-/// One row of `pinned_sites` — homepage speed dial entry.
-#[derive(Debug, Clone, PartialEq)]
-pub struct PinnedSite {
-    pub id: i64,
-    pub url: String,
-    pub label: String,
-    pub sort_order: i64,
-}
+pub use crate::store_pinned::PinnedSite;
 
 /// Shared SELECT list for get()/all() — one place per row shape (4.5 zoom).
 const SELECT_TAB: &str = "id, url, title, scroll_y, snapshot_path, keep_alive, \
                           COALESCE(last_focus_ms,0), COALESCE(created_ms,0), \
-                          suspended_ms, live, zoom";
+                          suspended_ms, live, zoom, form_data";
 
 fn row_to_tab(r: &rusqlite::Row<'_>) -> rusqlite::Result<TabRow> {
     Ok(TabRow {
@@ -108,11 +108,12 @@ fn row_to_tab(r: &rusqlite::Row<'_>) -> rusqlite::Result<TabRow> {
         suspended_ms: r.get(8)?,
         live: r.get::<_, i64>(9)? != 0,
         zoom: r.get(10)?,
+        form_data: r.get(11)?,
     })
 }
 
 pub struct Store {
-    conn: Connection,
+    pub(crate) conn: Connection,
 }
 
 impl Store {
@@ -189,11 +190,12 @@ impl Store {
         scroll_y: i64,
         title: Option<&str>,
         now_ms: i64,
+        form_data: Option<&str>,
     ) -> Result<(), StoreError> {
         let n = self.conn.execute(
             "UPDATE tabs SET live=0, scroll_y=?2, title=COALESCE(?3,title),
-                    suspended_ms=?4 WHERE id=?1 AND live=1",
-            params![id, scroll_y, title, now_ms],
+                    suspended_ms=?4, form_data=?5 WHERE id=?1 AND live=1",
+            params![id, scroll_y, title, now_ms, form_data],
         )?;
         if n == 0 {
             return Err(self.check_exists(id, "suspend"));
@@ -201,12 +203,15 @@ impl Store {
         Ok(())
     }
 
-    /// Resume transition: live=1, clear suspended stamp. Snapshot stays on
-    /// disk until the new paint replaces it (SnapshotPane fade, §3 resume).
+    pub fn clear_form_data(&mut self, id: i64) -> Result<(), StoreError> {
+        self.conn
+            .execute("UPDATE tabs SET form_data=NULL WHERE id=?1", params![id])?;
+        Ok(())
+    }
+
     pub fn mark_live(&mut self, id: i64, now_ms: i64) -> Result<(), StoreError> {
         let n = self.conn.execute(
-            "UPDATE tabs SET live=1, suspended_ms=NULL, last_focus_ms=?2
-             WHERE id=?1 AND live=0",
+            "UPDATE tabs SET live=1, suspended_ms=NULL, last_focus_ms=?2 WHERE id=?1 AND live=0",
             params![id, now_ms],
         )?;
         if n == 0 {
@@ -231,8 +236,6 @@ impl Store {
         Ok(())
     }
 
-    /// Phase 4.5: persist the WebKit zoom level for a tab (restored on
-    /// resume; survives relaunch like every other row state).
     pub fn set_zoom(&mut self, id: i64, zoom: f64) -> Result<(), StoreError> {
         self.conn
             .execute("UPDATE tabs SET zoom=?2 WHERE id=?1", params![id, zoom])?;
@@ -276,58 +279,6 @@ impl Store {
         Ok(())
     }
 
-    pub fn record_history(
-        &mut self,
-        url: &str,
-        title: Option<&str>,
-        now_ms: i64,
-    ) -> Result<(), StoreError> {
-        self.conn.execute(
-            "INSERT INTO history(url, title, visited_ms) VALUES (?1, ?2, ?3)",
-            params![url, title, now_ms],
-        )?;
-        self.prune_history(MAX_HISTORY_ROWS)?;
-        Ok(())
-    }
-
-    /// Retain the most recent `max_rows` entries by visited_ms / rowid.
-    pub fn prune_history(&mut self, max_rows: usize) -> Result<usize, StoreError> {
-        let deleted = self.conn.execute(
-            "DELETE FROM history WHERE rowid NOT IN (\
-                 SELECT rowid FROM history ORDER BY visited_ms DESC, rowid DESC LIMIT ?1\
-             )",
-            params![max_rows as i64],
-        )?;
-        Ok(deleted)
-    }
-
-    /// Phase 3.3: newest-first history for the Ctrl+L typeahead model.
-    /// NULL titles sort last and read back as None (recently visited pages
-    /// are still loading their <title>). Rows are deduped only by lookback:
-    /// history is an append log, the completion model just shows recent.
-    pub fn recent_history(&self, limit: u32) -> Result<Vec<(String, Option<String>)>, StoreError> {
-        let mut stmt = self.conn.prepare_cached(
-            "SELECT url, title FROM history \
-             ORDER BY visited_ms DESC, rowid DESC LIMIT ?1",
-        )?;
-        let rows = stmt.query_map(params![limit], |r| {
-            Ok((r.get::<_, String>(0)?, r.get::<_, Option<String>>(1)?))
-        })?;
-        Ok(rows.collect::<Result<Vec<_>, _>>()?)
-    }
-
-    /// Phase 3.3: a live view's <title> arrives after record_history wrote
-    /// the URL row. Backfill the most recent title-less row for this URL.
-    pub fn set_history_title(&mut self, url: &str, title: &str) -> Result<(), StoreError> {
-        self.conn.execute(
-            "UPDATE history SET title=?2 WHERE rowid = (\
-                 SELECT rowid FROM history WHERE url=?1 AND title IS NULL \
-                 ORDER BY visited_ms DESC, rowid DESC LIMIT 1)",
-            params![url, title],
-        )?;
-        Ok(())
-    }
-
     /// Phase 3.3: navigate a tab to a new URL while suspended (Ctrl+L on a
     /// snapshot tab): the row URL is the thing resume() will load.
     pub fn set_url(&mut self, id: i64, url: &str) -> Result<(), StoreError> {
@@ -353,73 +304,6 @@ impl Store {
             // row exists but transition guard (live=1 / live=0) rejected it
             StoreError::BadTransition(what, id)
         }
-    }
-
-    // -------------------------------------------------------------------------
-    // Phase 5.0: Speed Dial (pinned_sites)
-    // -------------------------------------------------------------------------
-
-    /// Return all pinned sites ordered by sort_order, then id.
-    pub fn pinned_list(&self) -> Result<Vec<PinnedSite>, StoreError> {
-        let mut stmt = self.conn.prepare(
-            "SELECT id, url, label, sort_order FROM pinned_sites ORDER BY sort_order, id",
-        )?;
-        let rows = stmt.query_map([], |r| {
-            Ok(PinnedSite {
-                id: r.get(0)?,
-                url: r.get(1)?,
-                label: r.get(2)?,
-                sort_order: r.get(3)?,
-            })
-        })?;
-        Ok(rows.collect::<Result<Vec<_>, _>>()?)
-    }
-
-    pub fn pin_add(&mut self, url: &str, label: &str) -> Result<i64, StoreError> {
-        let existing: Option<i64> = self
-            .conn
-            .query_row(
-                "SELECT id FROM pinned_sites WHERE url = ?1",
-                params![url],
-                |r| r.get(0),
-            )
-            .optional()?;
-        if let Some(id) = existing {
-            self.conn.execute(
-                "UPDATE pinned_sites SET label = ?1 WHERE id = ?2",
-                params![label, id],
-            )?;
-            return Ok(id);
-        }
-        self.conn.execute(
-            "INSERT INTO pinned_sites(url, label) VALUES (?1, ?2)",
-            params![url, label],
-        )?;
-        Ok(self.conn.last_insert_rowid())
-    }
-
-    pub fn pin_remove(&mut self, id: i64) -> Result<(), StoreError> {
-        self.conn
-            .execute("DELETE FROM pinned_sites WHERE id=?1", params![id])?;
-        Ok(())
-    }
-
-    /// Seeds default speed dial entries when the table is empty (first run).
-    pub fn ensure_pinned_defaults(&mut self) -> Result<(), StoreError> {
-        let count: i64 = self
-            .conn
-            .query_row("SELECT COUNT(*) FROM pinned_sites", [], |r| r.get(0))?;
-        if count == 0 {
-            let defaults = [
-                ("https://github.com", "GitHub"),
-                ("https://youtube.com", "YouTube"),
-                ("https://docs.rs", "Docs.rs"),
-            ];
-            for (url, label) in defaults {
-                self.pin_add(url, label)?;
-            }
-        }
-        Ok(())
     }
 }
 
@@ -449,11 +333,22 @@ mod tests {
         let mut s = store();
         let id = s.insert("https://a.test", 1000).unwrap();
 
-        s.mark_suspended(id, 4200, Some("A page"), 5000).unwrap();
+        s.mark_suspended(
+            id,
+            4200,
+            Some("A page"),
+            5000,
+            Some("[{\"id\":\"q\",\"v\":\"test\"}]"),
+        )
+        .unwrap();
         let row = s.get(id).unwrap();
         assert!(!row.live);
         assert_eq!(row.scroll_y, 4200);
         assert_eq!(row.title.as_deref(), Some("A page"));
+        assert_eq!(
+            row.form_data.as_deref(),
+            Some("[{\"id\":\"q\",\"v\":\"test\"}]")
+        );
         assert_eq!(row.suspended_ms, Some(5000));
 
         s.mark_live(id, 9000).unwrap();
@@ -469,8 +364,8 @@ mod tests {
     fn double_suspend_is_invalid_transition() {
         let mut s = store();
         let id = s.insert("https://a.test", 1000).unwrap();
-        s.mark_suspended(id, 0, None, 2000).unwrap();
-        let err = s.mark_suspended(id, 0, None, 3000).unwrap_err();
+        s.mark_suspended(id, 0, None, 2000, None).unwrap();
+        let err = s.mark_suspended(id, 0, None, 3000, None).unwrap_err();
         assert!(format!("{err}").contains("invalid transition"), "{err}");
     }
 
@@ -478,7 +373,7 @@ mod tests {
     fn suspend_missing_row_is_not_found() {
         let mut s = store();
         assert!(matches!(
-            s.mark_suspended(999, 0, None, 1).unwrap_err(),
+            s.mark_suspended(999, 0, None, 1, None).unwrap_err(),
             StoreError::NotFound(999)
         ));
     }
@@ -588,7 +483,7 @@ mod tests {
             .unwrap();
         assert_eq!(mode, "wal");
         let id = s.insert("https://persist.test", 10).unwrap();
-        s.mark_suspended(id, 55, None, 20).unwrap();
+        s.mark_suspended(id, 55, None, 20, None).unwrap();
         drop(s);
         // reopen: suspended state survived the file round-trip
         let s2 = Store::open(&dir.join("state.db")).unwrap();
@@ -744,6 +639,34 @@ CREATE TABLE IF NOT EXISTS tabs (
         let s = Store::open(&db_file).unwrap();
         let list = s.pinned_list().unwrap();
         assert_eq!(list, vec![]);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn migration_adds_form_data_to_legacy_db() {
+        let dir = std::env::temp_dir().join(format!("mmb-form-mig-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let legacy = "
+            CREATE TABLE tabs (
+              id INTEGER PRIMARY KEY, url TEXT NOT NULL, title TEXT,
+              scroll_y INTEGER DEFAULT 0, snapshot_path TEXT,
+              keep_alive INTEGER DEFAULT 0, last_focus_ms INTEGER,
+              created_ms INTEGER, suspended_ms INTEGER, live INTEGER DEFAULT 0,
+              zoom REAL DEFAULT 1.0
+            );
+            INSERT INTO tabs(url, live, scroll_y) VALUES ('https://form.test', 0, 10);
+        ";
+        let db_path = dir.join("state.db");
+        {
+            let conn = rusqlite::Connection::open(&db_path).unwrap();
+            conn.execute_batch(legacy).unwrap();
+        }
+        let mut s = Store::open(&db_path).unwrap();
+        let tabs = s.all().unwrap();
+        assert_eq!(tabs.len(), 1);
+        assert_eq!(tabs[0].form_data, None);
+        s.clear_form_data(tabs[0].id).unwrap();
+        drop(s);
         std::fs::remove_dir_all(&dir).ok();
     }
 }

@@ -37,6 +37,9 @@ pub struct Config {
     /// 4.4: where downloads land. None = platform Downloads dir (dirs crate),
     /// overridable at runtime with MM_DOWNLOAD_DIR (labs/CI).
     pub download_dir: Option<String>,
+    /// 5.1: MemAvailable threshold in MB below which aggressive tick evicts background tabs.
+    /// Default: Some(1500) (1.5 GB). Setting 0 disables backpressure.
+    pub mem_backpressure_mb: Option<u64>,
 }
 
 impl Default for Config {
@@ -47,19 +50,20 @@ impl Default for Config {
             restore_mode: RestoreMode::Snapshots,
             adblock: true,
             download_dir: None,
+            mem_backpressure_mb: Some(1500),
         }
     }
 }
 
 /// Keys this build knows. Anything else in the file is reported and skipped.
-const KNOWN_KEYS: [&str; 5] = [
+const KNOWN_KEYS: [&str; 6] = [
     "max_live_tabs",
     "suspend_after_secs",
     "restore_mode",
     "adblock",
     "download_dir",
+    "mem_backpressure_mb",
 ];
-
 impl Config {
     /// Pure parse: TOML text -> (config, warnings). Never panics; every
     /// deviation from §6 becomes a warning and the default is kept.
@@ -151,6 +155,20 @@ impl Config {
                 ),
             },
         }
+        match table.get("mem_backpressure_mb") {
+            None => {}
+            Some(v) => match v.as_integer() {
+                Some(n) if n >= 0 => cfg.mem_backpressure_mb = Some(n as u64),
+                Some(n) => warn.push(format!(
+                    "mem_backpressure_mb = {n} is out of range (min 0); using {}",
+                    cfg.mem_backpressure_mb.unwrap_or(0)
+                )),
+                None => warn.push(format!(
+                    "mem_backpressure_mb must be an integer (MB); using {}",
+                    cfg.mem_backpressure_mb.unwrap_or(0)
+                )),
+            },
+        }
 
         (cfg, warn)
     }
@@ -182,6 +200,11 @@ impl Config {
             eprintln!("[config] {w}");
         }
         cfg
+    }
+
+    /// Threshold in KB for memory backpressure. Returns 0 if disabled.
+    pub fn mem_backpressure_threshold_kb(&self) -> u64 {
+        self.mem_backpressure_mb.unwrap_or(0).saturating_mul(1024)
     }
 }
 
@@ -245,8 +268,8 @@ pub fn apply_cli_overrides(
     let sched = crate::scheduler::SchedCfg {
         suspend_after_ms: suspend_after_secs * 1000,
         max_live: max_live_tabs,
+        aggressive: false,
     };
-
     (sched, warns)
 }
 
@@ -375,5 +398,31 @@ mod tests {
         assert_eq!(warns.len(), 2);
         assert_eq!(sched.max_live, cfg.max_live_tabs);
         assert_eq!(sched.suspend_after_ms, cfg.suspend_after_secs * 1000);
+    }
+
+    #[test]
+    fn mem_backpressure_parsed_and_defaulted() {
+        let (cfg, warn) = parse("mem_backpressure_mb = 2048\n");
+        assert!(warn.is_empty(), "{warn:?}");
+        assert_eq!(cfg.mem_backpressure_mb, Some(2048));
+        assert_eq!(cfg.mem_backpressure_threshold_kb(), 2048 * 1024);
+
+        // default: 1500 MB (1.5 GB)
+        let (cfg_def, warn_def) = parse("");
+        assert_eq!(cfg_def.mem_backpressure_mb, Some(1500));
+        assert_eq!(cfg_def.mem_backpressure_threshold_kb(), 1500 * 1024);
+        assert!(warn_def.is_empty());
+
+        // disabled via 0
+        let (cfg_zero, warn_zero) = parse("mem_backpressure_mb = 0\n");
+        assert_eq!(cfg_zero.mem_backpressure_mb, Some(0));
+        assert_eq!(cfg_zero.mem_backpressure_threshold_kb(), 0);
+        assert!(warn_zero.is_empty());
+
+        // wrong type warns and retains default
+        let (cfg_err, warn_err) = parse("mem_backpressure_mb = \"low\"\n");
+        assert_eq!(cfg_err.mem_backpressure_mb, Some(1500));
+        assert_eq!(warn_err.len(), 1);
+        assert!(warn_err[0].contains("must be an integer"));
     }
 }
