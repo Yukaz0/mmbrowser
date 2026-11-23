@@ -38,6 +38,29 @@ impl Store {
         Ok(self.conn.last_insert_rowid())
     }
 
+    pub fn workspace_rename(&mut self, id: i64, name: &str) -> Result<(), StoreError> {
+        self.conn.execute(
+            "UPDATE workspaces SET name = ?2 WHERE id = ?1",
+            params![id, name],
+        )?;
+        Ok(())
+    }
+
+    /// Delete a workspace; its tabs move to the default one. The default is kept.
+    pub fn workspace_delete(&mut self, id: i64) -> Result<(), StoreError> {
+        if id == DEFAULT_WORKSPACE {
+            return Ok(());
+        }
+        let tx = self.conn.transaction()?;
+        tx.execute(
+            "UPDATE tabs SET workspace_id = ?2 WHERE workspace_id = ?1",
+            params![id, DEFAULT_WORKSPACE],
+        )?;
+        tx.execute("DELETE FROM workspaces WHERE id = ?1", params![id])?;
+        tx.commit()?;
+        Ok(())
+    }
+
     /// Small persisted UI state (last workspace, split tab).
     pub fn kv_get(&self, k: &str) -> Option<String> {
         self.conn
@@ -90,6 +113,21 @@ mod tests {
         let w = s.workspace_add("Work").unwrap();
         assert_eq!(s.workspace_list().unwrap().len(), 2);
         assert_ne!(w, DEFAULT_WORKSPACE);
+    }
+
+    #[test]
+    fn rename_and_delete_moves_tabs_to_default() {
+        let mut s = Store::open_in_memory().unwrap();
+        let w = s.workspace_add("Work").unwrap();
+        s.workspace_rename(w, "Job").unwrap();
+        assert_eq!(s.workspace_list().unwrap()[1].1, "Job");
+        let t = s.insert("https://a.test", 1).unwrap();
+        s.set_tab_workspace(t, w).unwrap();
+        s.workspace_delete(DEFAULT_WORKSPACE).unwrap(); // refused silently
+        assert_eq!(s.workspace_list().unwrap().len(), 2);
+        s.workspace_delete(w).unwrap();
+        assert_eq!(s.workspace_list().unwrap().len(), 1);
+        assert_eq!(s.tab_workspace(t), DEFAULT_WORKSPACE);
     }
 
     #[test]

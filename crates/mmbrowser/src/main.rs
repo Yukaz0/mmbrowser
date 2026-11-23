@@ -21,6 +21,7 @@ pub mod procstat;
 pub mod sanitize;
 pub mod scheduler;
 pub mod sidebar;
+pub mod sidebar_menu;
 pub mod sidebar_ws;
 pub mod signals;
 pub mod snapshot;

@@ -23,6 +23,7 @@ pub struct Sidebar {
     essentials: gtk::FlowBox,
     pub ws: crate::sidebar_ws::WsBar,
     on_close: Cb<i64>,
+    pub(crate) on_row_menu: Cb<(u32, gtk::Widget)>,
     on_open: Cb<String>,
 }
 
@@ -66,6 +67,7 @@ impl Sidebar {
             essentials,
             ws,
             on_close: Rc::default(),
+            on_row_menu: Rc::default(),
             on_open,
         }
     }
@@ -83,6 +85,13 @@ impl Sidebar {
         close.connect_clicked(move |_| fire(&cb, id));
         hb.pack_end(&close, false, false, 0);
         row.add(&hb);
+        let menu = self.on_row_menu.clone();
+        row.connect_button_press_event(move |r, ev| {
+            if ev.button() == 3 {
+                fire(&menu, (r.index() as u32, r.clone().upcast()));
+            }
+            webkit2gtk::glib::Propagation::from(ev.button() == 3)
+        });
         row.show_all();
         self.list.add(&row);
     }
@@ -184,6 +193,7 @@ pub fn wire(app: &Rc<BrowserApp>) {
         }
     });
     wire_workspaces(app);
+    crate::sidebar_menu::wire(app);
     let sites = app
         .store
         .borrow()
@@ -230,7 +240,7 @@ fn add_workspace(me: &Rc<BrowserApp>) {
     }
 }
 
-fn refresh_workspaces(app: &BrowserApp) {
+pub(crate) fn refresh_workspaces(app: &BrowserApp) {
     let list = app.store.borrow().workspace_list().unwrap_or_default();
     app.sidebar.ws.refresh(&list);
 }

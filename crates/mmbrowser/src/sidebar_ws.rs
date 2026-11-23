@@ -18,6 +18,7 @@ pub struct WsBar {
     pub state: Rc<WsState>,
     pub(crate) on_switch: Cb<i64>,
     pub(crate) on_add: Cb<()>,
+    pub(crate) on_menu: Cb<(i64, gtk::Widget)>,
     buttons: RefCell<Vec<(i64, gtk::Button)>>,
 }
 
@@ -53,6 +54,7 @@ impl WsBar {
             }),
             on_switch: Rc::default(),
             on_add: Rc::default(),
+            on_menu: Rc::default(),
             buttons: RefCell::new(Vec::new()),
         }
     }
@@ -69,6 +71,13 @@ impl WsBar {
             b.set_focus_on_click(false);
             let (cb, id) = (self.on_switch.clone(), *id);
             b.connect_clicked(move |_| fire(&cb, id));
+            let menu = self.on_menu.clone();
+            b.connect_button_press_event(move |w, ev| {
+                if ev.button() == 3 {
+                    fire(&menu, (id, w.clone().upcast()));
+                }
+                webkit2gtk::glib::Propagation::from(ev.button() == 3)
+            });
             self.root.pack_start(&b, false, false, 0);
             btns.push((id, b));
         }
