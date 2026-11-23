@@ -123,7 +123,11 @@ pub(crate) fn tab_list_json(app: &crate::app::BrowserApp) -> String {
     };
     let mut out = String::new();
     for row in rows {
-        let page = page_to_id_from_store(app, row.id);
+        let page = if *app.split.id.borrow() == Some(row.id) {
+            -1 // split tab has no notebook page
+        } else {
+            page_to_id_from_store(app, row.id) as i64
+        };
         let live = {
             let tabs = app.tabs.borrow();
             tabs.get(&row.id).is_some_and(|t| t.view.is_some())

@@ -233,7 +233,7 @@ pub fn jump_tab(app: &BrowserApp, n: u32) {
 }
 
 pub fn zoom_step(app: &BrowserApp, dir: i32) -> bool {
-    let id = match *app.focused.borrow() {
+    let id = match crate::split::target(app) {
         Some(id) => id,
         None => return false,
     };

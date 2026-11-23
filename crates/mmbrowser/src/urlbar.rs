@@ -63,7 +63,7 @@ pub fn navigate_focused(app: &Rc<BrowserApp>, text: &str) {
     if target.is_empty() {
         return;
     }
-    let id = match *app.focused.borrow() {
+    let id = match crate::split::target(app) {
         Some(id) if app.tabs.borrow().contains_key(&id) => id,
         _ => {
             let cur = app.notebook.current_page();

@@ -317,6 +317,28 @@ phase-specific command below.
       WebView GL survival across reparent beyond the lab, split not persisted,
       focus/URL bar follows the left pane only (Enter/Ctrl+W act on it).
 
+## Phase 7 — Phase 6 gaps, more Zen features, long-run memory + release docs (owner 2026-11-23)
+
+Each task needs verification output; phase exit = checkpoint (Indonesian summary, measured numbers).
+
+- [x] 7.1 Active pane: URL bar, Enter, Ctrl+W, Reload, Back/Forward, Zoom, Pin act on the
+      last-focused pane (left or split); `tab_list_json` reports split tab correctly.
+      Verify: unit test for pane-target pick; grim lab.
+      Evidence: `split::target` (window set-focus tracks pane), test
+      `toolbar_target_follows_active_pane`, 105 tests, clippy clean; grim lab: clicking
+      the right pane shows its URL, Ctrl+W closes the split tab not the left one;
+      `tab_list_json` page = -1 for the split tab.
+- [ ] 7.2 Persist last workspace + split pair across restart.
+      Verify: store test + restart lab.
+- [ ] 7.3 Workspace rename/delete + move tab to workspace.
+      Verify: store tests + lab.
+- [ ] 7.4 Split UI: toolbar button + draggable divider (gtk::Paned).
+      Verify: grim lab.
+- [ ] 7.5 Long-run memory: own-build soak script (RSS+PSS sampled over hours, N tabs,
+      split on), results table pasted.
+- [ ] 7.6 Release docs: README install/usage, keybindings, memory numbers from 7.5,
+      CHANGELOG, packaging check.
+
 ## Explicit non-goals (v1)
 
 Extensions/add-on system. Sync. Password manager (use external:

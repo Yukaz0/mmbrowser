@@ -3,7 +3,7 @@
 // 1:1 with rows) and parked in `pane`; exit() re-appends it at the end.
 // I3: both panes count as focused, so the scheduler never suspends either.
 use gtk::prelude::*;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use crate::app::BrowserApp;
@@ -12,6 +12,8 @@ use crate::scheduler::TabState;
 pub struct SplitView {
     pub pane: gtk::Box,
     pub id: RefCell<Option<i64>>,
+    /// True while keyboard focus sits in the split pane (7.1).
+    pub active: Cell<bool>,
 }
 
 impl SplitView {
@@ -23,8 +25,47 @@ impl SplitView {
         Self {
             pane,
             id: RefCell::new(None),
+            active: Cell::new(false),
         }
     }
+}
+
+/// Tab that toolbar actions (URL bar, Ctrl+W, reload, zoom, pin) apply to.
+pub(crate) fn pick_target(focused: Option<i64>, split: Option<i64>, active: bool) -> Option<i64> {
+    if active {
+        split.or(focused)
+    } else {
+        focused
+    }
+}
+
+pub(crate) fn target(app: &BrowserApp) -> Option<i64> {
+    pick_target(
+        *app.focused.borrow(),
+        *app.split.id.borrow(),
+        app.split.active.get(),
+    )
+}
+
+/// Refresh URL bar + pin button for the tab that now owns the toolbar.
+fn sync_toolbar(app: &BrowserApp) {
+    let Some(id) = target(app) else { return };
+    if let Ok(row) = app.store.borrow().get(id) {
+        app.btn_pin.set_active(row.keep_alive);
+        app.url_entry.set_text(&row.url);
+    }
+}
+
+/// Track which pane has keyboard focus (window `set-focus`).
+pub(crate) fn wire(app: &Rc<BrowserApp>) {
+    let me = Rc::clone(app);
+    app.window.connect_set_focus(move |_, w| {
+        let Some(w) = w else { return };
+        let now = me.split.id.borrow().is_some() && w.is_ancestor(&me.split.pane);
+        if now != me.split.active.replace(now) {
+            sync_toolbar(&me);
+        }
+    });
 }
 
 /// Scheduler focus flag: the focused tab and the split tab are both protected (I3).
@@ -84,6 +125,7 @@ pub(crate) fn exit(app: &Rc<BrowserApp>) {
     let Some(id) = app.split.id.borrow_mut().take() else {
         return;
     };
+    app.split.active.set(false);
     app.split.pane.hide();
     app.store
         .borrow_mut()
@@ -136,6 +178,7 @@ pub(crate) fn promote_if_alone(app: &Rc<BrowserApp>) {
 pub(crate) fn on_close(app: &BrowserApp, id: i64, stack: &gtk::Stack) {
     if *app.split.id.borrow() == Some(id) {
         app.split.id.borrow_mut().take();
+        app.split.active.set(false);
         app.split.pane.remove(stack);
         app.split.pane.hide();
     }
@@ -150,6 +193,14 @@ mod tests {
         assert!(orphaned(&[], 1));
         assert!(orphaned(&[2, 2], 1));
         assert!(!orphaned(&[2, 1], 1));
+    }
+
+    #[test]
+    fn toolbar_target_follows_active_pane() {
+        assert_eq!(pick_target(Some(1), Some(2), false), Some(1));
+        assert_eq!(pick_target(Some(1), Some(2), true), Some(2));
+        assert_eq!(pick_target(Some(1), None, true), Some(1));
+        assert_eq!(pick_target(None, None, false), None);
     }
 
     #[test]

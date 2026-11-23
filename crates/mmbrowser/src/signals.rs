@@ -10,6 +10,7 @@ use crate::ui::now_ms;
 
 pub fn connect_signals(app: &Rc<BrowserApp>) {
     crate::sidebar::wire(app);
+    crate::split::wire(app);
     let nb = app.notebook.clone();
     let me = Rc::clone(app);
     nb.connect_switch_page(move |_, _, page_num| {
@@ -45,7 +46,7 @@ pub fn connect_signals(app: &Rc<BrowserApp>) {
     {
         let me = Rc::clone(app);
         app.btn_pin.connect_toggled(move |btn| {
-            if let Some(focused_id) = *me.focused.borrow() {
+            if let Some(focused_id) = crate::split::target(&me) {
                 let active = btn.is_active();
                 let current = me
                     .store

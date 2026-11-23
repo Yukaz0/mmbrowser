@@ -165,7 +165,7 @@ impl BrowserApp {
                 self.open_tab("about:home");
             }
             KeyAction::CloseTab => {
-                let Some(id) = *self.focused.borrow() else {
+                let Some(id) = crate::split::target(self) else {
                     return false;
                 };
                 self.close_tab(id);
@@ -175,7 +175,7 @@ impl BrowserApp {
             KeyAction::Jump(n) => self.jump_tab(n),
             KeyAction::Zoom(dir) => return crate::navigation::zoom_step(self, dir),
             KeyAction::Reload => {
-                if let Some(id) = *self.focused.borrow() {
+                if let Some(id) = crate::split::target(self) {
                     self.reload_tab(id);
                 }
             }
@@ -204,9 +204,7 @@ impl BrowserApp {
     }
 
     fn current_view_action(&self, f: impl FnOnce(&webkit2gtk::WebView)) {
-        let view = self
-            .focused
-            .borrow()
+        let view = crate::split::target(self)
             .and_then(|id| self.tabs.borrow().get(&id).and_then(|t| t.view.clone()));
         if let Some(v) = view {
             f(&v);
