@@ -44,7 +44,7 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
     } else {
         view.load_uri(url);
     }
-    let label = gtk::Label::new(Some("loading"));
+    let label = crate::tabs::tab_label("loading");
     let alive = Rc::new(std::cell::Cell::new(true));
     attach_error_handlers(&view, url, &alive);
     wire_history(&view, Rc::clone(&app.store), &app.url_entry, id);

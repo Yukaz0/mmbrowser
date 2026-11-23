@@ -66,6 +66,8 @@ pub fn build_ui() -> UiWidgets {
 
     let notebook = gtk::Notebook::new();
     notebook.set_scrollable(true);
+    // 6.0 Zen-style: vertical tab strip on the left (Alt+B toggles it).
+    notebook.set_tab_pos(gtk::PositionType::Left);
 
     let overlay = gtk::Overlay::new();
     overlay.add(&notebook);

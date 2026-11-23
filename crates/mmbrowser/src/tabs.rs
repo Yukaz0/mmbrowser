@@ -21,6 +21,17 @@ pub(crate) struct Tab {
     pub(crate) media_playing: Rc<Cell<bool>>,
 }
 
+/// Sidebar tab label (6.0): left-aligned, ellipsized so the vertical strip stays slim.
+pub(crate) fn tab_label(text: &str) -> gtk::Label {
+    use gtk::prelude::*;
+    let l = gtk::Label::new(Some(text));
+    l.set_xalign(0.0);
+    l.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    l.set_width_chars(18);
+    l.set_max_width_chars(22);
+    l
+}
+
 pub(crate) fn row_url_display(url: &str) -> String {
     let mut s = url.to_string();
     if s.len() > 28 {
@@ -66,7 +77,7 @@ pub(crate) fn restore_tabs(app: &crate::app::BrowserApp) -> usize {
             Some(t) if !t.is_empty() => format!("~{t}"),
             _ => format!("~{}", row_url_display(&row.url)),
         };
-        let label = gtk::Label::new(Some(&label_text));
+        let label = tab_label(&label_text);
         let stack = gtk::Stack::new();
         stack.set_vexpand(true);
         stack.set_hexpand(true);

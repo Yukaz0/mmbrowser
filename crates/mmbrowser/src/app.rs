@@ -187,6 +187,9 @@ impl BrowserApp {
             KeyAction::BurgerMenu => {
                 self.btn_burger.clicked();
             }
+            KeyAction::ToggleSidebar => {
+                self.notebook.set_show_tabs(!self.notebook.shows_tabs());
+            }
             KeyAction::PinTab => {
                 self.btn_pin.set_active(!self.btn_pin.is_active());
             }

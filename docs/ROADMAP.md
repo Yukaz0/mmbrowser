@@ -263,6 +263,35 @@ building anything else.
       control GTK_USE_PORTAL=0 -> 0 OpenFile calls, dialog window class
       `mmbrowser` (in-process). Picking a file/upload not exercised.
 
+## Phase 6 — Zen-style UI (owner request 2026-11-23: "seperti zen browser")
+
+Scope chosen by owner: FULL (vertical sidebar, workspaces, split view).
+Each sub-phase is its own checkpoint; scheduler invariants I1–I4 and D7
+(≤250 pure LOC/file) must hold after every one. Verification for all:
+`cargo test`, `cargo clippy -- -D warnings`, `scripts/verify.sh`, plus the
+phase-specific command below.
+
+- [x] 6.0 Zen look on the existing Notebook: vertical tabs on the left
+      (`set_tab_pos(Left)`), collapsible sidebar (Alt+B), slim toolbar,
+      rounded web area with margin, Zen-like dark palette via CSS.
+      Verify: screenshot of running app (grim) shows left tab strip; Alt+B
+      toggles tab strip; `scripts/verify.sh` still passes (suspend/resume
+      scroll restore unaffected).
+      DONE 2026-11-23 — grim screenshot: left tab strip (rounded, ellipsized
+      labels), Alt+B hides it (second shot). cargo test 95/95, clippy clean.
+      Not done: rounded web area (GTK3 cannot clip a native WebView).
+- [ ] 6.1 Custom sidebar replacing Notebook: Essentials (pinned grid),
+      tab list with favicon/title/close, new-tab row, URL pill.
+      Requires `page_to_id` replacement (tab order owned by us).
+      Verify: unit tests for ordering/reindex; 5-tab open/close/suspend lab.
+- [ ] 6.2 Workspaces: `workspaces` table + `tabs.workspace_id` migration,
+      switcher in sidebar footer, per-workspace tab lists. Scheduler keeps
+      one global live cap across workspaces (I1).
+      Verify: migration idempotent test; cap holds across 2 workspaces.
+- [ ] 6.3 Split view: two live views side by side. Both count as focused for
+      I3 (never suspended); live cap counts both.
+      Verify: scheduler test with 2 focused tabs; RSS/PSS measurement pasted.
+
 ## Explicit non-goals (v1)
 
 Extensions/add-on system. Sync. Password manager (use external:

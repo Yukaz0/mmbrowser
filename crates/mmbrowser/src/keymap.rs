@@ -25,6 +25,8 @@ pub(crate) enum KeyAction {
     BurgerMenu,
     /// 5.0: toggle keep-alive (pin) state on the focused tab.
     PinTab,
+    /// 6.0: show/hide the vertical tab sidebar.
+    ToggleSidebar,
 }
 
 /// 4.5: zoom steps (WebKit fraction, 1.0 = 100%).
@@ -89,6 +91,9 @@ pub(crate) fn map_key(keyval: u32, state: u32) -> Option<KeyAction> {
         if keyval == *kc::p {
             return Some(KeyAction::PinTab);
         }
+        if keyval == *kc::b {
+            return Some(KeyAction::ToggleSidebar);
+        }
     }
     if keyval == *kc::F5 {
         return Some(KeyAction::Reload);
@@ -126,6 +131,7 @@ mod keymap_tests {
     #[test]
     fn alt_letters_map_to_actions() {
         assert_eq!(map_key(*kc::m, alt()), Some(KeyAction::BurgerMenu));
+        assert_eq!(map_key(*kc::b, alt()), Some(KeyAction::ToggleSidebar));
         assert_eq!(map_key(*kc::p, alt()), Some(KeyAction::PinTab));
     }
 

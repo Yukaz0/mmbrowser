@@ -23,14 +23,18 @@ pub(crate) fn install_dark_theme() {
         .expect("GTK always provides default settings")
         .set_gtk_application_prefer_dark_theme(true);
     let css = b"
-window { background-color: #1e1e1e; }
-headerbar { background: #252526; border-bottom: 1px solid #333; }
-headerbar button { background: transparent; border: none; padding: 2px 8px; min-width: 0; }
-headerbar entry { background: #1e1e1e; color: #ddd; }
+window { background-color: #1b1b20; }
+headerbar { background: #1b1b20; border: none; box-shadow: none; }
+headerbar button { background: transparent; border: none; border-radius: 8px; padding: 2px 8px; min-width: 0; }
+headerbar button:hover { background: #2c2c34; }
+headerbar entry { background: #2a2a32; color: #e6e6ea; border: none; border-radius: 10px; padding: 4px 12px; box-shadow: none; }
 headerbar label.title { font-size: 0px; }
-notebook header { background: #252526; }
-notebook tab { background: transparent; padding: 4px 10px; }
-notebook tab:checked { background: #1e1e1e; }
+notebook { background: #1b1b20; }
+notebook header { background: #1b1b20; border: none; padding: 6px; }
+notebook header.left tabs { margin: 0; }
+notebook tab { background: transparent; border: none; border-radius: 10px; margin: 1px 0; padding: 8px 10px; min-width: 170px; color: #b8b8c2; }
+notebook tab:hover { background: #26262d; }
+notebook tab:checked { background: #34343e; color: #fff; }
 label.suspend-hint { color: #777; font-family: system-ui; }
 ";
     let provider = gtk::CssProvider::new();
