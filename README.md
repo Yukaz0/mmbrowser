@@ -103,4 +103,15 @@ cargo build --release --manifest-path crates/mmbrowser/Cargo.toml
 
 Samples RSS + PSS of the whole process tree to `soak.csv` and prints a summary.
 Use `-s 0` off Hyprland (the split toggle uses `hyprctl`). PSS is the honest number
-(shared WebKit pages are counted once). Smoke run (20 s, 4 tabs, split on): RSS ≈1062 MB, PSS ≈427 MB. Long-run table: _pending (Phase 7.5)_.
+(shared WebKit pages are counted once). 
+30 min, 6 tabs seeded (example.org/.com/iana.org), split on, release build, `scripts/soak.sh -d 1800 -i 60 -t 6 -s 1` (31 samples, 0 panics):
+
+| Phase | t (min) | RSS MB | PSS MB | processes |
+|---|---|---|---|---|
+| Start (all tabs live) | 0 | 1486 | 542 | 11 |
+| Peak | ~6 | 2041 | 1324 | 10 |
+| Steady (tabs suspended) | 8–30 | 717–730 | 548–562 | 3 |
+
+Steady state is flat for 22 min (no leak seen). It is **above** the D0 budget
+(≤500 MB RSS); the 377 MB figure above was 10 tabs without split view. Startup peak
+and the ~8 min delay before suspension are observed, not yet explained.

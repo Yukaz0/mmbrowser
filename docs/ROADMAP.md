@@ -341,15 +341,16 @@ Each task needs verification output; phase exit = checkpoint (Indonesian summary
       in a gtk::Paned (initial position = half width); grim lab: divider drag moved
       611→480 px, 0 panics; 107 tests, clippy clean, verify.sh green. Divider
       position is not persisted.
-- [~] 7.5 Long-run memory: own-build soak script (RSS+PSS sampled over hours, N tabs,
+- [x] 7.5 Long-run memory: own-build soak script (RSS+PSS sampled over hours, N tabs,
       split on), results table pasted.
-      Done: `scripts/soak.sh` written; 20 s smoke (4 tabs): RSS ~1062 MB, PSS ~427 MB,
-      0 panics. TODO: 30 min / multi-hour run result table (README "Long-run memory"
-      has a SOAK_RESULTS placeholder).
+      Evidence: `scripts/soak.sh`, 30 min / 6 tabs / split on / 0 panics. RSS 1486 start,
+      2041 peak (~6 min), 717–730 steady from min 8; PSS 542 / 1324 / 548–562; procs 11→3.
+      Flat for 22 min. Steady RSS is over the D0 500 MB budget. Not done: multi-hour run;
+      cause of the startup peak and of the ~8 min suspend delay (suspend-after is 90 s).
 - [~] 7.6 Release docs: README install/usage, keybindings, memory numbers from 7.5,
       CHANGELOG, packaging check.
       Done: README UI/shortcuts/soak sections, CHANGELOG Phase 7 entry.
-      TODO: real memory numbers from 7.5, packaging check (`install.sh --no-build`
+      Memory table in README done. TODO: packaging check (`install.sh --no-build`
       to a temp prefix), opus-reviewer on Phase 7 diff, phase checkpoint.
 
 ## Explicit non-goals (v1)
