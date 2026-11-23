@@ -57,6 +57,9 @@ pub fn build_ui() -> UiWidgets {
     btn_new.set_focus_on_click(false);
     header.pack_end(&btn_new);
 
+    let split = crate::split::SplitView::build();
+    header.pack_end(&split.btn);
+
     let btn_burger = gtk::MenuButton::new();
     let img_burger = gtk::Image::from_icon_name(Some("open-menu-symbolic"), gtk::IconSize::Button);
     btn_burger.set_image(Some(&img_burger));
@@ -74,9 +77,10 @@ pub fn build_ui() -> UiWidgets {
     let sidebar = crate::sidebar::Sidebar::build();
     let content = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     content.pack_start(&sidebar.root, false, false, 0);
-    content.pack_start(&notebook, true, true, 0);
-    let split = crate::split::SplitView::build();
-    content.pack_start(&split.pane, true, true, 0);
+    // 7.4: the divider between the two panes is draggable; a hidden pane2 shows no handle.
+    split.paned.pack1(&notebook, true, false);
+    split.paned.pack2(&split.pane, true, false);
+    content.pack_start(&split.paned, true, true, 0);
 
     let overlay = gtk::Overlay::new();
     overlay.add(&content);

@@ -14,18 +14,30 @@ pub struct SplitView {
     pub id: RefCell<Option<i64>>,
     /// True while keyboard focus sits in the split pane (7.1).
     pub active: Cell<bool>,
+    /// Header-bar toggle (same action as Alt+S).
+    pub btn: gtk::Button,
+    /// Holds notebook (child1) and `pane` (child2); the handle is draggable.
+    pub paned: gtk::Paned,
 }
 
 impl SplitView {
     pub fn build() -> Self {
         let pane = gtk::Box::new(gtk::Orientation::Vertical, 0);
         pane.set_no_show_all(true);
-        pane.set_size_request(320, -1);
+        pane.set_size_request(240, -1);
         pane.style_context().add_class("split-pane");
         Self {
             pane,
             id: RefCell::new(None),
             active: Cell::new(false),
+            paned: gtk::Paned::new(gtk::Orientation::Horizontal),
+            btn: {
+                let b =
+                    gtk::Button::from_icon_name(Some("view-dual-symbolic"), gtk::IconSize::Button);
+                b.set_tooltip_text(Some("Split view (Alt+S)"));
+                b.set_focus_on_click(false);
+                b
+            },
         }
     }
 }
@@ -58,6 +70,8 @@ fn sync_toolbar(app: &BrowserApp) {
 
 /// Track which pane has keyboard focus (window `set-focus`).
 pub(crate) fn wire(app: &Rc<BrowserApp>) {
+    let me = Rc::clone(app);
+    app.split.btn.connect_clicked(move |_| toggle(&me));
     let me = Rc::clone(app);
     app.window.connect_set_focus(move |_, w| {
         let Some(w) = w else { return };
@@ -112,6 +126,8 @@ pub(crate) fn enter(app: &Rc<BrowserApp>, id: i64) {
     crate::sidebar::remove_tab(app, &stack, page);
     app.split.pane.pack_start(&stack, true, true, 0);
     app.split.pane.show();
+    let w = app.split.paned.allocated_width();
+    app.split.paned.set_position(w / 2); // otherwise the left pane collapses to 0
     *app.split.id.borrow_mut() = Some(id);
     app.store
         .borrow_mut()
