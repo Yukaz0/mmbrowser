@@ -328,8 +328,11 @@ Each task needs verification output; phase exit = checkpoint (Indonesian summary
       `toolbar_target_follows_active_pane`, 105 tests, clippy clean; grim lab: clicking
       the right pane shows its URL, Ctrl+W closes the split tab not the left one;
       `tab_list_json` page = -1 for the split tab.
-- [ ] 7.2 Persist last workspace + split pair across restart.
+- [x] 7.2 Persist last workspace + split pair across restart.
       Verify: store test + restart lab.
+      Evidence: `kv` table (migration 7.2), `kv_roundtrip_and_overwrite`, 106 tests;
+      restart lab: split pane reopens after relaunch, no panic. Not verified:
+      last-workspace restore with 2+ workspaces by lab (code path only).
 - [ ] 7.3 Workspace rename/delete + move tab to workspace.
       Verify: store tests + lab.
 - [ ] 7.4 Split UI: toolbar button + draggable divider (gtk::Paned).

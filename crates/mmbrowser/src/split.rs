@@ -113,6 +113,10 @@ pub(crate) fn enter(app: &Rc<BrowserApp>, id: i64) {
     app.split.pane.pack_start(&stack, true, true, 0);
     app.split.pane.show();
     *app.split.id.borrow_mut() = Some(id);
+    app.store
+        .borrow_mut()
+        .kv_set("split_tab", &id.to_string())
+        .ok();
     if sus {
         let me = Rc::clone(app);
         webkit2gtk::glib::MainContext::default().spawn_local(async move {
@@ -126,6 +130,7 @@ pub(crate) fn exit(app: &Rc<BrowserApp>) {
         return;
     };
     app.split.active.set(false);
+    forget(app);
     app.split.pane.hide();
     app.store
         .borrow_mut()
@@ -174,11 +179,30 @@ pub(crate) fn promote_if_alone(app: &Rc<BrowserApp>) {
     }
 }
 
+fn forget(app: &BrowserApp) {
+    app.store.borrow_mut().kv_set("split_tab", "").ok();
+}
+
+/// Reopen the split pair saved by the previous run (startup, after tabs are restored).
+pub(crate) fn restore(app: &Rc<BrowserApp>) {
+    let id = app
+        .store
+        .borrow()
+        .kv_get("split_tab")
+        .and_then(|v| v.parse::<i64>().ok());
+    let in_ws =
+        |id: i64| app.store.borrow().tab_workspace(id) == app.sidebar.ws.state.current.get();
+    if let Some(id) = id.filter(|id| in_ws(*id)) {
+        enter(app, id);
+    }
+}
+
 /// close_tab hook: a split tab has no notebook page, only the pane to clear.
 pub(crate) fn on_close(app: &BrowserApp, id: i64, stack: &gtk::Stack) {
     if *app.split.id.borrow() == Some(id) {
         app.split.id.borrow_mut().take();
         app.split.active.set(false);
+        forget(app);
         app.split.pane.remove(stack);
         app.split.pane.hide();
     }

@@ -98,6 +98,7 @@ impl BrowserApp {
             eprintln!("[app] restored {restored} tabs as suspended snapshots");
         }
         crate::signals::connect_signals(&app);
+        crate::split::restore(&app);
         Ok(app)
     }
 

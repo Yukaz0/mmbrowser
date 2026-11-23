@@ -18,6 +18,7 @@ pub fn connect_signals(app: &Rc<BrowserApp>) {
             return;
         };
         me.sidebar.follow(page_num);
+        crate::sidebar::remember_ws(&me);
         me.sidebar.select(page_num);
         *me.focused.borrow_mut() = Some(id);
         let now = now_ms();

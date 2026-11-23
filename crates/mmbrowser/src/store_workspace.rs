@@ -13,6 +13,10 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
          INSERT OR IGNORE INTO workspaces(id, name) VALUES (1, 'Personal')",
     ),
     (
+        "7.2 kv",
+        "CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)",
+    ),
+    (
         "6.2 tabs.workspace_id",
         "ALTER TABLE tabs ADD COLUMN workspace_id INTEGER NOT NULL DEFAULT 1",
     ),
@@ -32,6 +36,23 @@ impl Store {
         self.conn
             .execute("INSERT INTO workspaces(name) VALUES (?1)", params![name])?;
         Ok(self.conn.last_insert_rowid())
+    }
+
+    /// Small persisted UI state (last workspace, split tab).
+    pub fn kv_get(&self, k: &str) -> Option<String> {
+        self.conn
+            .query_row("SELECT v FROM kv WHERE k = ?1", params![k], |r| r.get(0))
+            .optional()
+            .ok()
+            .flatten()
+    }
+
+    pub fn kv_set(&mut self, k: &str, v: &str) -> Result<(), StoreError> {
+        self.conn.execute(
+            "INSERT INTO kv(k, v) VALUES (?1, ?2) ON CONFLICT(k) DO UPDATE SET v = ?2",
+            params![k, v],
+        )?;
+        Ok(())
     }
 
     /// Workspace of a tab; unknown tabs fall back to the default workspace.
@@ -69,6 +90,15 @@ mod tests {
         let w = s.workspace_add("Work").unwrap();
         assert_eq!(s.workspace_list().unwrap().len(), 2);
         assert_ne!(w, DEFAULT_WORKSPACE);
+    }
+
+    #[test]
+    fn kv_roundtrip_and_overwrite() {
+        let mut s = Store::open_in_memory().unwrap();
+        assert_eq!(s.kv_get("last_ws"), None);
+        s.kv_set("last_ws", "2").unwrap();
+        s.kv_set("last_ws", "3").unwrap();
+        assert_eq!(s.kv_get("last_ws").as_deref(), Some("3"));
     }
 
     #[test]

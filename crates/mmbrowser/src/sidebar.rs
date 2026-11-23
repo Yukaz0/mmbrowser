@@ -206,6 +206,14 @@ fn wire_workspaces(app: &Rc<BrowserApp>) {
         webkit2gtk::glib::idle_add_local_once(move || add_workspace(&me));
     }));
     refresh_workspaces(app);
+    let last = app.store.borrow().kv_get("last_ws");
+    let st = &app.sidebar.ws.state;
+    let first = last
+        .and_then(|v| v.parse::<i64>().ok())
+        .and_then(|ws| crate::sidebar_ws::first_page_in(&st.row_ws.borrow(), ws));
+    if let Some(p) = first {
+        app.notebook.set_current_page(Some(p as u32)); // follow() below adopts its workspace
+    }
     if let Some(p) = app.notebook.current_page() {
         app.sidebar.follow(p); // restore_tabs may have landed in a non-default workspace
         app.sidebar.select(p);
@@ -227,6 +235,12 @@ fn refresh_workspaces(app: &BrowserApp) {
     app.sidebar.ws.refresh(&list);
 }
 
+/// Persist the current workspace so the next start reopens it.
+pub(crate) fn remember_ws(app: &BrowserApp) {
+    let ws = app.sidebar.ws.state.current.get().to_string();
+    app.store.borrow_mut().kv_set("last_ws", &ws).ok();
+}
+
 /// Show only `ws` tabs and focus its first tab (or open a fresh one if empty).
 pub(crate) fn switch_workspace(app: &Rc<BrowserApp>, ws: i64) {
     crate::split::exit(app); // the split tab belongs to the workspace we are leaving
@@ -235,6 +249,7 @@ pub(crate) fn switch_workspace(app: &Rc<BrowserApp>, ws: i64) {
     st.current.set(ws);
     app.sidebar.list.invalidate_filter();
     app.sidebar.ws.mark(ws);
+    remember_ws(app);
     match target {
         Some(p) => {
             app.notebook.set_current_page(Some(p as u32));
