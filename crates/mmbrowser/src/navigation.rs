@@ -21,7 +21,7 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
     };
 
     let metas = app.collect_tab_metas();
-    let evictions = scheduler::decide_admission(&metas, None, &app.sched_cfg());
+    let evictions = scheduler::decide_admission(&metas, None, &app.sched_cfg_now());
     for cmd in evictions {
         if let scheduler::Cmd::Suspend(evict_id) = cmd {
             let me = Rc::clone(app);

@@ -38,7 +38,7 @@ pub struct Config {
     /// overridable at runtime with MM_DOWNLOAD_DIR (labs/CI).
     pub download_dir: Option<String>,
     /// 5.1: MemAvailable threshold in MB below which aggressive tick evicts background tabs.
-    /// Default: Some(1500) (1.5 GB). Setting 0 disables backpressure.
+    /// Default: None = auto, min(1500 MB, 10% of MemTotal). Setting 0 disables backpressure.
     pub mem_backpressure_mb: Option<u64>,
 }
 
@@ -50,7 +50,7 @@ impl Default for Config {
             restore_mode: RestoreMode::Snapshots,
             adblock: true,
             download_dir: None,
-            mem_backpressure_mb: Some(1500),
+            mem_backpressure_mb: None,
         }
     }
 }
@@ -160,13 +160,11 @@ impl Config {
             Some(v) => match v.as_integer() {
                 Some(n) if n >= 0 => cfg.mem_backpressure_mb = Some(n as u64),
                 Some(n) => warn.push(format!(
-                    "mem_backpressure_mb = {n} is out of range (min 0); using {}",
-                    cfg.mem_backpressure_mb.unwrap_or(0)
+                    "mem_backpressure_mb = {n} is out of range (min 0); using the auto threshold"
                 )),
-                None => warn.push(format!(
-                    "mem_backpressure_mb must be an integer (MB); using {}",
-                    cfg.mem_backpressure_mb.unwrap_or(0)
-                )),
+                None => warn.push(
+                    "mem_backpressure_mb must be an integer (MB); using the auto threshold".into(),
+                ),
             },
         }
 
@@ -204,7 +202,10 @@ impl Config {
 
     /// Threshold in KB for memory backpressure. Returns 0 if disabled.
     pub fn mem_backpressure_threshold_kb(&self) -> u64 {
-        self.mem_backpressure_mb.unwrap_or(0).saturating_mul(1024)
+        match self.mem_backpressure_mb {
+            Some(mb) => mb.saturating_mul(1024),
+            None => crate::procstat::auto_backpressure_kb(crate::procstat::mem_total_kb()),
+        }
     }
 }
 
@@ -407,10 +408,9 @@ mod tests {
         assert_eq!(cfg.mem_backpressure_mb, Some(2048));
         assert_eq!(cfg.mem_backpressure_threshold_kb(), 2048 * 1024);
 
-        // default: 1500 MB (1.5 GB)
+        // default: auto (see procstat::auto_backpressure_kb)
         let (cfg_def, warn_def) = parse("");
-        assert_eq!(cfg_def.mem_backpressure_mb, Some(1500));
-        assert_eq!(cfg_def.mem_backpressure_threshold_kb(), 1500 * 1024);
+        assert_eq!(cfg_def.mem_backpressure_mb, None);
         assert!(warn_def.is_empty());
 
         // disabled via 0
@@ -421,7 +421,7 @@ mod tests {
 
         // wrong type warns and retains default
         let (cfg_err, warn_err) = parse("mem_backpressure_mb = \"low\"\n");
-        assert_eq!(cfg_err.mem_backpressure_mb, Some(1500));
+        assert_eq!(cfg_err.mem_backpressure_mb, None);
         assert_eq!(warn_err.len(), 1);
         assert!(warn_err[0].contains("must be an integer"));
     }

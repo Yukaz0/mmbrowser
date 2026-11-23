@@ -20,12 +20,32 @@ pub fn rss_kb_self() -> u64 {
 /// Read MemAvailable from /proc/meminfo in KB.
 /// Supports MM_SIMULATE_MEM_AVAILABLE_KB environment override for deterministic testing.
 pub fn mem_available_kb() -> u64 {
-    if let Ok(sim) = std::env::var("MM_SIMULATE_MEM_AVAILABLE_KB") {
-        if let Ok(val) = sim.trim().parse::<u64>() {
-            return val;
-        }
-    }
-    kb_field("/proc/meminfo", "MemAvailable:")
+    parse_override(
+        std::env::var("MM_SIMULATE_MEM_AVAILABLE_KB")
+            .ok()
+            .as_deref(),
+    )
+    .unwrap_or_else(|| kb_field("/proc/meminfo", "MemAvailable:"))
+}
+
+fn parse_override(v: Option<&str>) -> Option<u64> {
+    v?.trim().parse().ok()
+}
+
+pub fn mem_total_kb() -> u64 {
+    static TOTAL: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *TOTAL.get_or_init(|| kb_field("/proc/meminfo", "MemTotal:"))
+}
+
+/// Default backpressure threshold: 10% of RAM, capped at 1500 MB so big machines
+/// do not evict early and 4-8 GB machines are not permanently "under pressure".
+pub fn auto_backpressure_kb(total_kb: u64) -> u64 {
+    (total_kb / 10).min(1500 * 1024)
+}
+
+/// True when MemAvailable is known (>0) and below a non-zero threshold.
+pub fn under_pressure(avail_kb: u64, threshold_kb: u64) -> bool {
+    threshold_kb > 0 && avail_kb > 0 && avail_kb < threshold_kb
 }
 
 /// (count, total_rss_kb, total_pss_kb) of live WebKit web processes.
@@ -74,13 +94,27 @@ mod tests {
 
     #[test]
     fn mem_available_kb_read_and_override() {
-        let real = mem_available_kb();
         if std::path::Path::new("/proc/meminfo").exists() {
-            assert!(real > 0);
+            assert!(mem_available_kb() > 0);
+            assert!(mem_total_kb() > 0);
         }
-        std::env::set_var("MM_SIMULATE_MEM_AVAILABLE_KB", "1048576");
-        let simulated = mem_available_kb();
-        std::env::remove_var("MM_SIMULATE_MEM_AVAILABLE_KB");
-        assert_eq!(simulated, 1048576);
+        assert_eq!(parse_override(Some(" 1048576\n")), Some(1048576));
+        assert_eq!(parse_override(Some("junk")), None);
+        assert_eq!(parse_override(None), None);
+    }
+
+    #[test]
+    fn auto_threshold_scales_and_caps() {
+        assert_eq!(auto_backpressure_kb(8 * 1024 * 1024), 838860); // 8 GB -> ~819 MB
+        assert_eq!(auto_backpressure_kb(32 * 1024 * 1024), 1500 * 1024); // capped
+        assert_eq!(auto_backpressure_kb(0), 0); // unreadable -> disabled
+    }
+
+    #[test]
+    fn under_pressure_boundaries() {
+        assert!(!under_pressure(1000, 0)); // disabled
+        assert!(!under_pressure(0, 1000)); // unknown avail
+        assert!(!under_pressure(1000, 1000)); // equal is not under
+        assert!(under_pressure(999, 1000));
     }
 }

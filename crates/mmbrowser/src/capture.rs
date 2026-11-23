@@ -98,7 +98,7 @@ pub(crate) const FORM_CAPTURE_JS: &str = "(() => { \
         const id = el.id || ''; \
         const n = el.name || ''; \
         if (!id && !n) continue; \
-        if (/pass|pwd|card|cc|cvv|cvc|ssn|otp|pin|secret|token/i.test(id + ' ' + n)) continue; \
+        if (/pass|pwd|pw|card|cvv|cvc|secret|token|otp|ssn|cc_?(num|exp|name)|pin_?(code|num)|(^|[^a-z])(cc|pin)([^a-z]|$)/i.test(id + ' ' + n)) continue; \
         if (el.type === 'checkbox' || el.type === 'radio') { \
             out.push({ id, n, v: el.checked ? 'true' : 'false', t: el.type }); \
         } else if (el.value) { \
@@ -133,6 +133,24 @@ pub(crate) fn form_restore_script(json: &str) -> String {
         }})({})",
         json
     )
+}
+
+/// scheme://authority of an http(s) URL, or None for anything else.
+fn origin_of(u: &str) -> Option<&str> {
+    let (scheme, rest) = u.split_once("://")?;
+    if scheme != "http" && scheme != "https" {
+        return None;
+    }
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    Some(&u[..scheme.len() + 3 + end])
+}
+
+/// True when both URLs are http(s) with the same scheme, host and port.
+pub(crate) fn same_origin(a: Option<&str>, b: Option<&str>) -> bool {
+    match (a.and_then(origin_of), b.and_then(origin_of)) {
+        (Some(x), Some(y)) => x.eq_ignore_ascii_case(y),
+        _ => false,
+    }
 }
 
 /// Capture non-sensitive form fields from a WebView, with 1s timeout.
@@ -201,6 +219,23 @@ mod tests {
         assert!(script.contains("['password', 'hidden', 'file'].includes(el.type)"));
         assert!(script.contains("CSS.escape(item.n)"));
         assert!(script.contains("dispatchEvent"));
+    }
+
+    #[test]
+    fn same_origin_rules() {
+        assert!(same_origin(
+            Some("https://a.com/x?q=1"),
+            Some("https://a.com/y#z")
+        ));
+        assert!(same_origin(Some("https://A.com"), Some("https://a.com/")));
+        assert!(!same_origin(Some("https://a.com/"), Some("https://b.com/")));
+        assert!(!same_origin(Some("https://a.com/"), Some("http://a.com/")));
+        assert!(!same_origin(
+            Some("https://a.com:8443/"),
+            Some("https://a.com/")
+        ));
+        assert!(!same_origin(Some("https://a.com/"), None));
+        assert!(!same_origin(Some("about:home"), Some("about:home")));
     }
 
     #[test]

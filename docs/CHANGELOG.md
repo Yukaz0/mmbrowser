@@ -37,8 +37,8 @@
 
 - Added `/proc/meminfo` `MemAvailable` reader in `procstat.rs` with
   `MM_SIMULATE_MEM_AVAILABLE_KB` override for deterministic testing.
-- Added `mem_backpressure_mb` setting in `config.toml` (default: 1500 MB / 1.5 GB;
-  0 disables).
+- Added `mem_backpressure_mb` setting in `config.toml` (default: auto =
+  min(1500 MB, 10% of MemTotal); 0 disables).
 - Implemented aggressive scheduler eviction in `scheduler.rs`: when system memory
   is below the threshold, all unfocused, non-keep-alive tabs are evicted immediately
   in LRU order while strictly preserving invariant I2 (keep-alive) and I3 (focused tab).

@@ -1,5 +1,6 @@
 use gtk::prelude::*;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use webkit2gtk::{gio, glib, LoadEvent, WebViewExt};
 
 use crate::app::BrowserApp;
@@ -10,7 +11,10 @@ use crate::snapshot::{capture_snapshot, snapshot_pane, write_png};
 use crate::tabs::row_url_display;
 use crate::ui::{now_ms, wire_history};
 
-pub fn tick(app: &Rc<BrowserApp>) {
+/// One scheduler pass. Returns true while under memory pressure (caller shortens the tick).
+pub fn tick(app: &Rc<BrowserApp>) -> bool {
+    // shortcut: the DOM media probe resolves after decide() below, so a tab that just
+    // started playing is protected one tick late; is_playing_audio() covers most cases.
     for tab in app.tabs.borrow().values() {
         if let Some(view) = &tab.view {
             if view.is_playing_audio() {
@@ -28,14 +32,20 @@ pub fn tick(app: &Rc<BrowserApp>) {
 
     let now = now_ms();
     let metas = app.collect_tab_metas();
-    let sched_cfg = app.sched_cfg();
-    if sched_cfg.aggressive {
-        let avail_kb = procstat::mem_available_kb();
-        let thresh_kb = app.config.mem_backpressure_threshold_kb();
+    let avail_kb = procstat::mem_available_kb();
+    let sched_cfg = app.sched_cfg(avail_kb);
+    // Log only on entering/leaving pressure, not every 2s tick.
+    static WAS_UNDER: AtomicBool = AtomicBool::new(false);
+    if WAS_UNDER.swap(sched_cfg.aggressive, Ordering::Relaxed) != sched_cfg.aggressive {
+        let thresh_mb = app.config.mem_backpressure_threshold_kb() / 1024;
         eprintln!(
-            "[backpressure] MemAvailable ({} MB) < threshold ({} MB) -> aggressive tick",
-            avail_kb / 1024,
-            thresh_kb / 1024
+            "[backpressure] {} (MemAvailable {} MB, threshold {thresh_mb} MB)",
+            if sched_cfg.aggressive {
+                "aggressive tick ON"
+            } else {
+                "aggressive tick OFF"
+            },
+            avail_kb / 1024
         );
     }
     let cmds = scheduler::decide(&metas, now, &sched_cfg);
@@ -47,6 +57,7 @@ pub fn tick(app: &Rc<BrowserApp>) {
             });
         }
     }
+    sched_cfg.aggressive
 }
 
 pub async fn suspend(app: &Rc<BrowserApp>, id: i64) {
@@ -135,7 +146,7 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
         }
     }
     let metas = app.collect_tab_metas();
-    let evictions = scheduler::decide_admission(&metas, Some(id), &app.sched_cfg());
+    let evictions = scheduler::decide_admission(&metas, Some(id), &app.sched_cfg_now());
     for cmd in evictions {
         if let scheduler::Cmd::Suspend(evict_id) = cmd {
             let me = Rc::clone(app);
@@ -190,6 +201,7 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
     }
     {
         let v = view.clone();
+        let form_url = url.clone();
         let app_rc = Rc::clone(app);
         view.connect_load_changed(move |_, ev| {
             if ev == LoadEvent::Committed || ev == LoadEvent::Finished {
@@ -202,7 +214,10 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
             let y = pending.get();
             if ev == LoadEvent::Finished {
                 if let Some(data) = saved_form.borrow_mut().take() {
-                    crate::capture::restore_form_fields(&v, &data);
+                    // Never replay values into a different origin (redirect, link click).
+                    if crate::capture::same_origin(Some(&form_url), v.uri().as_deref()) {
+                        crate::capture::restore_form_fields(&v, &data);
+                    }
                     app_rc.store.borrow_mut().clear_form_data(id).ok();
                 }
                 if !has_fragment && y > 0 {

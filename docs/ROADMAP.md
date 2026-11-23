@@ -223,7 +223,7 @@ building anything else.
   `cargo clippy -- -D warnings`, then manual GTK/WebKit smoke.
 - [x] 5.1 Memory backpressure: MemAvailable < 1.5GB → aggressive tick. DONE
       2026-10-13 — /proc/meminfo reader with MM_SIMULATE_MEM_AVAILABLE_KB test
-      override, mem_backpressure_mb config option (default 1500 MB), aggressive
+      override, mem_backpressure_mb config option (default auto: min(1500 MB, 10% MemTotal)), aggressive
       scheduler eviction (zero idle delay for background tabs, I2/I3 preserved,
       max_live=1 admission cap), and adaptive 2s/5s GLib tick interval.
       Verified: cargo test (84/84 green), verify.sh ALL PASSED, simulated low

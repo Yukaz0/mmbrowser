@@ -60,19 +60,15 @@ pub fn connect_signals(app: &Rc<BrowserApp>) {
         });
     }
 
-    fn schedule_tick(app: &Rc<BrowserApp>) {
+    fn schedule_tick(app: &Rc<BrowserApp>, pressure: bool) {
         let me = Rc::clone(app);
-        let interval = if me.is_mem_backpressure() {
-            Duration::from_secs(2)
-        } else {
-            Duration::from_secs(5)
-        };
+        let interval = Duration::from_secs(if pressure { 2 } else { 5 });
         glib::timeout_add_local_once(interval, move || {
-            crate::lifecycle::tick(&me);
-            schedule_tick(&me);
+            let pressure = crate::lifecycle::tick(&me);
+            schedule_tick(&me, pressure);
         });
     }
-    schedule_tick(app);
+    schedule_tick(app, false);
     let me = Rc::clone(app);
     app.window.connect_key_press_event(move |_, ev| {
         let Some(action) = map_key(*ev.keyval(), ev.state().bits()) else {

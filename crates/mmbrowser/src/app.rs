@@ -97,19 +97,16 @@ impl BrowserApp {
         Ok(app)
     }
 
-    pub fn is_mem_backpressure(&self) -> bool {
-        let threshold_kb = self.config.mem_backpressure_threshold_kb();
-        if threshold_kb == 0 {
-            return false;
-        }
-        let avail_kb = crate::procstat::mem_available_kb();
-        avail_kb > 0 && avail_kb < threshold_kb
+    /// `avail_kb` is read once per tick by the caller (one /proc read, one decision).
+    pub fn sched_cfg(&self, avail_kb: u64) -> scheduler::SchedCfg {
+        let mut cfg = self.cfg;
+        cfg.aggressive =
+            crate::procstat::under_pressure(avail_kb, self.config.mem_backpressure_threshold_kb());
+        cfg
     }
 
-    pub fn sched_cfg(&self) -> scheduler::SchedCfg {
-        let mut cfg = self.cfg;
-        cfg.aggressive = self.is_mem_backpressure();
-        cfg
+    pub fn sched_cfg_now(&self) -> scheduler::SchedCfg {
+        self.sched_cfg(crate::procstat::mem_available_kb())
     }
 
     pub fn has_tabs(&self) -> bool {
