@@ -347,11 +347,25 @@ Each task needs verification output; phase exit = checkpoint (Indonesian summary
       2041 peak (~6 min), 717–730 steady from min 8; PSS 542 / 1324 / 548–562; procs 11→3.
       Flat for 22 min. Steady RSS is over the D0 500 MB budget. Not done: multi-hour run;
       cause of the startup peak and of the ~8 min suspend delay (suspend-after is 90 s).
-- [~] 7.6 Release docs: README install/usage, keybindings, memory numbers from 7.5,
+- [ ] 7.6 Concurrency/race audit under heavy use (many tabs, rapid open/close, split
+      toggling, workspace switches, resume/suspend overlapping). Review every async
+      path in lifecycle/navigation/split for: stale tab id after await, RefCell
+      borrow across await, double resume/suspend, close during Suspending/Loading,
+      in_flight guard leaks. Each found race gets a regression test or a scripted lab.
+      Verify: stress lab (e.g. 30 tabs, 200 random open/close/split/switch ops, 0 panics,
+      tab/page/row counts consistent at the end).
+- [ ] 7.7 Own smart-memory policy, speed kept: explain and cut the 2 GB startup peak
+      (admit/resume tabs staggered, not all at once) and the ~8 min suspend delay
+      (suspend-after is 90 s). Scheduler stays pure + tested (I1–I4, D7). Candidates:
+      stagger restore, pressure-aware cap, cheaper suspend order by idle time and cost.
+      Verify: re-run `scripts/soak.sh`; peak and steady RSS table before/after; first
+      paint / tab switch latency not worse (measured).
+- [~] 7.8 Release docs: README install/usage, keybindings, memory numbers from 7.5,
       CHANGELOG, packaging check.
       Done: README UI/shortcuts/soak sections, CHANGELOG Phase 7 entry.
       Memory table in README done. TODO: packaging check (`install.sh --no-build`
       to a temp prefix), opus-reviewer on Phase 7 diff, phase checkpoint.
+
 
 ## Explicit non-goals (v1)
 
