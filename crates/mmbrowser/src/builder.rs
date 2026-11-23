@@ -5,6 +5,7 @@ pub struct UiWidgets {
     pub window: gtk::Window,
     pub notebook: gtk::Notebook,
     pub sidebar: crate::sidebar::Sidebar,
+    pub split: crate::split::SplitView,
     pub url_bar: gtk::Entry,
     pub url_completion: (gtk::ListStore, gtk::EntryCompletion),
     pub url_entry: gtk::Entry,
@@ -74,6 +75,8 @@ pub fn build_ui() -> UiWidgets {
     let content = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     content.pack_start(&sidebar.root, false, false, 0);
     content.pack_start(&notebook, true, true, 0);
+    let split = crate::split::SplitView::build();
+    content.pack_start(&split.pane, true, true, 0);
 
     let overlay = gtk::Overlay::new();
     overlay.add(&content);
@@ -102,6 +105,7 @@ pub fn build_ui() -> UiWidgets {
         window,
         notebook,
         sidebar,
+        split,
         url_bar,
         url_completion: (url_completion_model, url_completion),
         url_entry,

@@ -1,0 +1,162 @@
+// 6.3 split view: a second live tab shown to the right of the notebook.
+// The split tab is detached from the notebook + sidebar (so page indices stay
+// 1:1 with rows) and parked in `pane`; exit() re-appends it at the end.
+// I3: both panes count as focused, so the scheduler never suspends either.
+use gtk::prelude::*;
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use crate::app::BrowserApp;
+use crate::scheduler::TabState;
+
+pub struct SplitView {
+    pub pane: gtk::Box,
+    pub id: RefCell<Option<i64>>,
+}
+
+impl SplitView {
+    pub fn build() -> Self {
+        let pane = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        pane.set_no_show_all(true);
+        pane.set_size_request(320, -1);
+        pane.style_context().add_class("split-pane");
+        Self {
+            pane,
+            id: RefCell::new(None),
+        }
+    }
+}
+
+/// Scheduler focus flag: the focused tab and the split tab are both protected (I3).
+pub(crate) fn is_focused(focused: Option<i64>, split: Option<i64>, id: i64) -> bool {
+    Some(id) == focused || Some(id) == split
+}
+
+/// Tab to split next to the current one: nearest other tab in the same workspace.
+pub(crate) fn pick_partner(app: &BrowserApp) -> Option<i64> {
+    let cur = app.notebook.current_page()? as usize;
+    let next = crate::sidebar_ws::next_in_ws(&app.sidebar.ws.state.row_ws.borrow(), cur)?;
+    app.page_to_id.borrow().get(&(next as u32)).copied()
+}
+
+pub(crate) fn toggle(app: &Rc<BrowserApp>) {
+    if app.split.id.borrow().is_some() {
+        exit(app);
+    } else if let Some(id) = pick_partner(app) {
+        enter(app, id);
+    } else {
+        eprintln!("[split] needs a second tab in this workspace");
+    }
+}
+
+pub(crate) fn enter(app: &Rc<BrowserApp>, id: i64) {
+    if *app.focused.borrow() == Some(id) {
+        return;
+    }
+    exit(app);
+    let (stack, sus) = match app.tabs.borrow().get(&id) {
+        // Suspending/Loading partners would never be resumed from the pane.
+        Some(t) if matches!(t.state, TabState::Live | TabState::Sus) => {
+            (t.stack.clone(), t.state == TabState::Sus)
+        }
+        _ => return,
+    };
+    let page = app
+        .page_to_id
+        .borrow()
+        .iter()
+        .find(|(_, v)| **v == id)
+        .map(|(p, _)| *p);
+    let Some(page) = page else { return };
+    crate::sidebar::remove_tab(app, &stack, page);
+    app.split.pane.pack_start(&stack, true, true, 0);
+    app.split.pane.show();
+    *app.split.id.borrow_mut() = Some(id);
+    if sus {
+        let me = Rc::clone(app);
+        webkit2gtk::glib::MainContext::default().spawn_local(async move {
+            crate::lifecycle::resume(&me, id).await;
+        });
+    }
+}
+
+pub(crate) fn exit(app: &Rc<BrowserApp>) {
+    let Some(id) = app.split.id.borrow_mut().take() else {
+        return;
+    };
+    app.split.pane.hide();
+    app.store
+        .borrow_mut()
+        .touch_focus(id, crate::ui::now_ms())
+        .ok();
+    let tab = app
+        .tabs
+        .borrow()
+        .get(&id)
+        .map(|t| (t.stack.clone(), t.label.clone()));
+    if let Some((stack, label)) = tab {
+        app.split.pane.remove(&stack);
+        crate::sidebar::append_tab(app, &stack, &label, id);
+    }
+}
+
+/// True when no notebook row is left in the split tab's workspace.
+pub(crate) fn orphaned(row_ws: &[i64], split_ws: i64) -> bool {
+    !row_ws.contains(&split_ws)
+}
+
+/// Split tab lost its last neighbour (closed, or workspace emptied): move it back
+/// into the notebook and make it the focused tab, refreshing the toolbar state.
+pub(crate) fn promote_if_alone(app: &Rc<BrowserApp>) {
+    let Some(sid) = *app.split.id.borrow() else {
+        return;
+    };
+    let ws = app.store.borrow().tab_workspace(sid);
+    if !orphaned(&app.sidebar.ws.state.row_ws.borrow(), ws) {
+        return;
+    }
+    exit(app);
+    let Some(p) = app.notebook.n_pages().checked_sub(1) else {
+        return;
+    };
+    app.notebook.set_current_page(Some(p)); // no-op if GTK already selected it
+    let Some(id) = app.page_to_id.borrow().get(&p).copied() else {
+        return;
+    };
+    *app.focused.borrow_mut() = Some(id);
+    app.sidebar.follow(p);
+    app.sidebar.select(p);
+    if let Ok(row) = app.store.borrow().get(id) {
+        app.btn_pin.set_active(row.keep_alive);
+        app.url_entry.set_text(&row.url);
+    }
+}
+
+/// close_tab hook: a split tab has no notebook page, only the pane to clear.
+pub(crate) fn on_close(app: &BrowserApp, id: i64, stack: &gtk::Stack) {
+    if *app.split.id.borrow() == Some(id) {
+        app.split.id.borrow_mut().take();
+        app.split.pane.remove(stack);
+        app.split.pane.hide();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn orphaned_when_workspace_has_no_rows() {
+        assert!(orphaned(&[], 1));
+        assert!(orphaned(&[2, 2], 1));
+        assert!(!orphaned(&[2, 1], 1));
+    }
+
+    #[test]
+    fn both_panes_count_as_focused() {
+        assert!(is_focused(Some(1), Some(2), 1));
+        assert!(is_focused(Some(1), Some(2), 2));
+        assert!(!is_focused(Some(1), Some(2), 3));
+        assert!(!is_focused(None, None, 1));
+    }
+}

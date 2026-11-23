@@ -1,5 +1,12 @@
 # CHANGELOG — mmbrowser
 
+## Phase 6.3 — Split view (2026-11-23)
+
+- `split.rs`: Alt+S shows the neighbouring tab (same workspace) in a right-hand
+  pane; both panes count as focused for the scheduler (I3), so neither is suspended.
+- Split tab is detached from notebook + sidebar, re-appended on exit; closing the
+  last neighbour or switching workspace ends the split.
+
 ## Phase 5.5 — xdg-portal file picker (2026-11-23)
 
 - `main.rs` sets `GTK_USE_PORTAL=1` before `gtk::init` (unless already set) so

@@ -24,6 +24,7 @@ pub mod sidebar;
 pub mod sidebar_ws;
 pub mod signals;
 pub mod snapshot;
+pub mod split;
 pub mod store;
 pub mod store_history;
 pub mod store_pinned;

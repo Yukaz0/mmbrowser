@@ -20,6 +20,7 @@ pub struct BrowserApp {
     pub(crate) window: gtk::Window,
     pub(crate) notebook: gtk::Notebook,
     pub(crate) sidebar: crate::sidebar::Sidebar,
+    pub(crate) split: crate::split::SplitView,
     pub(crate) store: Rc<RefCell<Store>>,
     pub(crate) cfg: scheduler::SchedCfg,
     pub(crate) snap_dir: PathBuf,
@@ -60,6 +61,7 @@ impl BrowserApp {
             window: ui.window,
             notebook: ui.notebook,
             sidebar: ui.sidebar,
+            split: ui.split,
             store: Rc::new(RefCell::new(store)),
             cfg,
             snap_dir,
@@ -189,6 +191,7 @@ impl BrowserApp {
             KeyAction::BurgerMenu => {
                 self.btn_burger.clicked();
             }
+            KeyAction::ToggleSplit => crate::split::toggle(self),
             KeyAction::ToggleSidebar => {
                 let root = &self.sidebar.root;
                 root.set_visible(!gtk::prelude::WidgetExt::is_visible(root));
@@ -249,7 +252,7 @@ impl BrowserApp {
                     *id,
                     t.state,
                     keep,
-                    Some(*id) == *self.focused.borrow(),
+                    crate::split::is_focused(*self.focused.borrow(), *self.split.id.borrow(), *id),
                     last,
                     t.media_playing.get(),
                 )

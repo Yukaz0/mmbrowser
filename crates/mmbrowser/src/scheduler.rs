@@ -342,6 +342,19 @@ mod tests {
     }
 
     #[test]
+    fn split_two_focused_never_suspended_and_cap_counts_both() {
+        // 6.3: split pane tab is flagged focused too (I3); cap=2 evicts only the third.
+        let tabs = [
+            tab(1, true, false, true, 100),
+            tab(2, true, false, true, 100),
+            tab(3, true, false, false, 900),
+        ];
+        assert_eq!(suspended(&decide(&tabs, 950, &cfg(100_000, 2))), vec![3]);
+        // cap=1 < focused count: both focused still survive (I3 beats I1).
+        assert_eq!(suspended(&decide(&tabs, 950, &cfg(100_000, 1))), vec![3]);
+    }
+
+    #[test]
     fn clock_skew_future_last_focus_never_suspends() {
         let tabs = [tab(1, true, false, false, 5_000_000)];
         assert!(decide(&tabs, 0, &cfg(90_000, 5)).is_empty());

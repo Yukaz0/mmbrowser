@@ -94,6 +94,12 @@ impl Sidebar {
         }
         drop(v);
         if let Some(r) = self.list.row_at_index(page as i32) {
+            // Keep the tab label alive (split view re-adds it later).
+            if let Some(hb) = r.child().and_then(|c| c.downcast::<gtk::Box>().ok()) {
+                for c in hb.children().into_iter().filter(|c| c.is::<gtk::Label>()) {
+                    hb.remove(&c);
+                }
+            }
             self.list.remove(&r);
         }
     }
@@ -223,6 +229,7 @@ fn refresh_workspaces(app: &BrowserApp) {
 
 /// Show only `ws` tabs and focus its first tab (or open a fresh one if empty).
 pub(crate) fn switch_workspace(app: &Rc<BrowserApp>, ws: i64) {
+    crate::split::exit(app); // the split tab belongs to the workspace we are leaving
     let st = &app.sidebar.ws.state;
     let target = crate::sidebar_ws::first_page_in(&st.row_ws.borrow(), ws);
     st.current.set(ws);

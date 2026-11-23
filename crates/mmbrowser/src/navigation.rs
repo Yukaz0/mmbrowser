@@ -119,6 +119,7 @@ pub fn close_tab(app: &Rc<BrowserApp>, id: i64) {
         .iter()
         .find(|(_, v)| **v == id)
         .map(|(p, _)| *p);
+    crate::split::on_close(app, id, &tab.stack);
     if let Some(page) = page {
         crate::sidebar::remove_tab(app, &tab.stack, page);
     }
@@ -177,6 +178,7 @@ pub fn close_tab(app: &Rc<BrowserApp>, id: i64) {
             app.url_entry.set_text("");
         }
     }
+    crate::split::promote_if_alone(app);
 }
 
 pub fn focus_tab(app: &BrowserApp, id: i64) {

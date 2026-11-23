@@ -304,9 +304,18 @@ phase-specific command below.
       Not verified: cap across workspaces is by design (scheduler is
       workspace-blind), no dedicated test; no rename/delete/move-tab UI;
       last-workspace not persisted across restarts.
-- [ ] 6.3 Split view: two live views side by side. Both count as focused for
+- [x] 6.3 Split view: two live views side by side. Both count as focused for
       I3 (never suspended); live cap counts both.
       Verify: scheduler test with 2 focused tabs; RSS/PSS measurement pasted.
+      Evidence: Alt+S moves the neighbour tab into a right pane (detached from
+      notebook+sidebar), `split::is_focused` flags both panes; scheduler test
+      `split_two_focused_never_suspended_and_cap_counts_both`; grim lab: split,
+      unsplit, close focused tab promotes the split tab, no panic. RSS with 2
+      tabs + split: 178 MB (VmRSS, example.org + about:home). Reviewer fixes:
+      promote after was_focused, workspace switch exits split, Suspending/Loading
+      partner refused, touch_focus on exit. Not verified: PSS measurement,
+      WebView GL survival across reparent beyond the lab, split not persisted,
+      focus/URL bar follows the left pane only (Enter/Ctrl+W act on it).
 
 ## Explicit non-goals (v1)
 

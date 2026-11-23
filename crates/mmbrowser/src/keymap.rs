@@ -27,6 +27,8 @@ pub(crate) enum KeyAction {
     PinTab,
     /// 6.0: show/hide the vertical tab sidebar.
     ToggleSidebar,
+    /// 6.3: split the current tab with a neighbour (Alt+S).
+    ToggleSplit,
 }
 
 /// 4.5: zoom steps (WebKit fraction, 1.0 = 100%).
@@ -94,6 +96,9 @@ pub(crate) fn map_key(keyval: u32, state: u32) -> Option<KeyAction> {
         if keyval == *kc::b {
             return Some(KeyAction::ToggleSidebar);
         }
+        if keyval == *kc::s {
+            return Some(KeyAction::ToggleSplit);
+        }
     }
     if keyval == *kc::F5 {
         return Some(KeyAction::Reload);
@@ -133,6 +138,7 @@ mod keymap_tests {
         assert_eq!(map_key(*kc::m, alt()), Some(KeyAction::BurgerMenu));
         assert_eq!(map_key(*kc::b, alt()), Some(KeyAction::ToggleSidebar));
         assert_eq!(map_key(*kc::p, alt()), Some(KeyAction::PinTab));
+        assert_eq!(map_key(*kc::s, alt()), Some(KeyAction::ToggleSplit));
     }
 
     #[test]
