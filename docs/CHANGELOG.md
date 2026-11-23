@@ -1,5 +1,15 @@
 # CHANGELOG — mmbrowser
 
+## Phase 7 — Zen gaps closed (2026-11-23)
+
+- 7.1: URL bar, Ctrl+W, reload, zoom and pin act on the split pane last clicked
+  (`split::target`).
+- 7.2: last workspace and split pair persist across restarts (`kv` table, migration "7.2 kv").
+- 7.3: right-click a workspace button for Rename / Delete (tabs merge into the first
+  space); right-click a tab row for "Move to <workspace>".
+- 7.4: header-bar split button (same action as Alt+S) and a draggable divider (`gtk::Paned`).
+- 7.5: `scripts/soak.sh` long-run RSS+PSS sampler for our own release build.
+
 ## Phase 6.3 — Split view (2026-11-23)
 
 - `split.rs`: Alt+S shows the neighbouring tab (same workspace) in a right-hand

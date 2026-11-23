@@ -335,12 +335,22 @@ Each task needs verification output; phase exit = checkpoint (Indonesian summary
       last-workspace restore with 2+ workspaces by lab (code path only).
 - [ ] 7.3 Workspace rename/delete + move tab to workspace.
       Verify: store tests + lab.
-- [ ] 7.4 Split UI: toolbar button + draggable divider (gtk::Paned).
+- [x] 7.4 Split UI: toolbar button + draggable divider (gtk::Paned).
       Verify: grim lab.
-- [ ] 7.5 Long-run memory: own-build soak script (RSS+PSS sampled over hours, N tabs,
+      Evidence: header-bar button toggles split (same action as Alt+S); notebook+pane
+      in a gtk::Paned (initial position = half width); grim lab: divider drag moved
+      611→480 px, 0 panics; 107 tests, clippy clean, verify.sh green. Divider
+      position is not persisted.
+- [~] 7.5 Long-run memory: own-build soak script (RSS+PSS sampled over hours, N tabs,
       split on), results table pasted.
-- [ ] 7.6 Release docs: README install/usage, keybindings, memory numbers from 7.5,
+      Done: `scripts/soak.sh` written; 20 s smoke (4 tabs): RSS ~1062 MB, PSS ~427 MB,
+      0 panics. TODO: 30 min / multi-hour run result table (README "Long-run memory"
+      has a SOAK_RESULTS placeholder).
+- [~] 7.6 Release docs: README install/usage, keybindings, memory numbers from 7.5,
       CHANGELOG, packaging check.
+      Done: README UI/shortcuts/soak sections, CHANGELOG Phase 7 entry.
+      TODO: real memory numbers from 7.5, packaging check (`install.sh --no-build`
+      to a temp prefix), opus-reviewer on Phase 7 diff, phase checkpoint.
 
 ## Explicit non-goals (v1)
 
