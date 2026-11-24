@@ -32,6 +32,7 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
     }
 
     let now = now_ms();
+    let started_ms = now;
     let id = app.store.borrow_mut().insert(url, now).expect("insert tab");
     let ws = app.sidebar.ws.state.current.get();
     app.store.borrow_mut().set_tab_workspace(id, ws).ok();
@@ -55,10 +56,14 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
         let app_rc = Rc::clone(app);
         view.connect_load_changed(move |_, ev| {
             if ev == LoadEvent::Committed || ev == LoadEvent::Finished {
-                let now = now_ms();
-                app_rc.store.borrow_mut().touch_focus(id, now).ok();
                 if let Some(t) = app_rc.tabs.borrow_mut().get_mut(&id) {
                     t.state = scheduler::TabState::Live;
+                }
+                // 7.7: do NOT touch_focus here. last_focus means "last user
+                // intent"; a background page that kept loading used to reset
+                // its idle clock forever and never suspend.
+                if ev == LoadEvent::Finished {
+                    crate::ui::log_load_ms("open", id, started_ms);
                 }
             }
         });
@@ -194,25 +199,8 @@ pub fn focus_tab(app: &BrowserApp, id: i64) {
 }
 
 pub fn reload_tab(app: &Rc<BrowserApp>, id: i64) {
-    let view = app.tabs.borrow().get(&id).and_then(|t| t.view.clone());
-    let stored = app.tabs.borrow().get(&id).map(|t| t.url.clone());
-    let Some(view) = view else {
-        return;
-    };
-    // Prefer the view's live URI: after in-tab navigation (e.g. a click away
-    // from about:home) the stored Tab.url is stale. The synthetic homepage is
-    // painted via load_html() with HOME_BASE_URI, so it must be re-rendered
-    // rather than navigated to.
-    let current = view
-        .uri()
-        .map(|u| u.to_string())
-        .or(stored)
-        .unwrap_or_default();
-    if crate::sanitize::is_home_uri(&current) {
-        load_homepage(app, &view);
-    } else if !current.is_empty() {
-        view.load_uri(&current);
-    }
+    // 7.7: lives in reload.rs so this file stays inside the D7 budget.
+    crate::reload::reload_tab(app, id);
 }
 
 pub fn cycle_tab(app: &BrowserApp, dir: i32) {

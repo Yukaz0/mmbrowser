@@ -15,9 +15,11 @@ pub mod download;
 pub mod homepage;
 pub mod keymap;
 pub mod labs;
+pub mod labs_idle;
 pub mod lifecycle;
 pub mod navigation;
 pub mod procstat;
+pub mod reload;
 pub mod sanitize;
 pub mod scheduler;
 pub mod sidebar;
@@ -26,6 +28,7 @@ pub mod sidebar_ws;
 pub mod signals;
 pub mod snapshot;
 pub mod split;
+pub mod startup;
 pub mod store;
 pub mod store_history;
 pub mod store_pinned;
@@ -83,6 +86,7 @@ Options:
   --lab-zoom            Run tab zoom acceptance test
   --lab-10tab           Run 10-tab admission and eviction acceptance test
   --lab-close-middle    Run middle-tab closure and index remapping test
+  --lab-idle            Run idle-scheduler test with a self-reloading background tab
   -V, --version         Print version and exit
   -h, --help            Print this help message and exit"
     );
@@ -172,15 +176,17 @@ fn main() {
     let url2 = util::arg("--url2", &url);
     let url3 = util::arg("--url3", &url2);
     if tabs > 0 || has_explicit_url || !app.has_tabs() {
+        // 7.7: one seeded tab loads immediately; the rest are zero-RAM
+        // placeholders until clicked (cuts the measured startup peak).
         let n = tabs.max(1);
-        for i in 0..n {
-            let u = match i {
-                0 => &url,
-                1 => &url2,
-                _ => &url3,
-            };
-            app.open_tab(u);
-        }
+        let urls: Vec<String> = (0..n)
+            .map(|i| match i {
+                0 => url.clone(),
+                1 => url2.clone(),
+                _ => url3.clone(),
+            })
+            .collect();
+        startup::seed(&app, &urls);
     }
 
     let run_for: u64 = util::arg("--run-for", "0").parse().unwrap_or(0);
@@ -199,6 +205,9 @@ fn main() {
     }
 
     labs::run_if_requested(&app, &adblock);
+    if util::flag("--lab-idle") {
+        labs_idle::run(&app);
+    }
 
     eprintln!(
         "[app] started: config={} suspend_after_ms={} max_live={}",

@@ -9,9 +9,16 @@
 //   I1  live_count must not exceed cfg.max_live — excess suspended LRU-first.
 //   I2  keep_alive tabs are NEVER auto-suspended.
 //   I3  the focused tab is NEVER suspended (user is looking at it).
+//   I4  media-playing tabs are NEVER auto-suspended (Phase 5.2).
 // Precedence when they conflict (I2/I3 vs I1): I2/I3 win — we never kill a
 // tab the user pinned or is reading, even if that busts the cap; the cap is
 // a budget, not a suicide pact. Documented here and tested below.
+//
+// 7.7: `Loading` is idle-eligible too. Before 7.7 a background load that never
+// reached FINISHED could pin its web process forever, and every load event
+// refreshed last_focus, stretching the 90 s idle window. last_focus now moves
+// only on user intent, so a Loading tab that has been untouched for
+// suspend_after_ms is suspended like any other (I2/I3/I4 still protect it).
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TabState {
@@ -177,14 +184,21 @@ pub fn evict_for_admission(tabs: &[TabMeta], cfg: &SchedCfg) -> Vec<Cmd> {
     decide_admission(tabs, None, cfg)
 }
 
+/// A tab the idle scheduler may suspend: Live or Loading, idle, and not
+/// protected by I2/I3/I4. Admission keeps its own stricter rule (it never
+/// evicts a Loading tab to make room — see decide_admission).
+fn can_timeout(t: &TabMeta) -> bool {
+    matches!(t.state, TabState::Live | TabState::Loading)
+        && !t.focused
+        && !t.keep_alive
+        && !t.media_playing
+}
+
 /// Decide what to suspend. Order of returned commands is LRU-first, so a
 /// UI that executes them one per tick degrades gracefully under load.
 pub fn decide(tabs: &[TabMeta], now_ms: i64, cfg: &SchedCfg) -> Vec<Cmd> {
     let mut doomed: Vec<TabMeta> = Vec::new();
-    for t in tabs
-        .iter()
-        .filter(|t| t.state == TabState::Live && !t.focused && !t.keep_alive && !t.media_playing)
-    {
+    for t in tabs.iter().filter(|t| can_timeout(t)) {
         // Clock skew guard: last_focus in the future (suspend/resume across
         // hibernate, NTP jump) => elapsed treated as 0, never negative.
         let idle = now_ms.saturating_sub(t.last_focus_ms);
@@ -201,13 +215,7 @@ pub fn decide(tabs: &[TabMeta], now_ms: i64, cfg: &SchedCfg) -> Vec<Cmd> {
         let excess = live_after_timeout - max_live;
         let mut rest: Vec<TabMeta> = tabs
             .iter()
-            .filter(|t| {
-                t.state == TabState::Live
-                    && !t.focused
-                    && !t.keep_alive
-                    && !t.media_playing
-                    && !doomed.contains(t)
-            })
+            .filter(|t| can_timeout(t) && !doomed.contains(t))
             .copied()
             .collect();
         rest.sort_by_key(|t| t.last_focus_ms);
@@ -406,18 +414,39 @@ mod tests {
     }
 
     #[test]
-    fn focused_and_loading_protected_from_admission_and_idle() {
+    fn focused_and_loading_protected_from_admission() {
         let tabs = [
             tab_with_state(1, TabState::Loading, false, false, 100),
             tab_with_state(2, TabState::Live, false, true, 200),
             tab_with_state(3, TabState::Live, false, false, 300),
         ];
         let c = cfg(90_000, 2);
+        // Admission never evicts a tab that is still loading (it may be the
+        // tab the user just asked for) — only the idle Live one goes.
         let evictions = suspended(&decide_admission(&tabs, None, &c));
         assert_eq!(evictions, vec![3]);
 
+        // The tick is stricter since 7.7: a background Loading tab whose
+        // last user focus is older than the timeout is suspendable too.
         let idle = decide(&tabs, 10_000_000, &cfg(90_000, 5));
-        assert_eq!(suspended(&idle), vec![3]);
+        assert_eq!(suspended(&idle), vec![1, 3]);
+    }
+
+    #[test]
+    fn idle_loading_tab_suspended_after_timeout() {
+        let tabs = [tab_with_state(1, TabState::Loading, false, false, 0)];
+        assert!(decide(&tabs, 89_999, &cfg(90_000, 5)).is_empty());
+        assert_eq!(suspended(&decide(&tabs, 90_000, &cfg(90_000, 5))), vec![1]);
+    }
+
+    #[test]
+    fn protected_loading_tabs_never_suspended() {
+        // I2/I3 outrank the new Loading grace: focused and pinned loads survive.
+        let tabs = [
+            tab_with_state(1, TabState::Loading, false, true, 0),
+            tab_with_state(2, TabState::Loading, true, false, 0),
+        ];
+        assert!(decide(&tabs, 10_000_000, &cfg(90_000, 5)).is_empty());
     }
 
     #[test]

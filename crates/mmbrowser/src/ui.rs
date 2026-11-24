@@ -14,6 +14,16 @@ pub(crate) fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
+/// 7.7 measurement hook: one stderr line per finished load, parsed by
+/// scripts/soak.sh and the before/after latency table in README/docs.
+/// `kind` is "open" (new tab) or "resume" (tab switched back into a view).
+pub(crate) fn log_load_ms(kind: &str, id: i64, started_ms: i64) {
+    eprintln!(
+        "[perf] tab {id} {kind} load {} ms",
+        now_ms().saturating_sub(started_ms)
+    );
+}
+
 pub(crate) fn json_escape(s: &str) -> String {
     s.replace('\\', "\\\\").replace('"', "\\\"")
 }

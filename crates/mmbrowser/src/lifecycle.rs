@@ -179,6 +179,7 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
     let url = crate::sanitize::normalize_url_input(&raw_url);
 
     let view = webkit2gtk::WebView::new();
+    let started_ms = now_ms();
     if let Some(mgr) = view.user_content_manager() {
         app.adblock.attach(&mgr);
     }
@@ -205,14 +206,15 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
         let app_rc = Rc::clone(app);
         view.connect_load_changed(move |_, ev| {
             if ev == LoadEvent::Committed || ev == LoadEvent::Finished {
-                let now = now_ms();
-                app_rc.store.borrow_mut().touch_focus(id, now).ok();
                 if let Some(t) = app_rc.tabs.borrow_mut().get_mut(&id) {
                     t.state = scheduler::TabState::Live;
                 }
+                // 7.7: focus timestamp is owned by user actions only; a load
+                // event must not keep a background tab alive (see scheduler.rs).
             }
             let y = pending.get();
             if ev == LoadEvent::Finished {
+                crate::ui::log_load_ms("resume", id, started_ms);
                 if let Some(data) = saved_form.borrow_mut().take() {
                     // Never replay values into a different origin (redirect, link click).
                     if crate::capture::same_origin(Some(&form_url), v.uri().as_deref()) {

@@ -44,13 +44,19 @@ pub(crate) fn write_png(path: &Path, png: &[u8]) {
 pub(crate) fn snapshot_pane(path: &Path) -> gtk::Widget {
     use gtk::{Image, Label, Orientation};
     let v = gtk::Box::new(Orientation::Vertical, 6);
-    if path.exists() {
+    let hint = if path.exists() {
         let img = Image::from_file(path);
         img.set_vexpand(true);
         img.set_hexpand(true);
         v.pack_start(&img, true, true, 0);
-    }
-    let hint = Label::new(Some("suspended — this tab is not using any RAM"));
+        Label::new(Some("suspended — this tab is not using any RAM"))
+    } else {
+        // 7.7: never-loaded startup tab (or a restore whose snapshot is gone).
+        Label::new(Some(
+            "not loaded yet — click this tab to open it (uses no RAM)",
+        ))
+    };
+    hint.style_context().add_class("suspend-hint");
     v.pack_start(&hint, false, false, 0);
     v.show_all();
     v.upcast::<gtk::Widget>()
