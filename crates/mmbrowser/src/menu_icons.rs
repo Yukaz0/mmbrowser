@@ -62,7 +62,11 @@ fn draw(cr: &gtk::cairo::Context, icon: Icon) {
             cr.line_to(8.0, 14.0);
         }
         Icon::Back | Icon::Forward => {
-            let (a, b) = if matches!(icon, Icon::Back) { (10.5, 5.5) } else { (5.5, 10.5) };
+            let (a, b) = if matches!(icon, Icon::Back) {
+                (10.5, 5.5)
+            } else {
+                (5.5, 10.5)
+            };
             cr.move_to(a, 3.0);
             cr.line_to(b, 8.0);
             cr.line_to(a, 13.0);

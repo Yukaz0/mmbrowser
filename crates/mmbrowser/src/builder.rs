@@ -1,5 +1,5 @@
-use gtk::prelude::*;
 use crate::menu_icons::{icon_widget, Icon};
+use gtk::prelude::*;
 use webkit2gtk::glib;
 
 pub struct UiWidgets {

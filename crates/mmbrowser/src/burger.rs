@@ -36,7 +36,12 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
     }
     vbox.pack_start(&btn_keys, false, false, 0);
 
-        vbox.pack_start(&gtk::Separator::new(gtk::Orientation::Horizontal), false, false, 4);
+    vbox.pack_start(
+        &gtk::Separator::new(gtk::Orientation::Horizontal),
+        false,
+        false,
+        4,
+    );
 
     // ---- Pin Current Site ----
     let btn_pin = menu_button(Icon::Pin, "Pin This Site", "").0;
@@ -62,7 +67,12 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
     }
     vbox.pack_start(&btn_home, false, false, 0);
 
-        vbox.pack_start(&gtk::Separator::new(gtk::Orientation::Horizontal), false, false, 4);
+    vbox.pack_start(
+        &gtk::Separator::new(gtk::Orientation::Horizontal),
+        false,
+        false,
+        4,
+    );
 
     // ---- Data Saver toggle ----
     let (btn_ds, lbl) = menu_button(Icon::NoImage, "Data Saver", ds_text(data_saver.get()));

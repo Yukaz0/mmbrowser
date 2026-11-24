@@ -19,7 +19,11 @@ pub(crate) fn swipe_action(dx: f64, dy: f64) -> Option<KeyAction> {
     if dx.abs() < THRESHOLD || dx.abs() < dy.abs() * 2.0 {
         return None;
     }
-    Some(if dx < 0.0 { KeyAction::Back } else { KeyAction::Forward })
+    Some(if dx < 0.0 {
+        KeyAction::Back
+    } else {
+        KeyAction::Forward
+    })
 }
 
 pub(crate) fn wire_swipe(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
@@ -47,7 +51,10 @@ mod tests {
     fn swipe_needs_distance_and_horizontal_bias() {
         assert!(swipe_action(-200.0, 10.0).is_some());
         assert!(matches!(swipe_action(-200.0, 10.0), Some(KeyAction::Back)));
-        assert!(matches!(swipe_action(200.0, 10.0), Some(KeyAction::Forward)));
+        assert!(matches!(
+            swipe_action(200.0, 10.0),
+            Some(KeyAction::Forward)
+        ));
         assert!(swipe_action(-50.0, 0.0).is_none());
         assert!(swipe_action(-200.0, 150.0).is_none());
     }

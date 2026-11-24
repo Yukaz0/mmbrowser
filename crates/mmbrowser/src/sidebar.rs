@@ -57,7 +57,12 @@ impl Sidebar {
         let on_open: Cb<String> = Rc::default();
         let new_btn = gtk::Button::new();
         let nb = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        nb.pack_start(&crate::menu_icons::icon_widget(crate::menu_icons::Icon::Plus), false, false, 0);
+        nb.pack_start(
+            &crate::menu_icons::icon_widget(crate::menu_icons::Icon::Plus),
+            false,
+            false,
+            0,
+        );
         nb.pack_start(&gtk::Label::new(Some("New Tab")), false, false, 0);
         nb.set_halign(gtk::Align::Start);
         new_btn.add(&nb);
@@ -84,7 +89,9 @@ impl Sidebar {
         let hb = gtk::Box::new(gtk::Orientation::Horizontal, 4);
         hb.pack_start(label, true, true, 0);
         let close = gtk::Button::new();
-        close.set_image(Some(&crate::menu_icons::icon_widget(crate::menu_icons::Icon::Close)));
+        close.set_image(Some(&crate::menu_icons::icon_widget(
+            crate::menu_icons::Icon::Close,
+        )));
         close.set_relief(gtk::ReliefStyle::None);
         close.set_focus_on_click(false);
         close.set_tooltip_text(Some("Close tab (Ctrl+W)"));

@@ -33,7 +33,9 @@ impl SplitView {
             paned: gtk::Paned::new(gtk::Orientation::Horizontal),
             btn: {
                 let b = gtk::Button::new();
-                b.set_image(Some(&crate::menu_icons::icon_widget(crate::menu_icons::Icon::Split)));
+                b.set_image(Some(&crate::menu_icons::icon_widget(
+                    crate::menu_icons::Icon::Split,
+                )));
                 b.set_tooltip_text(Some("Split view (Alt+S)"));
                 b.set_focus_on_click(false);
                 b
