@@ -38,7 +38,7 @@ pub fn run_if_requested(app: &Rc<BrowserApp>, adblock: &Rc<Adblock>) -> bool {
         Some(2) => run_lab_urlbar(app),
         Some(3) => run_lab_keys(app),
         Some(4) => run_lab_zoom(app),
-        Some(5) => run_lab_10tab(app),
+        Some(5) => crate::labs_cap::run(app),
         Some(6) => run_lab_close_middle(app),
         Some(7) => run_lab_adblock(app, adblock),
         _ => return false,
@@ -213,25 +213,6 @@ fn run_lab_zoom(app: &Rc<BrowserApp>) {
         } else {
             println!("[lab-zoom] SUMMARY: FAIL");
         }
-        gtk::main_quit();
-    });
-}
-
-fn run_lab_10tab(app: &Rc<BrowserApp>) {
-    let app2 = Rc::clone(app);
-    glib::MainContext::default().spawn_local(async move {
-        sleep(6).await;
-        let total = app2.tab_ids().len();
-        let live_count = app2
-            .tab_list_json()
-            .lines()
-            .filter(|l| l.contains(r#""live":1"#))
-            .count();
-        let ok = total == 10 && live_count <= 5;
-        println!(
-            "[lab-10tab] tabs={total} live={live_count} SUMMARY: {}",
-            pass_str(ok)
-        );
         gtk::main_quit();
     });
 }

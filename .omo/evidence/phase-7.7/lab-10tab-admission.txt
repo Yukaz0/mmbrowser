@@ -1,0 +1,14 @@
+lab-10tab (7.7): lazy seed then focus each tab -> admission evictions
+[resume] tab 3 resumed (scroll_y=0, fragment=false)
+[resume] tab 4 resumed (scroll_y=0, fragment=false)
+[resume] tab 5 resumed (scroll_y=0, fragment=false)
+[resume] tab 6 resumed (scroll_y=0, fragment=false)
+[resume] tab 7 resumed (scroll_y=0, fragment=false)
+[suspend] tab 1 suspended. web_processes=6 web_rss=1238MB web_pss=588MB
+[resume] tab 8 resumed (scroll_y=0, fragment=false)
+[suspend] tab 3 suspended. web_processes=6 web_rss=1335MB web_pss=633MB
+[resume] tab 9 resumed (scroll_y=0, fragment=false)
+[suspend] tab 4 suspended. web_processes=6 web_rss=1336MB web_pss=640MB
+[resume] tab 10 resumed (scroll_y=0, fragment=false)
+[suspend] tab 5 suspended. web_processes=6 web_rss=1338MB web_pss=649MB
+[lab-10tab] tabs=10 live=5 SUMMARY: PASS

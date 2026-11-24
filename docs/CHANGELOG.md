@@ -32,6 +32,8 @@
   real profile there); `run_task9_matrix.sh` classifies a scenario by the lab's
   `SUMMARY:` line instead of any `FAIL` substring, so MESA's
   `VK_ERROR_INITIALIZATION_FAILED` no longer fails the spike probe. Matrix 12/12.
+- `--lab-10tab` now drives admission through focus/resume (lazy seeding made the old
+  sleep-and-count pass trivially): 9 resumes, 5 LRU evictions, `live=5`, PASS.
 
 ## Phase 7 — Zen gaps closed (2026-11-23)
 

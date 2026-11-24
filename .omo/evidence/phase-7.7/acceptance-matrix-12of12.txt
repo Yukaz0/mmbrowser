@@ -1,5 +1,5 @@
-    Finished `release` profile [optimized] target(s) in 0.09s
-Fixture server running on port 33591 (PID 22)
+    Finished `release` profile [optimized] target(s) in 0.13s
+Fixture server running on port 42065 (PID 22)
 ---------------------------------------------------------
 RUNNING: lab-keys
 EXIT_CODE: 0
@@ -44,7 +44,7 @@ RUNNING: failure-missing-snapshot-file
 STATUS: PASS (handled missing snapshot file safely)
 ---------------------------------------------------------
 RUNNING: failure-sigkill-recovery
-SIGKILL delivered to PID 5569
+SIGKILL delivered to PID 5946
 Tabs in database after SIGKILL: 3
 Restored tab entries on relaunch: 3
 STATUS: PASS (all tabs recovered after SIGKILL)

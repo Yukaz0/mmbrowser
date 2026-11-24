@@ -15,6 +15,7 @@ pub mod download;
 pub mod homepage;
 pub mod keymap;
 pub mod labs;
+pub mod labs_cap;
 pub mod labs_idle;
 pub mod lifecycle;
 pub mod navigation;
