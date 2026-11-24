@@ -10,7 +10,7 @@ vs >1GB in Brave with memory-saver on.
 - How it works: `docs/IMPLEMENTATION.md`
 - Facts the code may rely on: `docs/VERIFIED-API.md` (grep-proven, not remembered)
 - Architecture decisions: `docs/DECISIONS.md`
-- Verification suite: `./scripts/verify.sh`
+- Verification suite: `./scripts/verify.sh`; concurrency rules: `docs/RACE-AUDIT.md`
 
 Status: Production-ready baseline (Phases 1-4 complete and verified); Zen-style UI (Phases 6-7): vertical sidebar, workspaces, split view.
 D0 Budget Verified: 10 tabs open, steady-state RSS 377 MB (PSS 224 MB) ≤ 500 MB budget.
@@ -28,7 +28,7 @@ cargo build --release --manifest-path crates/mmbrowser/Cargo.toml
 # Run verification gates (7/7 checks)
 ./scripts/verify.sh
 
-# Run complete behavior matrix (12/12 scenarios)
+# Run complete behavior matrix (14/14 scenarios)
 ./scripts/run_task9_matrix.sh
 
 # Verify D0 memory budget

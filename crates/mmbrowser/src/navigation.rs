@@ -5,10 +5,10 @@ use webkit2gtk::{glib, LoadEvent, WebViewExt};
 
 use crate::app::BrowserApp;
 use crate::keymap::{ZOOM_DEFAULT, ZOOM_STEPS};
-use crate::lifecycle::suspend;
 use crate::sanitize::{attach_error_handlers, normalize_url_input};
 use crate::scheduler;
 use crate::snapshot::is_safe_snapshot_path;
+use crate::suspend::suspend;
 use crate::tabs::Tab;
 use crate::ui::{now_ms, wire_history};
 
@@ -114,7 +114,9 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
 }
 
 pub fn close_tab(app: &Rc<BrowserApp>, id: i64) {
-    app.in_flight.borrow_mut().finish_suspend(id);
+    // 7.6: the row is about to disappear; whatever suspend is in flight for
+    // this id is now dead (its future re-checks presence and aborts).
+    app.in_flight.borrow_mut().cancel_suspend(id);
     let Some(tab) = app.tabs.borrow_mut().remove(&id) else {
         return;
     };

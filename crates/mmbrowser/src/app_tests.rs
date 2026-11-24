@@ -34,9 +34,9 @@ fn keep_alive_protection_busts_cap_when_all_pinned() {
 #[test]
 fn in_flight_duplicate_suspend_suppression() {
     let mut guard = InFlightGuard::new();
-    assert!(guard.try_start_suspend(42).is_ok());
+    let token = guard.try_start_suspend(42).unwrap();
     assert!(guard.is_suspending(42));
     assert!(guard.try_start_suspend(42).is_err());
-    guard.finish_suspend(42);
+    guard.finish_suspend(42, token);
     assert!(!guard.is_suspending(42));
 }

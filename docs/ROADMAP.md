@@ -352,13 +352,23 @@ Each task needs verification output; phase exit = checkpoint (Indonesian summary
       2041 peak (~6 min), 717–730 steady from min 8; PSS 542 / 1324 / 548–562; procs 11→3.
       Flat for 22 min. Steady RSS is over the D0 500 MB budget. Not done: multi-hour run;
       cause of the startup peak and of the ~8 min suspend delay (suspend-after is 90 s).
-- [ ] 7.6 Concurrency/race audit under heavy use (many tabs, rapid open/close, split
+- [x] 7.6 Concurrency/race audit under heavy use (many tabs, rapid open/close, split
       toggling, workspace switches, resume/suspend overlapping). Review every async
       path in lifecycle/navigation/split for: stale tab id after await, RefCell
       borrow across await, double resume/suspend, close during Suspending/Loading,
       in_flight guard leaks. Each found race gets a regression test or a scripted lab.
       Verify: stress lab (e.g. 30 tabs, 200 random open/close/split/switch ops, 0 panics,
       tab/page/row counts consistent at the end).
+      DONE 2026-11-24 — inventory + findings in `docs/RACE-AUDIT.md`.
+      F1 close-during-suspend (panic on tabs.get(&id).unwrap() + double view.destroy
+      + orphan PNG) fixed: RAII SuspendGuard, presence re-check after every await,
+      close_tab -> cancel_suspend. F2 in-flight entries tokenized (SQLite id reuse;
+      stale future cannot clear a new suspend; unit test). F3 decide->execute
+      staleness fixed: state/keep-alive/media/focus re-checked at entry and at the
+      commit point (I2/I3/I4 hold if the user returns mid-capture). F5-F8 audited.
+      Regression: `--lab-close-suspend` PASS (busy page forces a 2 s capture window),
+      `--lab-stress` 200 ops / 30 tabs PASS with pages==map==rows and in-flight clear,
+      no panics. Tests 111/111, clippy clean, matrix 14/14 including both labs.
 - [x] 7.7 Own smart-memory policy, speed kept: explain and cut the 2 GB startup peak
       (admit/resume tabs staggered, not all at once) and the ~8 min suspend delay
       (suspend-after is 90 s). Scheduler stays pure + tested (I1–I4, D7). Candidates:
@@ -384,7 +394,7 @@ Each task needs verification output; phase exit = checkpoint (Indonesian summary
       = 16 self-reloads / 0 suspends / FAIL, after = suspended / `tabs.live=0` / PASS.
       Speed (`scripts/lab_latency.sh`, 8 runs each): first open 241→242 ms avg,
       resume 134→135 ms avg — not worse. Tests 110/110, clippy clean, D7 holds,
-      `scripts/verify.sh` 7/7, `scripts/run_task9_matrix.sh` 12/12.
+      `scripts/verify.sh` 7/7, `scripts/run_task9_matrix.sh` 14/14 (7.6 labs included).
       Evidence: `.omo/evidence/phase-7.7/`. Not done: pressure-aware cap,
       sequential eviction; split panes stay live by design (I3).
 - [~] 7.8 Release docs: README install/usage, keybindings, memory numbers from 7.5,

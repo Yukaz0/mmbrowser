@@ -6,6 +6,7 @@ Provides:
 - /long.html: Tall page for scroll and resume tests (height 4000px)
 - /long2.html: Second tall page for multi-tab tests
 - /t1.html, /t2.html, /t3.html, /blocked.js: Adblock test fixtures
+- /busy.html: Main-thread spin page (7.6 close-during-suspend lab)
 - /download/<name>: Attachment download endpoint with Content-Disposition
 """
 import http.server
@@ -78,6 +79,13 @@ PAGES = {
 
 BLOCKED_JS = b"window.__loaded = 'loaded';\n"
 
+# 7.6: blocks the renderer main thread so evaluate_javascript() cannot resolve
+# until the 2 s capture timeout; the lab closes the tab inside that window.
+BUSY_HTML = b"""<!doctype html><meta charset=utf-8><title>busy lab</title>
+<script>const t0 = Date.now(); while (Date.now() - t0 < 8000) {}</script>
+<p>busy page</p>
+"""
+
 
 class FixtureHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
@@ -90,6 +98,8 @@ class FixtureHandler(http.server.BaseHTTPRequestHandler):
             self.send_content(LONG2_HTML, "text/html; charset=utf-8")
         elif path == "/blocked.js":
             self.send_content(BLOCKED_JS, "application/javascript")
+        elif path == "/busy.html":
+            self.send_content(BUSY_HTML, "text/html; charset=utf-8")
         elif path in PAGES:
             self.send_content(PAGES[path], "text/html; charset=utf-8")
         elif path.startswith("/download/"):

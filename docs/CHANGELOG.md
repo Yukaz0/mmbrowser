@@ -1,5 +1,30 @@
 # CHANGELOG — mmbrowser
 
+## Phase 7.6 — Concurrency/race audit (2026-11-24)
+
+- `docs/RACE-AUDIT.md`: inventory of every `async fn`/`spawn_local` site in
+  lifecycle/navigation/split/urlbar plus findings and residual risks.
+- **Close during suspend** (real panic): `suspend()` awaited scroll/form/snapshot
+  captures and then did `tabs.get(&id).unwrap()`; `close_tab()` had already removed
+  the row and destroyed the view, so closing a `Suspending` tab aborted the UI and
+  double-destroyed the view (plus an orphan PNG). Fixed with a RAII `SuspendGuard`,
+  a presence re-check (`still_present`, same view) after **every** await, `let-else`
+  instead of `unwrap`, and `close_tab() -> cancel_suspend()`.
+- **Stale in-flight token**: SQLite can reuse a closed row's id; a late suspend
+  future could clear the in-flight entry of a new suspend for that id. The guard now
+  stores `id -> SuspendToken` and only finishes its own token (unit test
+  `stale_token_does_not_clear_new_suspend`).
+- **decide→execute staleness**: the scheduler decides on a snapshot; the user can
+  focus/pin/start media/close before the command runs, and can come back during the
+  captures. `suspendable_view()` re-checks at entry and `suspend_still_wanted()` at
+  the commit point, restoring the previous state — I2/I3/I4 hold.
+- Audited without changes: close during Loading / deferred resume (resume has no
+  await), split reparenting (Live|Sus only), RefCell-across-await (none left),
+  media probe after destroy (refcounted, errors ignored).
+- New regression labs: `--lab-close-suspend` (busy page blocks the JS thread so the
+  tab is provably `Suspending` when closed) and `--lab-stress` (30 tabs, 200
+  deterministic randomized lifecycle ops). Matrix is now 14/14; 111 unit tests.
+
 ## Phase 7.7 — Smart memory policy: startup peak + idle clock (2026-11-24)
 
 - `startup.rs`: a startup seed now admits **one live tab** (`STARTUP_LIVE_TABS`);

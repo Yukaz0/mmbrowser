@@ -111,7 +111,13 @@ run_test "lab-adblock-block" "" "$BIN" --tabs 3 --url "http://127.0.0.1:$PORT/t1
 # Happy 8: Adblock control test (unfiltered asset)
 run_test "lab-adblock-control" "MM_LAB_BLOCK=none" "$BIN" --tabs 3 --url "http://127.0.0.1:$PORT/t1.html" --url2 "http://127.0.0.1:$PORT/t2.html" --url3 "http://127.0.0.1:$PORT/t3.html" --lab-adblock
 
-# Happy 9: Spike binary regression
+# Happy 9: Close during an in-flight suspend (Phase 7.6)
+run_test "lab-close-suspend" "" "$BIN" --tabs 2 --url "http://127.0.0.1:$PORT/busy.html" --url2 about:home --suspend-after 1 --lab-close-suspend
+
+# Happy 10: 200 randomized lifecycle operations over a 30-tab strip (Phase 7.6)
+run_test "lab-stress" "" "$BIN" --tabs 30 --suspend-after 1 --url "http://127.0.0.1:$PORT/" --lab-stress
+
+# Happy 11: Spike binary regression
 run_test "spike-binary" "" "$SPIKE_BIN" --tabs 3 --url "http://127.0.0.1:$PORT/long.html"
 
 # Failure 1: Malformed TOML config fallback
@@ -204,7 +210,7 @@ fi
 echo "" >> "$EVIDENCE_FILE"
 
 if [ "$FAILURES" -eq 0 ]; then
-  echo "=== ALL TASK 9 SCENARIOS EXECUTED AND PASSED CLEANLY (12/12) ===" | tee -a "$EVIDENCE_FILE"
+  echo "=== ALL TASK 9 SCENARIOS EXECUTED AND PASSED CLEANLY (14/14) ===" | tee -a "$EVIDENCE_FILE"
   exit 0
 else
   echo "=== TASK 9 SCENARIOS COMPLETED WITH $FAILURES FAILURES ===" | tee -a "$EVIDENCE_FILE"

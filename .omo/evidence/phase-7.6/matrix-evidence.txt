@@ -1,0 +1,771 @@
+=== TASK 9 COMPLETE GTK/WEBKIT BEHAVIOR MATRIX ===
+Timestamp: 2026-11-24T23:44:49+07:00
+System: Linux neu-cachy 7.3.4-1-cachyos #1 SMP PREEMPT_DYNAMIC Fri, 13 Nov 2026 19:45:18 +0000 x86_64 GNU/Linux
+Display: :1 / wayland-1
+
+Fixture server running on port 38911 (PID 3551644)
+
+---------------------------------------------------------
+RUNNING: lab-keys
+COMMAND: env  XDG_DATA_HOME=/tmp/mmb-task9-kN9g3Y/lab-keys/data XDG_CONFIG_HOME=/tmp/mmb-task9-kN9g3Y/lab-keys/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-kN9g3Y/lab-keys/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/mmbrowser --tabs 1 --url http://127.0.0.1:38911/ --lab-keys
+link-ok: gtk 3.24.52 / webkit2gtk-4.1
+[store] migration '5.3 tabs.form_data' skipped: duplicate column name: form_data
+
+** (mmbrowser:3551769): WARNING **: 23:44:51.378: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[app] started: config=/tmp/mmb-task9-kN9g3Y/lab-keys/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
+[adblock] rules JSON missing (/tmp/mmb-task9-kN9g3Y/lab-keys/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
+[perf] tab 1 open load 515 ms
+
+** (mmbrowser:3551769): WARNING **: 23:44:53.590: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 2 open load 394 ms
+
+** (mmbrowser:3551769): WARNING **: 23:44:54.611: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 3 open load 425 ms
+[lab-keys] ctrl+t x2: PASS
+[lab-keys] ctrl+tab: PASS
+[lab-keys] alt+3: PASS
+[lab-keys] ctrl+w: PASS
+[lab-keys] esc urlbar: PASS
+[lab-keys] SUMMARY: PASS
+EXIT_CODE: 0
+STATUS: PASS
+
+---------------------------------------------------------
+RUNNING: lab-urlbar
+COMMAND: env  XDG_DATA_HOME=/tmp/mmb-task9-kN9g3Y/lab-urlbar/data XDG_CONFIG_HOME=/tmp/mmb-task9-kN9g3Y/lab-urlbar/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-kN9g3Y/lab-urlbar/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/mmbrowser --tabs 1 --url http://127.0.0.1:38911/ --lab-urlbar
+link-ok: gtk 3.24.52 / webkit2gtk-4.1
+[store] migration '5.3 tabs.form_data' skipped: duplicate column name: form_data
+
+** (mmbrowser:3553163): WARNING **: 23:45:01.029: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[app] started: config=/tmp/mmb-task9-kN9g3Y/lab-urlbar/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
+[adblock] rules JSON missing (/tmp/mmb-task9-kN9g3Y/lab-urlbar/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
+[perf] tab 1 open load 616 ms
+[perf] tab 1 open load 5541 ms
+[lab-urlbar] uri=https://en.wikipedia.org/wiki/WebKit SUMMARY: PASS
+EXIT_CODE: 0
+STATUS: PASS
+
+---------------------------------------------------------
+RUNNING: lab-resume
+COMMAND: env  XDG_DATA_HOME=/tmp/mmb-task9-kN9g3Y/lab-resume/data XDG_CONFIG_HOME=/tmp/mmb-task9-kN9g3Y/lab-resume/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-kN9g3Y/lab-resume/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/mmbrowser --tabs 2 --url http://127.0.0.1:38911/long.html --url2 about:blank --suspend-after 3 --lab-resume
+link-ok: gtk 3.24.52 / webkit2gtk-4.1
+[store] migration '5.3 tabs.form_data' skipped: duplicate column name: form_data
+
+** (mmbrowser:3554857): WARNING **: 23:45:15.753: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[app] started: config=/tmp/mmb-task9-kN9g3Y/lab-resume/config/mmbrowser/config.toml suspend_after_ms=3000 max_live=6
+[adblock] rules JSON missing (/tmp/mmb-task9-kN9g3Y/lab-resume/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
+[perf] tab 1 open load 577 ms
+[lab] A.set-scroll: 1500
+
+** (mmbrowser:3554857): WARNING **: 23:45:18.043: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 2 resumed (scroll_y=0, fragment=false)
+[perf] tab 2 resume load 241 ms
+[suspend] tab 1 suspended. web_processes=2 web_rss=351MB web_pss=177MB
+[lab] A.suspended-check: TIMEOUT/ERR
+
+** (mmbrowser:3554857): WARNING **: 23:45:36.044: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 1 resumed (scroll_y=1500, fragment=false)
+[perf] tab 1 resume load 275 ms
+[suspend] tab 2 suspended. web_processes=2 web_rss=350MB web_pss=175MB
+[lab-resume] scroll_y=1500 SUMMARY: PASS
+EXIT_CODE: 0
+STATUS: PASS
+
+---------------------------------------------------------
+RUNNING: lab-zoom
+COMMAND: env  XDG_DATA_HOME=/tmp/mmb-task9-kN9g3Y/lab-zoom/data XDG_CONFIG_HOME=/tmp/mmb-task9-kN9g3Y/lab-zoom/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-kN9g3Y/lab-zoom/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/mmbrowser --tabs 1 --url http://127.0.0.1:38911/ --lab-zoom
+link-ok: gtk 3.24.52 / webkit2gtk-4.1
+[store] migration '5.3 tabs.form_data' skipped: duplicate column name: form_data
+
+** (mmbrowser:3558069): WARNING **: 23:45:46.483: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[app] started: config=/tmp/mmb-task9-kN9g3Y/lab-zoom/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
+[adblock] rules JSON missing (/tmp/mmb-task9-kN9g3Y/lab-zoom/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
+[perf] tab 1 open load 578 ms
+[lab-zoom] zoom in: level=1.10 SUMMARY: PASS
+EXIT_CODE: 0
+STATUS: PASS
+
+---------------------------------------------------------
+RUNNING: lab-10tab
+COMMAND: env  XDG_DATA_HOME=/tmp/mmb-task9-kN9g3Y/lab-10tab/data XDG_CONFIG_HOME=/tmp/mmb-task9-kN9g3Y/lab-10tab/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-kN9g3Y/lab-10tab/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/mmbrowser --tabs 10 --max-live 5 --url http://127.0.0.1:38911/long.html --url2 http://127.0.0.1:38911/long2.html --lab-10tab
+link-ok: gtk 3.24.52 / webkit2gtk-4.1
+[store] migration '5.3 tabs.form_data' skipped: duplicate column name: form_data
+
+** (mmbrowser:3558960): WARNING **: 23:45:51.164: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[app] started: config=/tmp/mmb-task9-kN9g3Y/lab-10tab/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=5
+[adblock] rules JSON missing (/tmp/mmb-task9-kN9g3Y/lab-10tab/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
+[perf] tab 1 open load 570 ms
+
+** (mmbrowser:3558960): WARNING **: 23:45:52.288: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 3 resumed (scroll_y=0, fragment=false)
+[perf] tab 3 resume load 316 ms
+
+** (mmbrowser:3558960): WARNING **: 23:45:53.091: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 4 resumed (scroll_y=0, fragment=false)
+[perf] tab 4 resume load 273 ms
+
+** (mmbrowser:3558960): WARNING **: 23:45:53.892: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 5 resumed (scroll_y=0, fragment=false)
+[perf] tab 5 resume load 343 ms
+
+** (mmbrowser:3558960): WARNING **: 23:45:54.693: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 6 resumed (scroll_y=0, fragment=false)
+[perf] tab 6 resume load 397 ms
+
+** (mmbrowser:3558960): WARNING **: 23:45:55.495: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 7 resumed (scroll_y=0, fragment=false)
+[suspend] tab 1 suspended. web_processes=6 web_rss=899MB web_pss=346MB
+[perf] tab 7 resume load 365 ms
+
+** (mmbrowser:3558960): WARNING **: 23:45:56.296: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 8 resumed (scroll_y=0, fragment=false)
+[suspend] tab 3 suspended. web_processes=6 web_rss=930MB web_pss=343MB
+[perf] tab 8 resume load 378 ms
+
+** (mmbrowser:3558960): WARNING **: 23:45:57.097: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 9 resumed (scroll_y=0, fragment=false)
+[suspend] tab 4 suspended. web_processes=6 web_rss=920MB web_pss=339MB
+[perf] tab 9 resume load 350 ms
+
+** (mmbrowser:3558960): WARNING **: 23:45:57.899: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 10 resumed (scroll_y=0, fragment=false)
+[suspend] tab 5 suspended. web_processes=6 web_rss=914MB web_pss=339MB
+[perf] tab 10 resume load 402 ms
+[lab-10tab] tabs=10 live=5 SUMMARY: PASS
+EXIT_CODE: 0
+STATUS: PASS
+
+---------------------------------------------------------
+RUNNING: lab-close-middle
+COMMAND: env  XDG_DATA_HOME=/tmp/mmb-task9-kN9g3Y/lab-close-middle/data XDG_CONFIG_HOME=/tmp/mmb-task9-kN9g3Y/lab-close-middle/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-kN9g3Y/lab-close-middle/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/mmbrowser --tabs 3 --url http://127.0.0.1:38911/ --lab-close-middle
+link-ok: gtk 3.24.52 / webkit2gtk-4.1
+[store] migration '5.3 tabs.form_data' skipped: duplicate column name: form_data
+
+** (mmbrowser:3560373): WARNING **: 23:46:01.139: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[app] started: config=/tmp/mmb-task9-kN9g3Y/lab-close-middle/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
+[adblock] rules JSON missing (/tmp/mmb-task9-kN9g3Y/lab-close-middle/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
+[perf] tab 1 open load 573 ms
+[lab-close-middle] remaining=2 SUMMARY: PASS
+EXIT_CODE: 0
+STATUS: PASS
+
+---------------------------------------------------------
+RUNNING: lab-adblock-block
+COMMAND: env  XDG_DATA_HOME=/tmp/mmb-task9-kN9g3Y/lab-adblock-block/data XDG_CONFIG_HOME=/tmp/mmb-task9-kN9g3Y/lab-adblock-block/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-kN9g3Y/lab-adblock-block/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/mmbrowser --tabs 3 --url http://127.0.0.1:38911/t1.html --url2 http://127.0.0.1:38911/t2.html --url3 http://127.0.0.1:38911/t3.html --lab-adblock
+link-ok: gtk 3.24.52 / webkit2gtk-4.1
+[store] migration '5.3 tabs.form_data' skipped: duplicate column name: form_data
+
+** (mmbrowser:3561387): WARNING **: 23:46:06.754: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[app] started: config=/tmp/mmb-task9-kN9g3Y/lab-adblock-block/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
+[adblock] rules JSON missing (/tmp/mmb-task9-kN9g3Y/lab-adblock-block/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
+[adblock] compiling 'labtest' from /tmp/mmb-lab-filter.json
+[adblock] filter 1/2 ready (attached to 1 manager(s))
+[perf] tab 1 open load 578 ms
+
+** (mmbrowser:3561387): WARNING **: 23:46:10.046: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 2 resumed (scroll_y=0, fragment=false)
+
+** (mmbrowser:3561387): WARNING **: 23:46:10.054: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 3 resumed (scroll_y=0, fragment=false)
+[perf] tab 1 open load 3331 ms
+[perf] tab 2 resume load 253 ms
+[perf] tab 3 resume load 482 ms
+[lab-adblock] tab0: page=ok script=never expected=never PASS
+[lab-adblock] tab1: page=ok script=never expected=never PASS
+[lab-adblock] tab2: page=ok script=never expected=never PASS
+[lab-adblock] SUMMARY: PASS
+EXIT_CODE: 0
+STATUS: PASS
+
+---------------------------------------------------------
+RUNNING: lab-adblock-control
+COMMAND: env MM_LAB_BLOCK=none XDG_DATA_HOME=/tmp/mmb-task9-kN9g3Y/lab-adblock-control/data XDG_CONFIG_HOME=/tmp/mmb-task9-kN9g3Y/lab-adblock-control/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-kN9g3Y/lab-adblock-control/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/mmbrowser --tabs 3 --url http://127.0.0.1:38911/t1.html --url2 http://127.0.0.1:38911/t2.html --url3 http://127.0.0.1:38911/t3.html --lab-adblock
+link-ok: gtk 3.24.52 / webkit2gtk-4.1
+[store] migration '5.3 tabs.form_data' skipped: duplicate column name: form_data
+
+** (mmbrowser:3562530): WARNING **: 23:46:14.434: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[app] started: config=/tmp/mmb-task9-kN9g3Y/lab-adblock-control/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
+[adblock] rules JSON missing (/tmp/mmb-task9-kN9g3Y/lab-adblock-control/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
+[adblock] compiling 'labtest' from /tmp/mmb-lab-filter.json
+[adblock] filter 1/2 ready (attached to 1 manager(s))
+[perf] tab 1 open load 646 ms
+
+** (mmbrowser:3562530): WARNING **: 23:46:17.737: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 2 resumed (scroll_y=0, fragment=false)
+
+** (mmbrowser:3562530): WARNING **: 23:46:17.741: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 3 resumed (scroll_y=0, fragment=false)
+[perf] tab 1 open load 3328 ms
+[perf] tab 2 resume load 203 ms
+[perf] tab 3 resume load 469 ms
+[lab-adblock] tab0: page=ok script=loaded expected=loaded PASS
+[lab-adblock] tab1: page=ok script=loaded expected=loaded PASS
+[lab-adblock] tab2: page=ok script=loaded expected=loaded PASS
+[lab-adblock] SUMMARY: PASS
+EXIT_CODE: 0
+STATUS: PASS
+
+---------------------------------------------------------
+RUNNING: lab-close-suspend
+COMMAND: env  XDG_DATA_HOME=/tmp/mmb-task9-kN9g3Y/lab-close-suspend/data XDG_CONFIG_HOME=/tmp/mmb-task9-kN9g3Y/lab-close-suspend/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-kN9g3Y/lab-close-suspend/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/mmbrowser --tabs 2 --url http://127.0.0.1:38911/busy.html --url2 about:home --suspend-after 1 --lab-close-suspend
+link-ok: gtk 3.24.52 / webkit2gtk-4.1
+[store] migration '5.3 tabs.form_data' skipped: duplicate column name: form_data
+
+** (mmbrowser:3563678): WARNING **: 23:46:22.209: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[app] started: config=/tmp/mmb-task9-kN9g3Y/lab-close-suspend/config/mmbrowser/config.toml suspend_after_ms=1000 max_live=6
+[adblock] rules JSON missing (/tmp/mmb-task9-kN9g3Y/lab-close-suspend/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
+
+** (mmbrowser:3563678): WARNING **: 23:46:24.013: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 2 resumed (scroll_y=0, fragment=false)
+[perf] tab 2 resume load 423 ms
+[lab-close-suspend] victim=1 tab_gone=true row_gone=true page_gone=true snap_gone=true in_flight_clear=true SUMMARY: PASS
+EXIT_CODE: 0
+STATUS: PASS
+
+---------------------------------------------------------
+RUNNING: lab-stress
+COMMAND: env  XDG_DATA_HOME=/tmp/mmb-task9-kN9g3Y/lab-stress/data XDG_CONFIG_HOME=/tmp/mmb-task9-kN9g3Y/lab-stress/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-kN9g3Y/lab-stress/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/mmbrowser --tabs 30 --suspend-after 1 --url http://127.0.0.1:38911/ --lab-stress
+link-ok: gtk 3.24.52 / webkit2gtk-4.1
+[store] migration '5.3 tabs.form_data' skipped: duplicate column name: form_data
+
+** (mmbrowser:3565002): WARNING **: 23:46:31.665: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[app] started: config=/tmp/mmb-task9-kN9g3Y/lab-stress/config/mmbrowser/config.toml suspend_after_ms=1000 max_live=6
+[adblock] rules JSON missing (/tmp/mmb-task9-kN9g3Y/lab-stress/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
+
+** (mmbrowser:3565002): WARNING **: 23:46:32.056: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+
+** (mmbrowser:3565002): WARNING **: 23:46:32.150: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+
+** (mmbrowser:3565002): WARNING **: 23:46:32.204: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+
+** (mmbrowser:3565002): WARNING **: 23:46:32.264: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 1 open load 711 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:32.387: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 8 resumed (scroll_y=0, fragment=false)
+
+** (mmbrowser:3565002): WARNING **: 23:46:32.517: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 31 open load 597 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:32.718: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 31 already in-flight suspending
+[perf] tab 32 open load 679 ms
+[perf] tab 33 open load 624 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:32.884: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 17 resumed (scroll_y=0, fragment=false)
+[suspend] tab 32 already in-flight suspending
+[perf] tab 34 open load 627 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:32.916: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 32 already in-flight suspending
+[perf] tab 8 resume load 609 ms
+[suspend] tab 31 suspended. web_processes=10 web_rss=1342MB web_pss=454MB
+[suspend] tab 33 suspended. web_processes=10 web_rss=1545MB web_pss=506MB
+[suspend] tab 1 suspended. web_processes=9 web_rss=1482MB web_pss=484MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:33.514: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 31 resumed (scroll_y=0, fragment=false)
+
+** (mmbrowser:3565002): WARNING **: 23:46:33.622: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 26 resumed (scroll_y=0, fragment=false)
+[perf] tab 17 resume load 743 ms
+[perf] tab 36 open load 917 ms
+[perf] tab 35 open load 1117 ms
+[suspend] tab 34 suspended. web_processes=10 web_rss=1453MB web_pss=479MB
+[perf] tab 37 open load 902 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:33.855: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 6 resumed (scroll_y=0, fragment=false)
+[suspend] tab 35 already in-flight suspending
+[suspend] tab 36 already in-flight suspending
+[suspend] tab 32 suspended. web_processes=10 web_rss=1545MB web_pss=504MB
+[suspend] tab 8 suspended. web_processes=10 web_rss=1563MB web_pss=507MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:34.205: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+
+** (mmbrowser:3565002): WARNING **: 23:46:34.352: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 17 suspended. web_processes=9 web_rss=1263MB web_pss=433MB
+[suspend] tab 35 suspended. web_processes=9 web_rss=1267MB web_pss=432MB
+[suspend] tab 36 suspended. web_processes=9 web_rss=1266MB web_pss=431MB
+[perf] tab 26 resume load 1109 ms
+[perf] tab 31 resume load 1217 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:34.777: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 3 resumed (scroll_y=0, fragment=false)
+[suspend] tab 31 already in-flight suspending
+[perf] tab 6 resume load 925 ms
+[suspend] tab 37 suspended. web_processes=7 web_rss=945MB web_pss=361MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:34.921: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 31 suspended. web_processes=7 web_rss=997MB web_pss=385MB
+[perf] tab 38 open load 941 ms
+[perf] tab 39 open load 806 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:35.193: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 25 resumed (scroll_y=0, fragment=false)
+[suspend] tab 26 suspended. web_processes=7 web_rss=1027MB web_pss=389MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:35.316: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 6 suspended. web_processes=7 web_rss=1003MB web_pss=382MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:35.522: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 13 resumed (scroll_y=0, fragment=false)
+[perf] tab 3 resume load 750 ms
+[perf] tab 40 open load 608 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:35.562: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 38 suspended. web_processes=8 web_rss=1212MB web_pss=443MB
+[perf] tab 25 resume load 589 ms
+[suspend] tab 39 suspended. web_processes=8 web_rss=1320MB web_pss=462MB
+[suspend] tab 3 suspended. web_processes=8 web_rss=1336MB web_pss=464MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:36.051: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 41 open load 794 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:36.141: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 13 resume load 681 ms
+[suspend] tab 40 suspended. web_processes=7 web_rss=1027MB web_pss=388MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:36.339: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 42 open load 844 ms
+[suspend] tab 25 suspended. web_processes=7 web_rss=1028MB web_pss=387MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:36.565: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 43 open load 578 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:36.661: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 13 already in-flight suspending
+[suspend] tab 42 already in-flight suspending
+[suspend] tab 41 suspended. web_processes=8 web_rss=1135MB web_pss=422MB
+[perf] tab 44 open load 670 ms
+[suspend] tab 13 suspended. web_processes=7 web_rss=1173MB web_pss=428MB
+[suspend] tab 42 suspended. web_processes=7 web_rss=1225MB web_pss=435MB
+[perf] tab 45 open load 746 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:37.155: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 18 resumed (scroll_y=0, fragment=false)
+
+** (mmbrowser:3565002): WARNING **: 23:46:37.183: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 3 resumed (scroll_y=0, fragment=false)
+
+** (mmbrowser:3565002): WARNING **: 23:46:37.254: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 33 resumed (scroll_y=0, fragment=false)
+[perf] tab 47 open load 638 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:37.328: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 43 suspended. web_processes=7 web_rss=963MB web_pss=378MB
+[perf] tab 18 resume load 345 ms
+[perf] tab 3 resume load 344 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:37.531: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 47 suspended. web_processes=7 web_rss=1053MB web_pss=405MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:37.773: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 48 open load 514 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:37.875: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 33 resume load 693 ms
+[suspend] tab 18 suspended. web_processes=8 web_rss=1131MB web_pss=415MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:38.078: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 49 open load 602 ms
+[suspend] tab 3 suspended. web_processes=8 web_rss=1203MB web_pss=437MB
+[suspend] tab 45 suspended. web_processes=8 web_rss=1269MB web_pss=455MB
+[suspend] tab 33 suspended. web_processes=8 web_rss=1268MB web_pss=454MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:38.626: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 51 open load 838 ms
+[perf] tab 50 open load 973 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:38.747: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+
+** (mmbrowser:3565002): WARNING **: 23:46:38.844: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 52 open load 836 ms
+[suspend] tab 49 suspended. web_processes=8 web_rss=1146MB web_pss=420MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:39.026: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 50 suspended. web_processes=8 web_rss=1219MB web_pss=447MB
+[perf] tab 53 open load 657 ms
+[suspend] tab 51 suspended. web_processes=8 web_rss=1269MB web_pss=453MB
+[suspend] tab 52 suspended. web_processes=8 web_rss=1268MB web_pss=452MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:39.538: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 34 resumed (scroll_y=0, fragment=false)
+
+** (mmbrowser:3565002): WARNING **: 23:46:39.624: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 54 open load 930 ms
+[perf] tab 55 open load 833 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:39.707: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+
+** (mmbrowser:3565002): WARNING **: 23:46:39.809: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 53 suspended. web_processes=8 web_rss=1130MB web_pss=420MB
+[perf] tab 56 open load 1036 ms
+[perf] tab 54 open load 1331 ms
+[suspend] tab 55 suspended. web_processes=7 web_rss=1109MB web_pss=412MB
+[perf] tab 57 open load 589 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:40.261: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 2 resumed (scroll_y=0, fragment=false)
+[perf] tab 34 resume load 725 ms
+[suspend] tab 54 suspended. web_processes=7 web_rss=1081MB web_pss=404MB
+[perf] tab 58 open load 730 ms
+[perf] tab 59 open load 630 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:40.505: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 3 resumed (scroll_y=0, fragment=false)
+[suspend] tab 56 suspended. web_processes=7 web_rss=1073MB web_pss=400MB
+[perf] tab 2 resume load 451 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:40.809: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 47 resumed (scroll_y=0, fragment=false)
+
+** (mmbrowser:3565002): WARNING **: 23:46:40.929: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 57 suspended. web_processes=8 web_rss=1226MB web_pss=441MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:41.165: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 3 resume load 733 ms
+[suspend] tab 58 suspended. web_processes=8 web_rss=1230MB web_pss=434MB
+[suspend] tab 59 suspended. web_processes=8 web_rss=1245MB web_pss=437MB
+[suspend] tab 2 suspended. web_processes=8 web_rss=1244MB web_pss=437MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:41.671: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 26 resumed (scroll_y=0, fragment=false)
+[perf] tab 47 resume load 864 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:41.729: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 22 resumed (scroll_y=0, fragment=false)
+
+** (mmbrowser:3565002): WARNING **: 23:46:41.760: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 60 open load 903 ms
+[suspend] tab 3 suspended. web_processes=8 web_rss=1028MB web_pss=385MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:41.943: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 39 resumed (scroll_y=0, fragment=false)
+[suspend] tab 60 already in-flight suspending
+[suspend] tab 47 suspended. web_processes=9 web_rss=1151MB web_pss=423MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:42.128: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 60 already in-flight suspending
+[perf] tab 61 open load 1039 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:42.265: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 26 resume load 690 ms
+[suspend] tab 60 suspended. web_processes=9 web_rss=1405MB web_pss=496MB
+[suspend] tab 61 suspended. web_processes=9 web_rss=1409MB web_pss=494MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:42.632: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 39 resume load 783 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:42.773: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 22 resume load 1112 ms
+[perf] tab 63 open load 737 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:42.872: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 63 already in-flight suspending
+[perf] tab 62 open load 1192 ms
+[suspend] tab 39 suspended. web_processes=10 web_rss=1474MB web_pss=513MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:43.124: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 62 already in-flight suspending
+[suspend] tab 63 already in-flight suspending
+
+** (mmbrowser:3565002): WARNING **: 23:46:43.334: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 39 resumed (scroll_y=0, fragment=false)
+[perf] tab 65 open load 819 ms
+[perf] tab 64 open load 1186 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:43.499: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 64 already in-flight suspending
+[suspend] tab 65 already in-flight suspending
+[perf] tab 67 open load 735 ms
+[perf] tab 66 open load 837 ms
+[suspend] tab 62 suspended. web_processes=12 web_rss=1829MB web_pss=600MB
+[suspend] tab 63 suspended. web_processes=12 web_rss=1826MB web_pss=597MB
+[perf] tab 68 open load 951 ms
+[perf] tab 39 resume load 861 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:44.215: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 53 resumed (scroll_y=0, fragment=false)
+
+** (mmbrowser:3565002): WARNING **: 23:46:44.303: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 69 open load 920 ms
+[suspend] tab 64 suspended. web_processes=12 web_rss=1936MB web_pss=611MB
+[suspend] tab 65 suspended. web_processes=12 web_rss=1935MB web_pss=609MB
+[suspend] tab 67 suspended. web_processes=12 web_rss=1937MB web_pss=609MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:44.951: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 2 resumed (scroll_y=0, fragment=false)
+[suspend] tab 69 already in-flight suspending
+[suspend] tab 66 suspended. web_processes=13 web_rss=2095MB web_pss=646MB
+[perf] tab 53 resume load 916 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:45.173: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 39 suspended. web_processes=14 web_rss=2252MB web_pss=677MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:45.429: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 70 open load 1225 ms
+[suspend] tab 69 suspended. web_processes=11 web_rss=1694MB web_pss=540MB
+[perf] tab 2 resume load 754 ms
+[suspend] tab 53 suspended. web_processes=10 web_rss=1547MB web_pss=506MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:45.890: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+
+** (mmbrowser:3565002): WARNING **: 23:46:46.015: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 71 open load 971 ms
+[suspend] tab 2 suspended. web_processes=10 web_rss=1560MB web_pss=519MB
+[perf] tab 72 open load 992 ms
+[suspend] tab 70 suspended. web_processes=10 web_rss=1581MB web_pss=521MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:46.666: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 4 resumed (scroll_y=0, fragment=false)
+
+** (mmbrowser:3565002): WARNING **: 23:46:46.699: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 73 open load 913 ms
+[suspend] tab 72 suspended. web_processes=10 web_rss=1518MB web_pss=515MB
+[perf] tab 74 open load 953 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:47.003: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 73 already in-flight suspending
+[suspend] tab 74 already in-flight suspending
+[suspend] tab 4 suspended. web_processes=10 web_rss=1730MB web_pss=554MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:47.473: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 18 resumed (scroll_y=0, fragment=false)
+[perf] tab 75 open load 782 ms
+[suspend] tab 68 suspended. web_processes=11 web_rss=1782MB web_pss=564MB
+[perf] tab 76 open load 633 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:47.675: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 30 resumed (scroll_y=0, fragment=false)
+[suspend] tab 75 already in-flight suspending
+[suspend] tab 73 suspended. web_processes=10 web_rss=1602MB web_pss=523MB
+[suspend] tab 74 suspended. web_processes=10 web_rss=1619MB web_pss=526MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:48.040: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 18 resume load 685 ms
+[suspend] tab 75 suspended. web_processes=8 web_rss=1247MB web_pss=428MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:48.284: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 74 resumed (scroll_y=0, fragment=false)
+
+** (mmbrowser:3565002): WARNING **: 23:46:48.360: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 67 resumed (scroll_y=0, fragment=false)
+[suspend] tab 76 suspended. web_processes=10 web_rss=1361MB web_pss=467MB
+[perf] tab 30 resume load 948 ms
+[suspend] tab 18 suspended. web_processes=8 web_rss=1304MB web_pss=451MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:48.785: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+
+** (mmbrowser:3565002): WARNING **: 23:46:48.923: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 61 resumed (scroll_y=0, fragment=false)
+[perf] tab 67 resume load 655 ms
+[perf] tab 74 resume load 731 ms
+[perf] tab 77 open load 999 ms
+[suspend] tab 30 suspended. web_processes=9 web_rss=1427MB web_pss=490MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:49.313: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 2 resumed (scroll_y=0, fragment=false)
+[suspend] tab 77 suspended. web_processes=7 web_rss=1101MB web_pss=399MB
+[perf] tab 61 resume load 535 ms
+[perf] tab 74 resume load 1257 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:49.565: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 60 resumed (scroll_y=0, fragment=false)
+[suspend] tab 74 suspended. web_processes=7 web_rss=1079MB web_pss=388MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:49.792: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 2 resume load 542 ms
+[suspend] tab 67 suspended. web_processes=7 web_rss=1053MB web_pss=381MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:50.039: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 61 suspended. web_processes=7 web_rss=1059MB web_pss=387MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:50.314: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 60 resume load 817 ms
+[suspend] tab 2 suspended. web_processes=7 web_rss=1064MB web_pss=386MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:50.565: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 2 resumed (scroll_y=0, fragment=false)
+[perf] tab 78 open load 777 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:50.607: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 60 suspended. web_processes=8 web_rss=1134MB web_pss=401MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:50.774: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 79 open load 792 ms
+[suspend] tab 78 suspended. web_processes=8 web_rss=1203MB web_pss=433MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:51.062: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 43 resumed (scroll_y=0, fragment=false)
+
+** (mmbrowser:3565002): WARNING **: 23:46:51.124: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 41 resumed (scroll_y=0, fragment=false)
+[perf] tab 80 open load 873 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:51.219: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 80 already in-flight suspending
+[suspend] tab 79 suspended. web_processes=10 web_rss=1456MB web_pss=491MB
+[perf] tab 2 resume load 885 ms
+[perf] tab 81 open load 845 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:51.541: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 76 resumed (scroll_y=0, fragment=false)
+[suspend] tab 80 already in-flight suspending
+[perf] tab 82 open load 845 ms
+[perf] tab 43 resume load 555 ms
+[suspend] tab 81 suspended. web_processes=10 web_rss=1569MB web_pss=504MB
+[suspend] tab 82 already in-flight suspending
+
+** (mmbrowser:3565002): WARNING **: 23:46:51.822: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 58 resumed (scroll_y=0, fragment=false)
+[suspend] tab 82 already in-flight suspending
+
+** (mmbrowser:3565002): WARNING **: 23:46:51.896: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 82 already in-flight suspending
+[perf] tab 83 open load 762 ms
+[suspend] tab 2 suspended. web_processes=11 web_rss=1636MB web_pss=521MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:52.185: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 83 already in-flight suspending
+[suspend] tab 80 suspended. web_processes=10 web_rss=1569MB web_pss=504MB
+[suspend] tab 82 suspended. web_processes=10 web_rss=1584MB web_pss=509MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:52.680: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 76 resume load 1215 ms
+[suspend] tab 43 suspended. web_processes=11 web_rss=1631MB web_pss=522MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:53.005: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 76 already in-flight suspending
+[perf] tab 84 open load 1219 ms
+[perf] tab 58 resume load 1294 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:53.211: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 13 resumed (scroll_y=0, fragment=false)
+[suspend] tab 58 already in-flight suspending
+[suspend] tab 84 already in-flight suspending
+[perf] tab 86 open load 653 ms
+[perf] tab 85 open load 1149 ms
+[suspend] tab 76 suspended. web_processes=10 web_rss=1686MB web_pss=523MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:53.541: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 85 already in-flight suspending
+
+** (mmbrowser:3565002): WARNING **: 23:46:53.729: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 87 open load 826 ms
+[suspend] tab 58 suspended. web_processes=11 web_rss=1733MB web_pss=532MB
+[suspend] tab 84 suspended. web_processes=11 web_rss=1736MB web_pss=531MB
+[perf] tab 13 resume load 946 ms
+[suspend] tab 86 suspended. web_processes=11 web_rss=1853MB web_pss=554MB
+[suspend] tab 85 suspended. web_processes=11 web_rss=1853MB web_pss=554MB
+[perf] tab 88 open load 977 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:54.561: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 4 resumed (scroll_y=0, fragment=false)
+[suspend] tab 13 suspended. web_processes=8 web_rss=1239MB web_pss=405MB
+[perf] tab 89 open load 965 ms
+[suspend] tab 87 suspended. web_processes=8 web_rss=1239MB web_pss=404MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:54.794: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+
+** (mmbrowser:3565002): WARNING **: 23:46:54.887: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 28 resumed (scroll_y=0, fragment=false)
+[suspend] tab 89 suspended. web_processes=8 web_rss=1132MB web_pss=403MB
+[perf] tab 4 resume load 468 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:55.127: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+
+** (mmbrowser:3565002): WARNING **: 23:46:55.235: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 4 suspended. web_processes=9 web_rss=1394MB web_pss=476MB
+
+** (mmbrowser:3565002): WARNING **: 23:46:55.486: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 4 resumed (scroll_y=0, fragment=false)
+[perf] tab 28 resume load 604 ms
+[perf] tab 90 open load 699 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:55.571: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[suspend] tab 90 already in-flight suspending
+
+** (mmbrowser:3565002): WARNING **: 23:46:55.718: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[perf] tab 91 open load 662 ms
+[suspend] tab 90 suspended. web_processes=11 web_rss=1710MB web_pss=530MB
+[perf] tab 92 open load 778 ms
+[suspend] tab 28 suspended. web_processes=11 web_rss=1726MB web_pss=533MB
+[perf] tab 93 open load 749 ms
+
+** (mmbrowser:3565002): WARNING **: 23:46:56.329: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[resume] tab 77 resumed (scroll_y=0, fragment=false)
+[suspend] tab 91 suspended. web_processes=9 web_rss=1442MB web_pss=460MB
+[perf] tab 94 open load 886 ms
+[suspend] tab 93 suspended. web_processes=9 web_rss=1440MB web_pss=457MB
+[suspend] tab 92 suspended. web_processes=9 web_rss=1533MB web_pss=481MB
+[perf] tab 77 resume load 765 ms
+[lab-stress] ops=200 tabs=44 pages=44 split=false rows=44 map=44 map_ids_ok=true in_flight_clear=true SUMMARY: PASS
+EXIT_CODE: 0
+STATUS: PASS
+
+---------------------------------------------------------
+RUNNING: spike-binary
+COMMAND: env  XDG_DATA_HOME=/tmp/mmb-task9-kN9g3Y/spike-binary/data XDG_CONFIG_HOME=/tmp/mmb-task9-kN9g3Y/spike-binary/config MM_DOWNLOAD_DIR=/tmp/mmb-task9-kN9g3Y/spike-binary/downloads /home/neu/Documents/code/pribadi/browser-local/crates/mmbrowser/target/release/spike --tabs 3 --url http://127.0.0.1:38911/long.html
+[cfg] cache_model=browser readback=WebBrowser compositing_env=None
+[load] tab 0 COMMITTED uri=Some("http://127.0.0.1:38911/long.html")
+[load] tab 2 COMMITTED uri=Some("http://127.0.0.1:38911/long.html")
+[load] tab 1 COMMITTED uri=Some("http://127.0.0.1:38911/long.html")
+[load] tab 2 FINISHED
+[load] tab 1 FINISHED
+[load] tab 0 FINISHED
+[t+8s BEFORE] web_processes=3 web_rss=484 MB web_pss=213 MB ui_rss=143 MB
+[snap] wrote /tmp/mmb-spike-snap.png
+[destroy] removing tab 2
+[t+20s AFTER] web_processes=3 web_rss=484 MB web_pss=212 MB ui_rss=143 MB
+EXIT_CODE: 0
+STATUS: PASS (exit 0, no verdict line)
+
+---------------------------------------------------------
+RUNNING: failure-malformed-toml
+link-ok: gtk 3.24.52 / webkit2gtk-4.1
+[config] config is not valid TOML (TOML parse error at line 1, column 16
+  |
+1 | [invalid_syntax
+  |                ^
+unclosed table, expected `]`
+); using defaults
+[store] migration '5.3 tabs.form_data' skipped: duplicate column name: form_data
+
+** (mmbrowser:3573793): WARNING **: 23:47:20.522: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[app] started: config=/tmp/mmb-task9-kN9g3Y/fail_toml/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
+[adblock] rules JSON missing (/tmp/mmb-task9-kN9g3Y/fail_toml/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
+[perf] tab 1 open load 1434 ms
+STATUS: PASS (gracefully warned and loaded defaults without crashing)
+
+---------------------------------------------------------
+RUNNING: failure-missing-snapshot-file
+link-ok: gtk 3.24.52 / webkit2gtk-4.1
+[store] migration '4.5 tabs.zoom' skipped: duplicate column name: zoom
+[store] migration '5.3 tabs.form_data' skipped: duplicate column name: form_data
+[store] migration '6.2 tabs.workspace_id' skipped: duplicate column name: workspace_id
+[app] restored 1 tabs as suspended snapshots
+
+** (mmbrowser:3575001): WARNING **: 23:47:25.361: WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND is deprecated and is equivalent to WEBKIT_HARDWARE_ACCELERATION_POLICY_ALWAYS now
+[app] started: config=/tmp/mmb-task9-kN9g3Y/fail_snap/config/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
+[adblock] rules JSON missing (/tmp/mmb-task9-kN9g3Y/fail_snap/data/mmbrowser/filters/easylist-rules.json), skipping filter 'easylist'
+[perf] tab 2 open load 1165 ms
+STATUS: PASS (handled missing snapshot file safely)
+
+---------------------------------------------------------
+RUNNING: failure-sigkill-recovery
+SIGKILL delivered to PID 3575730
+Tabs in database after SIGKILL: 3
+link-ok: gtk 3.24.52 / webkit2gtk-4.1
+[store] migration '4.5 tabs.zoom' skipped: duplicate column name: zoom
+[store] migration '5.3 tabs.form_data' skipped: duplicate column name: form_data
+[store] migration '6.2 tabs.workspace_id' skipped: duplicate column name: workspace_id
+[app] restored 3 tabs as suspended snapshots
+{"id":1,"page":0,"title":"","url":"http://127.0.0.1:38911/long.html","live":0}
+{"id":2,"page":1,"title":"","url":"http://127.0.0.1:38911/long2.html","live":0}
+{"id":3,"page":2,"title":"","url":"http://127.0.0.1:38911/long2.html","live":0}
+Restored tab entries on relaunch: 3
+STATUS: PASS (all tabs recovered after SIGKILL)
+
+=== ALL TASK 9 SCENARIOS EXECUTED AND PASSED CLEANLY (14/14) ===

@@ -17,6 +17,8 @@ pub mod keymap;
 pub mod labs;
 pub mod labs_cap;
 pub mod labs_idle;
+pub mod labs_race;
+pub mod labs_stress;
 pub mod lifecycle;
 pub mod navigation;
 pub mod procstat;
@@ -34,6 +36,7 @@ pub mod store;
 pub mod store_history;
 pub mod store_pinned;
 pub mod store_workspace;
+pub mod suspend;
 pub mod tabs;
 pub mod ui;
 pub mod urlbar;
@@ -88,6 +91,8 @@ Options:
   --lab-10tab           Run 10-tab admission and eviction acceptance test
   --lab-close-middle    Run middle-tab closure and index remapping test
   --lab-idle            Run idle-scheduler test with a self-reloading background tab
+  --lab-close-suspend   Close a tab while its suspend is awaiting capture
+  --lab-stress          Run 200 random lifecycle ops over the tab strip
   -V, --version         Print version and exit
   -h, --help            Print this help message and exit"
     );
@@ -208,6 +213,12 @@ fn main() {
     labs::run_if_requested(&app, &adblock);
     if util::flag("--lab-idle") {
         labs_idle::run(&app);
+    }
+    if util::flag("--lab-close-suspend") {
+        labs_race::run(&app);
+    }
+    if util::flag("--lab-stress") {
+        labs_stress::run(&app);
     }
 
     eprintln!(

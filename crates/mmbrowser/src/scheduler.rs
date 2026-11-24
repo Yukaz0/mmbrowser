@@ -74,9 +74,15 @@ impl TabMeta {
     }
 }
 
+/// Token for one in-flight suspend of a tab id. A future may outlive the tab
+/// (close during capture) and the id may be reused by SQLite for a new row, so
+/// finishing with a stale token must NOT clear the new suspend's entry.
+pub type SuspendToken = u64;
+
 #[derive(Debug, Default, Clone)]
 pub struct InFlightGuard {
-    suspending: std::collections::HashSet<i64>,
+    suspending: std::collections::HashMap<i64, SuspendToken>,
+    next: SuspendToken,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -95,20 +101,33 @@ impl InFlightGuard {
         Self::default()
     }
 
-    pub fn try_start_suspend(&mut self, id: i64) -> Result<(), DuplicateSuspendError> {
-        if self.suspending.insert(id) {
-            Ok(())
-        } else {
-            Err(DuplicateSuspendError(id))
+    pub fn try_start_suspend(&mut self, id: i64) -> Result<SuspendToken, DuplicateSuspendError> {
+        if self.suspending.contains_key(&id) {
+            return Err(DuplicateSuspendError(id));
+        }
+        self.next = self.next.wrapping_add(1);
+        self.suspending.insert(id, self.next);
+        Ok(self.next)
+    }
+
+    /// Release only our own entry (see SuspendToken).
+    pub fn finish_suspend(&mut self, id: i64, token: SuspendToken) {
+        if self.suspending.get(&id) == Some(&token) {
+            self.suspending.remove(&id);
         }
     }
 
-    pub fn finish_suspend(&mut self, id: i64) {
+    /// The tab row is gone (closed): whatever is in flight for this id is dead.
+    pub fn cancel_suspend(&mut self, id: i64) {
         self.suspending.remove(&id);
     }
 
     pub fn is_suspending(&self, id: i64) -> bool {
-        self.suspending.contains(&id)
+        self.suspending.contains_key(&id)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.suspending.is_empty()
     }
 }
 
@@ -452,10 +471,28 @@ mod tests {
     #[test]
     fn duplicate_suspend_suppression() {
         let mut guard = InFlightGuard::new();
-        assert!(guard.try_start_suspend(1).is_ok());
+        let t1 = guard.try_start_suspend(1).unwrap();
         assert_eq!(guard.try_start_suspend(1), Err(DuplicateSuspendError(1)));
-        guard.finish_suspend(1);
+        guard.finish_suspend(1, t1);
         assert!(guard.try_start_suspend(1).is_ok());
+    }
+
+    /// 7.6: a future that outlived its tab (closed + id reused by SQLite) must
+    /// not clear the in-flight entry of the NEW suspend for the same id.
+    #[test]
+    fn stale_token_does_not_clear_new_suspend() {
+        let mut guard = InFlightGuard::new();
+        let stale = guard.try_start_suspend(7).unwrap();
+        guard.cancel_suspend(7); // close_tab removed the row
+        let fresh = guard.try_start_suspend(7).unwrap();
+        assert_ne!(stale, fresh);
+        guard.finish_suspend(7, stale); // old future wakes up
+        assert!(
+            guard.is_suspending(7),
+            "new suspend must survive a stale finish"
+        );
+        guard.finish_suspend(7, fresh);
+        assert!(guard.is_empty());
     }
 
     #[test]

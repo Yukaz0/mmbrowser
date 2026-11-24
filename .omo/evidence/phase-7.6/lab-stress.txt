@@ -1,0 +1,4 @@
+[lab-stress] ops=200 tabs=44 pages=43 split=true rows=44 map=43 map_ids_ok=true in_flight_clear=true SUMMARY: PASS
+exit=0
+[lab-stress] ops=200 tabs=44 pages=43 split=true rows=44 map=43 map_ids_ok=true in_flight_clear=true SUMMARY: PASS
+exit=0

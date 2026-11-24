@@ -167,7 +167,8 @@ crates/mmbrowser/
   src/builder.rs       -- window, HeaderBar, notebook, overlay construction
   src/signals.rs       -- GTK signal wiring (switch_page, tick, keys, buttons)
   src/navigation.rs    -- open/close/focus/reload/cycle/jump/zoom tab actions
-  src/lifecycle.rs     -- scheduler tick + suspend/resume state machine (I1-I5)
+  src/lifecycle.rs     -- scheduler tick + resume state machine (I1-I5)
+  src/suspend.rs       -- 7.6 suspend path: token guard, revalidation, destroy
   src/tabs.rs          -- Tab struct, page_to_id mapping, tab-list JSON
   src/startup.rs       -- 7.7 startup admission: one live tab, rest placeholders
   src/reload.rs        -- reload for the active tab (resumes lazy/suspended tabs)
@@ -188,11 +189,14 @@ crates/mmbrowser/
   src/labs.rs          -- deterministic --lab-* acceptance harness (resume, urlbar,
                           keys, zoom, 10-tab cap, close-middle, adblock, spike)
   src/labs_idle.rs     -- 7.7 --lab-idle: self-reloading background tab must suspend
+  src/labs_cap.rs      -- --lab-10tab: admission cap through the user focus path
+  src/labs_race.rs     -- 7.6 --lab-close-suspend: close inside an in-flight suspend
+  src/labs_stress.rs   -- 7.6 --lab-stress: 200 randomized lifecycle operations
   src/app_tests.rs     -- integration tests (admission, keep-alive, suspend guard)
   src/bin/spike.rs     -- Phase 1 regression probe (destroy-view returns RAM)
 scripts/
   verify.sh                    -- 7-gate quality + CLI smoke verification
-  run_task9_matrix.sh          -- 12-scenario GTK/WebKit behavior matrix
+  run_task9_matrix.sh          -- 14-scenario GTK/WebKit behavior matrix
   soak.sh                      -- long-run RSS/PSS sampler (7.5, cache-isolated 7.7)
   lab_idle.sh                  -- 7.7 idle-accounting regression (self-reloading tab)
   lab_latency.sh               -- 7.7 first-open / resume load-time sampler
@@ -215,7 +219,17 @@ packaging/
 (`decide` for idle timeout + cap eviction, `decide_admission` for cap-before-view
 admission) so eviction logic is unit-tested without any GTK/WebKit runtime.
 
-## 8. Known risks (tracked, not hidden)
+## 8. Async discipline (Phase 7.6)
+
+All UI/WebKit state is owned by the main context; the races are interleavings at
+`await` points, not data races. Rules enforced in review: no RefCell borrow is
+held across an `await`; a tab is re-validated after every `await` (it can be
+closed, refocused, pinned or start media); in-flight suspend entries are
+tokenized so a stale future cannot clear a younger one; the last `await` is the
+commit point and re-checks I2/I3/I4 before the DB write and view destroy.
+Inventory, findings and residual risks: `docs/RACE-AUDIT.md`.
+
+## 9. Known risks (tracked, not hidden)
 
 | Risk | Mitigation |
 |---|---|

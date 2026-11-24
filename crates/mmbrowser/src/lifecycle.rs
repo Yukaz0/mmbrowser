@@ -4,11 +4,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use webkit2gtk::{gio, glib, LoadEvent, WebViewExt};
 
 use crate::app::BrowserApp;
-use crate::capture::capture_scroll;
 use crate::procstat;
 use crate::scheduler;
-use crate::snapshot::{capture_snapshot, snapshot_pane, write_png};
-use crate::tabs::row_url_display;
 use crate::ui::{now_ms, wire_history};
 
 /// One scheduler pass. Returns true while under memory pressure (caller shortens the tick).
@@ -53,88 +50,11 @@ pub fn tick(app: &Rc<BrowserApp>) -> bool {
         if let scheduler::Cmd::Suspend(id) = cmd {
             let me = Rc::clone(app);
             glib::MainContext::default().spawn_local(async move {
-                suspend(&me, id).await;
+                crate::suspend::suspend(&me, id).await;
             });
         }
     }
     sched_cfg.aggressive
-}
-
-pub async fn suspend(app: &Rc<BrowserApp>, id: i64) {
-    if app.in_flight.borrow_mut().try_start_suspend(id).is_err() {
-        eprintln!("[suspend] tab {id} already in-flight suspending");
-        return;
-    }
-
-    let Some(view) = app.tabs.borrow().get(&id).and_then(|t| t.view.clone()) else {
-        app.in_flight.borrow_mut().finish_suspend(id);
-        return;
-    };
-
-    if let Some(t) = app.tabs.borrow_mut().get_mut(&id) {
-        t.state = scheduler::TabState::Suspending;
-    }
-
-    let snap_path = app.snap_dir.join(format!("{id}.png"));
-
-    let scroll_and_title = capture_scroll(&view).await;
-    let form_data = crate::capture::capture_form_fields(&view).await;
-    let png = capture_snapshot(&view).await;
-    if let Some(png) = &png {
-        write_png(&snap_path, png);
-    }
-
-    let (title, scroll_y) = match scroll_and_title {
-        Some(t) => (Some(t.1), t.0),
-        None => (None, 0),
-    };
-    let now = now_ms();
-    let mut store = app.store.borrow_mut();
-    store
-        .mark_suspended(id, scroll_y, title.as_deref(), now, form_data.as_deref())
-        .ok();
-    store.set_snapshot(id, &snap_path.to_string_lossy()).ok();
-    drop(store);
-
-    let (stack, label, fallback_disp, alive) = {
-        let tabs = app.tabs.borrow();
-        let t = tabs.get(&id).unwrap();
-        (
-            t.stack.clone(),
-            t.label.clone(),
-            t.url_display(),
-            t.alive.clone(),
-        )
-    };
-    let url_disp = app
-        .store
-        .borrow()
-        .get(id)
-        .map(|r| row_url_display(&r.url))
-        .unwrap_or(fallback_disp);
-    label.set_text(&format!("~{url_disp}"));
-
-    let sus = snapshot_pane(&snap_path);
-    stack.add_named(&sus, "sus");
-    stack.set_visible_child_name("sus");
-
-    alive.set(false);
-    if let Some(mgr) = view.user_content_manager() {
-        app.adblock.detach(&mgr);
-    }
-    unsafe { view.destroy() };
-    if let Some(t) = app.tabs.borrow_mut().get_mut(&id) {
-        t.view = None;
-        t.state = scheduler::TabState::Sus;
-    }
-    app.in_flight.borrow_mut().finish_suspend(id);
-
-    let (n, web_rss, web_pss) = procstat::web_processes();
-    eprintln!(
-        "[suspend] tab {id} suspended. web_processes={n} web_rss={}MB web_pss={}MB",
-        web_rss / 1024,
-        web_pss / 1024
-    );
 }
 
 pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
@@ -151,7 +71,7 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
         if let scheduler::Cmd::Suspend(evict_id) = cmd {
             let me = Rc::clone(app);
             glib::MainContext::default().spawn_local(async move {
-                suspend(&me, evict_id).await;
+                crate::suspend::suspend(&me, evict_id).await;
             });
         }
     }
