@@ -1,0 +1,3 @@
+lab-idle: binary=/home/neu/Documents/code/pribadi/browser-local/.omo/tmp/before-lab/mmbrowser
+lab-idle: tab1 perf_loads=0 history_rows=16 suspend_events=0 db_live=1 verdict=SUMMARY: FAIL
+lab-idle: SUMMARY: FAIL (background auto-reload tab was not suspended)

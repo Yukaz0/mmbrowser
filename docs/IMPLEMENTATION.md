@@ -35,7 +35,8 @@ LIVE ──idle > suspend_after_secs──▶ SUSPENDING ──snapshot+state sa
 ```
 
 States: `Live`, `Suspending`, `Suspended`, `Loading`. One tab may be
-`Loading` while others are `Live`; scheduler never suspends `Loading`.
+`Loading` while others are `Live`; since 7.7 a background `Loading` tab is
+idle-eligible (see §4) — the focused/pinned/media-playing ones never are.
 
 ### Invariants (test these, they are where bugs live)
 - I1: `live_count <= max_live_tabs` (config, default 6). Enforced BEFORE
@@ -98,14 +99,24 @@ Before destroying a view on suspend, non-sensitive text inputs and textareas are
 
 ## 4. Scheduler
 
-- glib `timeout_add_seconds(5, tick)`.
-- `last_focus` per tab updated on: focus-in, keypress inside view,
-  `load-changed` events, audio playing (Phase 5; not MVP).
-- Tick: for each Live, non-focused, non-keep-alive tab with
-  `now - last_focus > suspend_after_secs` (default 90s) → suspend, LRU-first.
+- glib `timeout_add_seconds(5, tick)` (2s under memory pressure, Phase 5.1).
+- `last_focus` per tab is written ONLY by user intent: opening a tab,
+  switching to it, closing the focused tab (promote next), entering/exiting
+  the split pane, or committing the URL bar. Since 7.7 `load-changed` events
+  no longer refresh it — otherwise a background page that reloads or
+  navigates on its own keeps its own idle clock alive forever.
+- Tick: for each Live **or Loading** tab, non-focused, non-keep-alive, not
+  playing media, with `now - last_focus >= suspend_after_secs` (default 90s)
+  → suspend, LRU-first. Loading was added in 7.7 so a background load that
+  never reaches FINISHED cannot pin its web process; I2/I3/I4 still win.
 - If `live_count > max_live_tabs` after load-restore at startup → suspend
   excess immediately (oldest focus first).
-- Backpressure hook (Phase 5): read `/proc/self/... ` no — read total
+- Startup admission (7.7): a seed of N tabs admits exactly ONE live tab
+  (`startup::STARTUP_LIVE_TABS`); the rest are persisted placeholders
+  (row `live=0`, sidebar row, "click to open" pane, no WebView). The same
+  policy already governed session restore (3.1); 7.7 extends it to CLI
+  seeding/first run so the window never admits a batch of web processes.
+- Backpressure hook (Phase 5): read total
   available from `/proc/meminfo`; if `MemAvailable < 1.5GB`, halve timeout.
   zram already handles swap pressure; we only avoid OOM-shark-fin.
 
@@ -158,6 +169,8 @@ crates/mmbrowser/
   src/navigation.rs    -- open/close/focus/reload/cycle/jump/zoom tab actions
   src/lifecycle.rs     -- scheduler tick + suspend/resume state machine (I1-I5)
   src/tabs.rs          -- Tab struct, page_to_id mapping, tab-list JSON
+  src/startup.rs       -- 7.7 startup admission: one live tab, rest placeholders
+  src/reload.rs        -- reload for the active tab (resumes lazy/suspended tabs)
   src/scheduler.rs     -- pure admission + eviction policy (unit-testable)
   src/snapshot.rs      -- snapshot -> PNG io + safe snapshot path eligibility
   src/capture.rs       -- scroll/title JS capture helpers
@@ -174,11 +187,15 @@ crates/mmbrowser/
   src/procstat.rs      -- /proc RSS/PSS readers for the memory log
   src/labs.rs          -- deterministic --lab-* acceptance harness (resume, urlbar,
                           keys, zoom, 10-tab cap, close-middle, adblock, spike)
+  src/labs_idle.rs     -- 7.7 --lab-idle: self-reloading background tab must suspend
   src/app_tests.rs     -- integration tests (admission, keep-alive, suspend guard)
   src/bin/spike.rs     -- Phase 1 regression probe (destroy-view returns RAM)
 scripts/
   verify.sh                    -- 7-gate quality + CLI smoke verification
   run_task9_matrix.sh          -- 12-scenario GTK/WebKit behavior matrix
+  soak.sh                      -- long-run RSS/PSS sampler (7.5, cache-isolated 7.7)
+  lab_idle.sh                  -- 7.7 idle-accounting regression (self-reloading tab)
+  lab_latency.sh               -- 7.7 first-open / resume load-time sampler
   record_task10_d0_budget.sh   -- 10-tab/5-live D0 memory sampling
   mem_probe.sh                 -- scoped RSS/PSS sampler
   ab_mem_42.sh                 -- A/B adblock memory probe (legacy, manual)

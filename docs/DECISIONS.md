@@ -1,5 +1,62 @@
 # DECISIONS — architecture decision records (newest first)
 
+## D10 — Smart startup admission + honest idle clock (2026-11-24, ROADMAP 7.7)
+
+**Why:** 7.5 reported a 2 GB startup peak and a steady state only after ~8 min
+with `suspend_after = 90 s`. Re-measured on the pre-7.7 build (6 seeded tabs,
+split on): **6 web processes, 1904 MB RSS / 860 MB PSS at t+8 s**; peak
+1916/868 at t+23 s; the four background tabs suspended at t+96 s (≈96 s, not
+8 min in this run). Two policy causes, neither in WebKit:
+1. `main.rs` called `open_tab()` for every seeded tab before the GTK loop ran,
+   so N WebViews and N web processes were admitted in one batch. The I1 cap
+   never had a chance to act, because the cap only trims *after* admission.
+2. Every `load-changed` Committed/Finished called `touch_focus()`. So
+   `last_focus` meant "last load event", not "last user intent": a background
+   tab that reloads or navigates on its own postpones its own suspension
+   indefinitely, and slow loads stretch the 90 s window by their duration.
+   The 7.5 eight-minute figure was the second effect under slow parallel
+   loads; it is not reproducible when the pages finish fast, which is why the
+   regression is a deterministic lab (`scripts/lab_idle.sh`) rather than a
+   timing coincidence.
+
+**Resolution:**
+- `startup::seed()` admits exactly `STARTUP_LIVE_TABS = 1` tab live; the other
+  seeded tabs become persisted placeholders (row `live=0`, sidebar row,
+  click-to-open pane, no WebView/process/network). A click resumes them
+  through the normal §3 path. Session restore already worked this way (3.1);
+  7.7 applies the same rule to CLI seeding / first run. `reload.rs` also
+  resumes a placeholder when the user hits Reload on it.
+- `last_focus` is written only by user intent: open, switch, close-promote,
+  split enter/exit, URL commit. Load events now only move `TabState`.
+- `scheduler::decide()` treats `Loading` like `Live` for idle timeout
+  (`can_timeout`), so a background load that never reaches FINISHED cannot pin
+  a web process. I2/I3/I4 still win; `decide_admission` still refuses to evict
+  a Loading tab.
+
+**Measured (same command unless stated, 6 tabs, split on, release build):**
+
+| Run | t+0 RSS/PSS | peak RSS/PSS | steady RSS/PSS | first suspend |
+|---|---|---|---|---|
+| before, mixed URLs (11 min) | 1904 / 860 | 1916 / 868 @23 s | 959 / 574 (t 99–287 s) | 96 s |
+| after, mixed URLs (5 min window) | 582 / 372 | 722 / 439 @15 s | 610 / 401 (t 45–287 s) | none (rest are lazy) |
+| before, all iana.org (5 min) | 1824 / 819 | 1876 / 855 | 955 / 579 (t 121–288 s) | ~90 s |
+| after, all iana.org (5 min) | 631 / 425 | 926 / 558 @15 s | 856 / 530 (t 45–287 s) | none (rest are lazy) |
+
+Tab-switch / first-open latency (local fixture pages, `scripts/lab_latency.sh`,
+8 runs per build): first open avg 241 → 242 ms (before → after); resume
+(suspend→view) avg 134 → 135 ms. Same code path, no regression.
+Idle-accounting regression (`scripts/lab_idle.sh`): before 16 self-reloads, 0
+suspends, `tabs.live=1` → FAIL; after 4 reloads then suspended,
+`tabs.live=0` → PASS.
+Raw evidence: `.omo/evidence/phase-7.7/`.
+
+**Cost:** no extra steady-state memory; one lazy DB row per seeded tab.
+**Rejected:** staggering N loads with a delay (all N still end resident, so the
+peak returns); lowering `suspend_after` (hurts real users and does not fix the
+clock semantics); raising the live cap (opposite of D0).
+**Not done:** pressure-aware cap, sequential eviction order, split panes remain
+live by design (I3) so split-on steady memory stays ~0.5–0.9 GB.
+
 ## D9 — Linux WebKitGTK Multi-Process Memory Metric: PSS vs RSS (2026-09-17)
 **Why:** Modern WebKitGTK 2.44+ on Linux maps ~90MB of shared libraries
 (glib, gtk, webkit, mesa, dri) per WebKitWebProcess. In a multi-process model

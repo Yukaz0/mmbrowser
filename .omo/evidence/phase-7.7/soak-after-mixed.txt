@@ -1,0 +1,14 @@
+Phase 7.7 same-command-as-7.5 run (AFTER) — 6 tabs mixed URLs, split on
+cmd: scripts/soak.sh -d 660 -i 15 -t 6 -s 1
+binary sha256: 0acee1168ea257ad9a04adf5f7d663bf30ada14e26d6ea39cf50a626d854f304
+NOTE: samples t>=300 were polluted by user interaction (tab closes) and are excluded here;
+      the valid window t=0..287 is in soak-after-mixed.csv
+startup t=0: 582 MB RSS / 372 MB PSS (1 live tab)
+peak: 722 MB RSS / 439 MB PSS at t=15 s (split resume of tab 2)
+steady t=45..287: avg 610 MB RSS / 401 MB PSS (2 live tabs, I3)
+
+--- key events ---
+[app] started: config=/home/neu/Documents/code/pribadi/browser-local/.omo/tmp/soak-after-mixed/cfg/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
+[perf] tab 1 open load 3489 ms
+[resume] tab 2 resumed (scroll_y=0, fragment=false)
+[perf] tab 2 resume load 268 ms

@@ -1,0 +1,17 @@
+Phase 7.7 baseline (BEFORE) — stock build @ e29e318, 6 seeded tabs admitted live
+cmd: mmbrowser --tabs 6 --url example.org --url2 example.com --url3 iana.org --max-live 6 --suspend-after 90 --run-for 660
+date: 2026-11-24T17:19:46+07:00
+binary sha256: 0a17d38d545e72fd12707d6b6fc5016fb024d5e79600d60ab34ea112ed21fa57
+
+samples=44
+RSS MB first/avg/max/last = 1904 / 997 / 1916 / 744
+PSS MB first/avg/max/last = 860 / 530 / 868 / 376
+first sample with 2 web processes: t=99s rss=970MB pss=579MB
+
+--- key log lines (elapsed seconds) ---
+   0 [app] started: config=/home/neu/Documents/code/pribadi/browser-local/.omo/tmp/run-baseline/cfg/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
+  96 [suspend] tab 2 suspended. web_processes=6 web_rss=1600MB web_pss=724MB
+  96 [suspend] tab 4 suspended. web_processes=6 web_rss=1601MB web_pss=725MB
+  96 [suspend] tab 3 suspended. web_processes=6 web_rss=1601MB web_pss=725MB
+  96 [suspend] tab 1 suspended. web_processes=6 web_rss=1601MB web_pss=724MB
+panics=0

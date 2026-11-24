@@ -1,5 +1,38 @@
 # CHANGELOG — mmbrowser
 
+## Phase 7.7 — Smart memory policy: startup peak + idle clock (2026-11-24)
+
+- `startup.rs`: a startup seed now admits **one live tab** (`STARTUP_LIVE_TABS`);
+  the other seeded tabs are persisted placeholders (row `live=0`, sidebar row,
+  click-to-open pane, no WebView/web process/network). Session restore already
+  behaved this way; CLI seeding and first run now match it. Measured startup
+  cost with 6 seeded tabs: 1904 MB → 582 MB RSS (860 → 372 MB PSS); the pure
+  startup value with all-iana tabs is 1824 → 631 MB. Peak over a 5-min run
+  (split resumes a second tab): 1876 → 926 MB.
+- `last_focus` no longer moves on `load-changed`; it is written only by user
+  intent (open/switch/close-promote/split/URL commit). Previously a background
+  page that reloaded or navigated on its own never became idle. Regression:
+  `scripts/lab_idle.sh` — before: 16 self-reloads, 0 suspends → FAIL; after:
+  suspended, `tabs.live=0` → PASS.
+- `scheduler::decide()` treats `Loading` as idle-eligible (`can_timeout`), so a
+  background load that never finishes cannot pin a web process. I2/I3/I4 still
+  protect focused/pinned/media tabs; admission still never evicts Loading.
+- `reload.rs`: Reload on a suspended or lazy tab opens it through the resume
+  path instead of doing nothing (also keeps the adblock lab working with lazily
+  seeded tabs).
+- `[perf]` load-time lines + `scripts/lab_latency.sh`. Same fixture workload:
+  first open 241 → 242 ms avg, resume 134 → 135 ms avg (8 runs each) — no
+  regression. `scripts/soak.sh` now isolates `XDG_CACHE_HOME`/`XDG_CONFIG_HOME`,
+  takes `MMB_BIN`/`SOAK_URL*` overrides, and records the tab count so human
+  interaction invalidates a run instead of silently skewing it.
+- Scheduler unit tests: `Loading` timeout + protected-Loading cases (110 tests
+  green), clippy clean.
+- Harness: `verify.sh` now isolates `XDG_DATA_HOME`/`XDG_CONFIG_HOME`/`XDG_CACHE_HOME`
+  for its CLI smoke checks (a sandboxed or shared machine can no longer read/write the
+  real profile there); `run_task9_matrix.sh` classifies a scenario by the lab's
+  `SUMMARY:` line instead of any `FAIL` substring, so MESA's
+  `VK_ERROR_INITIALIZATION_FAILED` no longer fails the spike probe. Matrix 12/12.
+
 ## Phase 7 — Zen gaps closed (2026-11-23)
 
 - 7.1: URL bar, Ctrl+W, reload, zoom and pin act on the split pane last clicked

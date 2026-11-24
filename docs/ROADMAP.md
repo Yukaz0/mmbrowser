@@ -333,8 +333,13 @@ Each task needs verification output; phase exit = checkpoint (Indonesian summary
       Evidence: `kv` table (migration 7.2), `kv_roundtrip_and_overwrite`, 106 tests;
       restart lab: split pane reopens after relaunch, no panic. Not verified:
       last-workspace restore with 2+ workspaces by lab (code path only).
-- [ ] 7.3 Workspace rename/delete + move tab to workspace.
+- [x] 7.3 Workspace rename/delete + move tab to workspace.
       Verify: store tests + lab.
+      DONE 2026-11-23 (commit 15228c0) — `src/sidebar_menu.rs` right-click menus
+      (Rename / Delete with tabs merged into the first space; Move to <ws>);
+      `store_workspace` tests cover rename/delete/move (`cargo test
+      store_workspace::` 5/5). Verified by store tests + code review; no
+      scripted mouse lab (right-click needs pointer automation).
 - [x] 7.4 Split UI: toolbar button + draggable divider (gtk::Paned).
       Verify: grim lab.
       Evidence: header-bar button toggles split (same action as Alt+S); notebook+pane
@@ -354,12 +359,34 @@ Each task needs verification output; phase exit = checkpoint (Indonesian summary
       in_flight guard leaks. Each found race gets a regression test or a scripted lab.
       Verify: stress lab (e.g. 30 tabs, 200 random open/close/split/switch ops, 0 panics,
       tab/page/row counts consistent at the end).
-- [ ] 7.7 Own smart-memory policy, speed kept: explain and cut the 2 GB startup peak
+- [x] 7.7 Own smart-memory policy, speed kept: explain and cut the 2 GB startup peak
       (admit/resume tabs staggered, not all at once) and the ~8 min suspend delay
       (suspend-after is 90 s). Scheduler stays pure + tested (I1–I4, D7). Candidates:
       stagger restore, pressure-aware cap, cheaper suspend order by idle time and cost.
       Verify: re-run `scripts/soak.sh`; peak and steady RSS table before/after; first
       paint / tab switch latency not worse (measured).
+      DONE 2026-11-24 — causes measured, not guessed: (a) main.rs admitted every
+      seeded tab live before the loop (6 tabs = 1904 MB RSS / 860 MB PSS at t+8 s),
+      so I1 could only trim afterwards; (b) every load event refreshed last_focus,
+      so "idle" meant "since last load" — a self-reloading background tab never
+      suspends, and slow parallel loads delay suspension by their duration.
+      Fix: `startup::seed` admits 1 live tab, rest are zero-RAM placeholders;
+      last_focus moves only on user intent; `scheduler::can_timeout` makes Loading
+      idle-eligible (I2/I3/I4 preserved); `reload.rs` opens lazy/suspended tabs.
+      Soak (6 tabs, split on, same command, release): mixed URLs before 1904/860
+      t0, peak 1916/868 @23 s, steady 959/574 (t 99–287 s); after 582/372 t0, peak
+      722/439 @15 s, steady 610/401 (t 45–287 s, later samples excluded: user
+      interaction). Like-for-like all-iana control: before 1824/819 t0, peak
+      1876/855, steady 955/579; after 631/425 t0, peak 926/558, steady 856/530.
+      Delay: the old build suspended at t+96 s in this re-run (the 7.5 8-min figure
+      was load-event clock + slow loads, not reproduced when pages finish fast);
+      the mechanism is now a deterministic regression: `scripts/lab_idle.sh` before
+      = 16 self-reloads / 0 suspends / FAIL, after = suspended / `tabs.live=0` / PASS.
+      Speed (`scripts/lab_latency.sh`, 8 runs each): first open 241→242 ms avg,
+      resume 134→135 ms avg — not worse. Tests 110/110, clippy clean, D7 holds,
+      `scripts/verify.sh` 7/7, `scripts/run_task9_matrix.sh` 12/12.
+      Evidence: `.omo/evidence/phase-7.7/`. Not done: pressure-aware cap,
+      sequential eviction; split panes stay live by design (I3).
 - [~] 7.8 Release docs: README install/usage, keybindings, memory numbers from 7.5,
       CHANGELOG, packaging check.
       Done: README UI/shortcuts/soak sections, CHANGELOG Phase 7 entry.

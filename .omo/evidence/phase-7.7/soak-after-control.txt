@@ -1,0 +1,17 @@
+Phase 7.7 control (AFTER) — 7.7 binary, 6 tabs all iana.org, split on, 5 min
+cmd: SOAK_URL1/2/3=https://www.iana.org scripts/soak.sh -d 300 -i 15 -t 6 -s 1
+date: 2026-11-24T18:09:29+07:00
+binary sha256: 0acee1168ea257ad9a04adf5f7d663bf30ada14e26d6ea39cf50a626d854f304
+samples=21
+RSS MB first/avg/max/last = 631 / 848 / 926 / 766
+PSS MB first/avg/max/last = 425 / 526 / 558 / 494
+tabs first/last = 6 / 6
+suspends=0 resumes=1 panics=0
+resume_load_ms min/avg/max = 609 / 609 / 609 (n=1)
+open_load_ms min/avg/max = 1111 / 1111 / 1111 (n=1)
+
+--- key events ---
+[app] started: config=/home/neu/Documents/code/pribadi/browser-local/.omo/tmp/soak-after-control/cfg/mmbrowser/config.toml suspend_after_ms=90000 max_live=6
+[perf] tab 1 open load 1111 ms
+[resume] tab 2 resumed (scroll_y=0, fragment=false)
+[perf] tab 2 resume load 609 ms

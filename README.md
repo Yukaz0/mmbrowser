@@ -57,13 +57,17 @@ After install, launch `mmbrowser` from the application menu, or run
 
 ## CLI Flags
 
-- `--tabs N`: Seed N tabs at launch (defaults to 1).
+- `--tabs N`: Seed N tabs at launch (defaults to 1). Since 7.7 only the first tab is
+  loaded immediately; the rest are zero-RAM placeholders until you click them. That is
+  what keeps a 6-tab start at ~0.6 GB instead of ~1.9 GB.
 - `--max-live N`: Override maximum active WebKit processes (default: 6).
 - `--suspend-after N`: Override inactivity timeout in seconds (default: 90).
 - `--url <URL>`, `--url2 <URL>`, `--url3 <URL>`: Initial URLs.
 - `--tab-list [1]`: Print machine-readable JSON lines `{id,page,title,url,live}` on stdout and exit.
 - `--run-for N`: Run for N seconds then cleanly exit (for tests/automation).
 - `--verify`: Run internal GTK/WebKit link and initialization smoke check.
+- `--lab-idle`: Idle-scheduler regression (a self-reloading background tab must suspend).
+  The other `--lab-*` acceptance drivers are listed by `--help`.
 - `--version`, `--help`: Print version and help info.
 
 ## UI: sidebar, workspaces, split view
@@ -94,24 +98,60 @@ After install, launch `mmbrowser` from the application menu, or run
 | Alt+M | Menu |
 | Esc | Hide URL bar |
 
-## Long-run memory (own build)
+## Memory policy and long-run soak
+
+A tab has three memory states:
+
+- **live** — a `WebKitWebView` exists, so a web process is resident (the only state
+  that costs real RAM);
+- **suspended** — the view was destroyed; URL/scroll/snapshot live in SQLite;
+- **lazy** (7.7) — a row and a sidebar entry exist but the tab was never loaded, so
+  there is no web process and no network request.
+
+Since 7.7 a startup seed admits exactly **one** live tab; every other seeded tab is
+lazy until you click it (or press Reload on it). Idle means "not touched by the
+user": load events no longer refresh the idle clock, and a background tab that is
+still loading is suspended after `suspend_after` too. Focused, pinned and
+media-playing tabs are never suspended.
 
 ```bash
 cargo build --release --manifest-path crates/mmbrowser/Cargo.toml
-./scripts/soak.sh -d 1800 -i 60 -t 6 -s 1   # 30 min, 6 tabs, split on
+./scripts/soak.sh -d 1800 -i 60 -t 6 -s 1   # 30 min, 6 tabs, split on (needs Hyprland)
+./scripts/soak.sh -d 240 -i 15 -t 6 -s 0    # split off, works anywhere
+./scripts/lab_idle.sh                       # self-reloading background tab must suspend
+./scripts/lab_latency.sh 3                  # first-open / resume load times
 ```
 
-Samples RSS + PSS of the whole process tree to `soak.csv` and prints a summary.
-Use `-s 0` off Hyprland (the split toggle uses `hyprctl`). PSS is the honest number
-(shared WebKit pages are counted once). 
-30 min, 6 tabs seeded (example.org/.com/iana.org), split on, release build, `scripts/soak.sh -d 1800 -i 60 -t 6 -s 1` (31 samples, 0 panics):
+`soak.sh` isolates XDG data/config/cache and samples RSS+PSS of the process tree.
+`MMB_BIN=/path/to/binary` measures another build; `SOAK_URL1/2/3` override the
+seeded pages. Each sample records the tab count, and a changed count is printed as
+`WARNING: tab count changed`, so a human clicking around cannot silently skew a
+run. PSS is the honest number (shared WebKit pages are counted once).
 
-| Phase | t (min) | RSS MB | PSS MB | processes |
-|---|---|---|---|---|
-| Start (all tabs live) | 0 | 1486 | 542 | 11 |
-| Peak | ~6 | 2041 | 1324 | 10 |
-| Steady (tabs suspended) | 8–30 | 717–730 | 548–562 | 3 |
+**7.5 history (pre-7.7)** — 30 min, 6 tabs (example.org/.com/iana.org), split on,
+release, 31 samples: start 1486 MB RSS / 542 PSS, peak 2041/1324 at ~6 min,
+steady 717-730/548-562 from min 8; flat for 22 min, 0 panics. The peak/delay
+cause was unknown then; 7.7 explains it in `docs/DECISIONS.md` D10.
 
-Steady state is flat for 22 min (no leak seen). It is **above** the D0 budget
-(≤500 MB RSS); the 377 MB figure above was 10 tabs without split view. Startup peak
-and the ~8 min delay before suspension are observed, not yet explained.
+**7.7 before/after** — 6 tabs, split on, release, same command (`-i 15`); the
+"before" binary is the pre-7.7 release build, "after" is this commit:
+
+| run | t+0 RSS/PSS | peak RSS/PSS | steady RSS/PSS |
+|---|---|---|---|
+| before, all tabs iana.org (5 min) | 1824 / 819 | 1876 / 855 | 955 / 579 (t 121-288 s) |
+| after, all tabs iana.org (5 min) | 631 / 425 | 926 / 558 | 856 / 530 (t 45-287 s) |
+| before, 7.5 URL mix (11 min) | 1904 / 860 | 1916 / 868 @23 s | 959 / 574 (t 99-287 s) |
+| after, 7.5 URL mix (valid 5 min) | 582 / 372 | 722 / 439 @15 s | 610 / 401 (t 45-287 s) |
+
+The after peak includes the split resume at t+8 s; the pure startup value is the
+t+0 column. After runs record no `[suspend]` events: the other tabs are lazy, not
+suspended. Steady is higher when two iana.org tabs are visible because split panes
+stay live by design (I3). With split off and one live tab, six tabs present:
+**567 MB RSS / 375 PSS**, flat for 4 min (the UI process alone is ~200 MB of it).
+That is above the D0 RSS budget of 500 MB; PSS (375) is inside the 350-500 MB
+target from D9.
+
+Speed check (7.7): local fixture pages, 8 runs per build — first open avg
+241 → 242 ms, resume (suspend → view) avg 134 → 135 ms. Within noise.
+
+Raw runs: `.omo/evidence/phase-7.7/`.
