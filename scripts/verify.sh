@@ -6,6 +6,15 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CRATE_DIR="$ROOT_DIR/crates/mmbrowser"
 
+# D8: the CLI smoke checks must never read/write the user's real profile, and
+# must stay writable in sandboxed CI (XDG paths have to be absolute).
+SMOKE_XDG="$(mktemp -d /tmp/mmb-verify.XXXXXX)"
+export XDG_DATA_HOME="$SMOKE_XDG/data"
+export XDG_CONFIG_HOME="$SMOKE_XDG/config"
+export XDG_CACHE_HOME="$SMOKE_XDG/cache"
+mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+trap 'rm -rf "$SMOKE_XDG"' EXIT
+
 echo "=== 1. Cargo Build (dev) ==="
 cargo build --manifest-path "$CRATE_DIR/Cargo.toml"
 

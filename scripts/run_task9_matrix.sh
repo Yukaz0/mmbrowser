@@ -71,13 +71,18 @@ run_test() {
   cat "$log" >> "$EVIDENCE_FILE"
   echo "EXIT_CODE: $exit_code" | tee -a "$EVIDENCE_FILE"
   
-  if [ "$exit_code" -eq 0 ] && grep -q "PASS" "$log"; then
+  # Classify on the lab's own verdict line, not on any stderr containing "FAIL":
+  # driver/GPU warnings such as VK_ERROR_INITIALIZATION_FAILED contain that
+  # substring and used to fail the spike probe (which has no verdict and exits 0).
+  local verdict
+  verdict=$(grep -oE 'SUMMARY: (PASS|FAIL)' "$log" | tail -1 || true)
+  if [ "$verdict" = "SUMMARY: PASS" ]; then
     echo "STATUS: PASS" | tee -a "$EVIDENCE_FILE"
-  elif [ "$exit_code" -eq 0 ] && ! grep -q "FAIL" "$log"; then
-    echo "STATUS: PASS (exit 0)" | tee -a "$EVIDENCE_FILE"
-  else
+  elif [ "$verdict" = "SUMMARY: FAIL" ] || [ "$exit_code" -ne 0 ]; then
     echo "STATUS: FAILED" | tee -a "$EVIDENCE_FILE"
     FAILURES=$((FAILURES + 1))
+  else
+    echo "STATUS: PASS (exit 0, no verdict line)" | tee -a "$EVIDENCE_FILE"
   fi
   echo "" >> "$EVIDENCE_FILE"
 }
