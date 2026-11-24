@@ -161,8 +161,8 @@ fn render_dial(pinned: &[PinnedSite]) -> String {
 fn render_stats(live: usize, sus: usize, pss_mb: u64, rss_mb: u64) -> String {
     format!(
         r#"<section class=stats>
-  <span>🌐 {live} active</span>
-  <span>💤 {sus} suspended</span>
+  <span>{live} active</span>
+  <span>{sus} suspended</span>
   <span>RAM ~{pss_mb} MB PSS / {rss_mb} MB RSS</span>
 </section>"#
     )
@@ -227,8 +227,8 @@ mod homepage_tests {
         assert!(html.contains("<!doctype html>"));
         assert!(html.contains("duckduckgo.com"));
         assert!(html.contains("GitHub"));
-        assert!(html.contains("🌐 2 active"));
-        assert!(html.contains("💤 4 suspended"));
+        assert!(html.contains("2 active"));
+        assert!(html.contains("4 suspended"));
         assert!(html.contains("230 MB PSS / 310 MB RSS"));
     }
 

@@ -12,6 +12,7 @@ use std::rc::Rc;
 use webkit2gtk::WebViewExt;
 
 use crate::app::BrowserApp;
+use crate::menu_icons::{icon_widget, Icon};
 
 /// Build the popover and wire all button actions. Returns the Popover
 /// so the caller can attach it to the MenuButton.
@@ -24,7 +25,7 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
     vbox.set_margin_end(4);
 
     // ---- Keyboard Shortcuts ----
-    let btn_keys = menu_button("⌨ Keyboard Shortcuts");
+    let btn_keys = menu_button(Icon::Keyboard, "Keyboard Shortcuts").0;
     {
         let win = app.window.clone();
         let pop = popover.clone();
@@ -36,7 +37,7 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
     vbox.pack_start(&btn_keys, false, false, 0);
 
     // ---- Export Session ----
-    let btn_export = menu_button("💾 Export Session");
+    let btn_export = menu_button(Icon::Save, "Export Session").0;
     {
         let app_rc = Rc::clone(app);
         let win = app.window.clone();
@@ -49,35 +50,23 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
     vbox.pack_start(&btn_export, false, false, 0);
 
     // ---- Hemat Data toggle ----
-    let ds_label = if data_saver.get() {
-        "🚫 Hemat Data: ON"
-    } else {
-        "🚫 Hemat Data: OFF"
-    };
-    let btn_ds = menu_button(ds_label);
+    let (btn_ds, lbl) = menu_button(Icon::NoImage, ds_text(data_saver.get()));
     {
         let app_rc = Rc::clone(app);
         let ds = Rc::clone(data_saver);
         let pop = popover.clone();
-        let lbl = btn_ds.child().and_then(|w| w.downcast::<gtk::Label>().ok());
         btn_ds.connect_clicked(move |_| {
             pop.popdown();
             let now = !ds.get();
             ds.set(now);
             apply_data_saver(&app_rc, now);
-            if let Some(lbl) = &lbl {
-                lbl.set_text(if now {
-                    "🚫 Hemat Data: ON"
-                } else {
-                    "🚫 Hemat Data: OFF"
-                });
-            }
+            lbl.set_text(ds_text(now));
         });
     }
     vbox.pack_start(&btn_ds, false, false, 0);
 
     // ---- Pin Current Site ----
-    let btn_pin = menu_button("📌 Pin Situs Ini");
+    let btn_pin = menu_button(Icon::Pin, "Pin Situs Ini").0;
     {
         let app_rc = Rc::clone(app);
         let pop = popover.clone();
@@ -89,7 +78,7 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
     vbox.pack_start(&btn_pin, false, false, 0);
 
     // ---- Open Homepage ----
-    let btn_home = menu_button("🏠 Homepage");
+    let btn_home = menu_button(Icon::Home, "Homepage").0;
     {
         let app_rc = Rc::clone(app);
         let pop = popover.clone();
@@ -105,14 +94,25 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
     popover
 }
 
-/// Create a flat, text-only button for use inside the popover.
-fn menu_button(label: &str) -> gtk::Button {
-    let btn = gtk::Button::with_label(label);
-    btn.set_relief(gtk::ReliefStyle::None);
-    if let Some(child) = btn.child().and_then(|w| w.downcast::<gtk::Label>().ok()) {
-        child.set_xalign(0.0);
+fn ds_text(on: bool) -> &'static str {
+    if on {
+        "Hemat Data: ON"
+    } else {
+        "Hemat Data: OFF"
     }
-    btn
+}
+
+/// Flat popover row: drawn icon + left-aligned label. Returns the label for later updates.
+fn menu_button(icon: Icon, text: &str) -> (gtk::Button, gtk::Label) {
+    let btn = gtk::Button::new();
+    btn.set_relief(gtk::ReliefStyle::None);
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+    row.pack_start(&icon_widget(icon), false, false, 0);
+    let label = gtk::Label::new(Some(text));
+    label.set_xalign(0.0);
+    row.pack_start(&label, true, true, 0);
+    btn.add(&row);
+    (btn, label)
 }
 
 // ---------------------------------------------------------------------------

@@ -20,6 +20,7 @@ pub mod labs_idle;
 pub mod labs_race;
 pub mod labs_stress;
 pub mod lifecycle;
+pub mod menu_icons;
 pub mod navigation;
 pub mod procstat;
 pub mod reload;
