@@ -187,7 +187,8 @@ pub async fn suspend(app: &Rc<BrowserApp>, id: i64) {
         .get(id)
         .map(|r| row_url_display(&r.url))
         .unwrap_or(fallback_disp);
-    label.set_text(&format!("~{url_disp}"));
+    label.set_text(&url_disp);
+    crate::tabs::mark_suspended(&label, true);
 
     let sus = snapshot_pane(&snap_path);
     stack.add_named(&sus, "sus");

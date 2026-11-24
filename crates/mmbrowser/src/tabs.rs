@@ -32,7 +32,21 @@ pub(crate) fn tab_label(text: &str) -> gtk::Label {
     l
 }
 
+/// Suspended tabs are dimmed (CSS class), not prefixed with a cryptic mark.
+pub(crate) fn mark_suspended(label: &gtk::Label, on: bool) {
+    use gtk::prelude::*;
+    let sc = label.style_context();
+    if on {
+        sc.add_class("suspended");
+    } else {
+        sc.remove_class("suspended");
+    }
+}
+
 pub(crate) fn row_url_display(url: &str) -> String {
+    if url == "about:home" {
+        return "New Tab".to_string();
+    }
     let mut s = url.to_string();
     if s.len() > 28 {
         s.truncate(27);
@@ -74,8 +88,8 @@ pub(crate) fn restore_tabs(app: &crate::app::BrowserApp) -> usize {
             continue;
         }
         let label_text = match &row.title {
-            Some(t) if !t.is_empty() => format!("~{t}"),
-            _ => format!("~{}", row_url_display(&row.url)),
+            Some(t) if !t.is_empty() => t.clone(),
+            _ => row_url_display(&row.url),
         };
         let label = tab_label(&label_text);
         let stack = gtk::Stack::new();

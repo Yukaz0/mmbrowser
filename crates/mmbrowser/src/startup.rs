@@ -52,7 +52,8 @@ pub(crate) fn open_lazy_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
     let ws = app.sidebar.ws.state.current.get();
     app.store.borrow_mut().set_tab_workspace(id, ws).ok();
 
-    let label = tab_label(&format!("~{}", row_url_display(&url)));
+    let label = tab_label(&row_url_display(&url));
+    crate::tabs::mark_suspended(&label, true);
     let stack = gtk::Stack::new();
     stack.set_vexpand(true);
     stack.set_hexpand(true);

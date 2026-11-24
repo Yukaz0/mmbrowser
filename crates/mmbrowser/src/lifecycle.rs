@@ -90,6 +90,7 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
             t.url.clone(),
         )
     };
+    crate::tabs::mark_suspended(&label, false);
     let row = app.store.borrow().get(id).ok();
     // take()n on the first Finished so values never replay on later navigations.
     let saved_form = std::cell::RefCell::new(row.as_ref().and_then(|r| r.form_data.clone()));

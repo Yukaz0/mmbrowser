@@ -36,6 +36,7 @@ impl Sidebar {
         let essentials = gtk::FlowBox::new();
         essentials.set_max_children_per_line(3);
         essentials.set_homogeneous(true);
+        essentials.style_context().add_class("essentials");
         essentials.set_selection_mode(gtk::SelectionMode::None);
         root.pack_start(&essentials, false, false, 6);
 
