@@ -397,11 +397,14 @@ Each task needs verification output; phase exit = checkpoint (Indonesian summary
       `scripts/verify.sh` 7/7, `scripts/run_task9_matrix.sh` 14/14 (7.6 labs included).
       Evidence: `.omo/evidence/phase-7.7/`. Not done: pressure-aware cap,
       sequential eviction; split panes stay live by design (I3).
-- [~] 7.8 Release docs: README install/usage, keybindings, memory numbers from 7.5,
+- [x] 7.8 Release docs: README install/usage, keybindings, memory numbers from 7.5,
       CHANGELOG, packaging check.
-      Done: README UI/shortcuts/soak sections, CHANGELOG Phase 7 entry.
-      Memory table in README done. TODO: packaging check (`install.sh --no-build`
-      to a temp prefix), opus-reviewer on Phase 7 diff, phase checkpoint.
+      Done: README UI/shortcuts/soak/memory sections, CHANGELOG Phase 7 entry,
+      packaging check (`install.sh --no-build --prefix <tmp>`: binary, icon,
+      desktop entry installed; `--version` and `--verify` ok), unused `serde`
+      dep removed (clippy clean).
+      Open: code review of Phase 7 diff (reviewer agent), phase checkpoint,
+      repo rename decision.
 
 
 ## Explicit non-goals (v1)
