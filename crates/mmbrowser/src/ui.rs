@@ -51,6 +51,13 @@ notebook { background: #1b1b20; }
 .sidebar .ws-bar .ws-active { background: #34343e; color: #fff; }
 .sidebar button:hover { background: #2c2c34; color: #fff; }
 label.suspend-hint { color: #777; font-family: system-ui; }
+button:focus { outline-style: none; }
+headerbar button:focus, .sidebar button:focus { background: #2c2c34; }
+popover, popover.background { background: #22222a; border: 1px solid #34343e; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.45); }
+popover button { background: transparent; border: none; border-radius: 8px; padding: 6px 10px; color: #d6d6dc; box-shadow: none; }
+popover button:hover, popover button:focus { background: #2e2e37; color: #fff; }
+popover separator { background: #34343e; min-height: 1px; margin: 4px 6px; }
+popover label.menu-state { color: #8a8a96; }
 ";
     let provider = gtk::CssProvider::new();
     provider.load_from_data(css).expect("static CSS must parse");

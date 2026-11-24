@@ -1,4 +1,5 @@
 use gtk::prelude::*;
+use crate::menu_icons::{icon_widget, Icon};
 use webkit2gtk::glib;
 
 pub struct UiWidgets {
@@ -25,12 +26,14 @@ pub fn build_ui() -> UiWidgets {
     let header = gtk::HeaderBar::new();
     header.set_show_close_button(true);
     header.set_custom_title(None::<&gtk::Widget>);
-    let btn_back = gtk::Button::from_icon_name(Some("go-previous-symbolic"), gtk::IconSize::Button);
+    let btn_back = gtk::Button::new();
+    btn_back.set_image(Some(&icon_widget(Icon::Back)));
     btn_back.set_tooltip_text(Some("Back (Alt+Left)"));
-    let btn_fwd = gtk::Button::from_icon_name(Some("go-next-symbolic"), gtk::IconSize::Button);
+    let btn_fwd = gtk::Button::new();
+    btn_fwd.set_image(Some(&icon_widget(Icon::Forward)));
     btn_fwd.set_tooltip_text(Some("Forward (Alt+Right)"));
-    let btn_reload =
-        gtk::Button::from_icon_name(Some("view-refresh-symbolic"), gtk::IconSize::Button);
+    let btn_reload = gtk::Button::new();
+    btn_reload.set_image(Some(&icon_widget(Icon::Reload)));
     btn_reload.set_tooltip_text(Some("Reload (Ctrl+R / F5)"));
     for b in [&btn_back, &btn_fwd, &btn_reload] {
         b.set_focus_on_click(false);
@@ -46,13 +49,14 @@ pub fn build_ui() -> UiWidgets {
     header.set_custom_title(Some(&url_entry));
 
     let btn_pin = gtk::ToggleButton::new();
-    let img_pin = gtk::Image::from_icon_name(Some("view-pin-symbolic"), gtk::IconSize::Button);
+    let img_pin = icon_widget(Icon::Pin);
     btn_pin.set_image(Some(&img_pin));
     btn_pin.set_tooltip_text(Some("Pin tab — keep alive (Alt+P)"));
     btn_pin.set_focus_on_click(false);
     header.pack_end(&btn_pin);
 
-    let btn_new = gtk::Button::from_icon_name(Some("tab-new-symbolic"), gtk::IconSize::Button);
+    let btn_new = gtk::Button::new();
+    btn_new.set_image(Some(&icon_widget(Icon::Plus)));
     btn_new.set_tooltip_text(Some("New tab (Ctrl+T)"));
     btn_new.set_focus_on_click(false);
     header.pack_end(&btn_new);
@@ -61,7 +65,7 @@ pub fn build_ui() -> UiWidgets {
     header.pack_end(&split.btn);
 
     let btn_burger = gtk::MenuButton::new();
-    let img_burger = gtk::Image::from_icon_name(Some("open-menu-symbolic"), gtk::IconSize::Button);
+    let img_burger = icon_widget(Icon::Dots);
     btn_burger.set_image(Some(&img_burger));
     btn_burger.set_tooltip_text(Some("Menu (Alt+M)"));
     btn_burger.set_focus_on_click(false);

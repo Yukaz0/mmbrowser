@@ -1,7 +1,7 @@
 // Phase 5.0 burger menu popup.
 //
 // Builds a gtk::Popover attached to the burger MenuButton in the HeaderBar.
-// Contains: Keyboard Cheatsheet dialog, Export Session, Hemat Data toggle,
+// Contains: Keyboard Cheatsheet dialog, Export Session, Data Saver toggle,
 // Pin Current Site to speed dial, open about:home.
 //
 // API verified: gtk::MenuButton, gtk::Popover, gtk::Dialog in GTK3 crate 0.18.
@@ -25,7 +25,7 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
     vbox.set_margin_end(4);
 
     // ---- Keyboard Shortcuts ----
-    let btn_keys = menu_button(Icon::Keyboard, "Keyboard Shortcuts").0;
+    let btn_keys = menu_button(Icon::Keyboard, "Keyboard Shortcuts", "").0;
     {
         let win = app.window.clone();
         let pop = popover.clone();
@@ -36,21 +36,36 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
     }
     vbox.pack_start(&btn_keys, false, false, 0);
 
-    // ---- Export Session ----
-    let btn_export = menu_button(Icon::Save, "Export Session").0;
+        vbox.pack_start(&gtk::Separator::new(gtk::Orientation::Horizontal), false, false, 4);
+
+    // ---- Pin Current Site ----
+    let btn_pin = menu_button(Icon::Pin, "Pin This Site", "").0;
     {
         let app_rc = Rc::clone(app);
-        let win = app.window.clone();
         let pop = popover.clone();
-        btn_export.connect_clicked(move |_| {
+        btn_pin.connect_clicked(move |_| {
             pop.popdown();
-            export_session(&app_rc, &win);
+            pin_current_site(&app_rc);
         });
     }
-    vbox.pack_start(&btn_export, false, false, 0);
+    vbox.pack_start(&btn_pin, false, false, 0);
 
-    // ---- Hemat Data toggle ----
-    let (btn_ds, lbl) = menu_button(Icon::NoImage, ds_text(data_saver.get()));
+    // ---- Open Homepage ----
+    let btn_home = menu_button(Icon::Home, "Homepage", "").0;
+    {
+        let app_rc = Rc::clone(app);
+        let pop = popover.clone();
+        btn_home.connect_clicked(move |_| {
+            pop.popdown();
+            crate::urlbar::navigate_focused(&app_rc, "about:home");
+        });
+    }
+    vbox.pack_start(&btn_home, false, false, 0);
+
+        vbox.pack_start(&gtk::Separator::new(gtk::Orientation::Horizontal), false, false, 4);
+
+    // ---- Data Saver toggle ----
+    let (btn_ds, lbl) = menu_button(Icon::NoImage, "Data Saver", ds_text(data_saver.get()));
     {
         let app_rc = Rc::clone(app);
         let ds = Rc::clone(data_saver);
@@ -65,29 +80,18 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
     }
     vbox.pack_start(&btn_ds, false, false, 0);
 
-    // ---- Pin Current Site ----
-    let btn_pin = menu_button(Icon::Pin, "Pin Situs Ini").0;
+    // ---- Export Session ----
+    let btn_export = menu_button(Icon::Save, "Export Session", "").0;
     {
         let app_rc = Rc::clone(app);
+        let win = app.window.clone();
         let pop = popover.clone();
-        btn_pin.connect_clicked(move |_| {
+        btn_export.connect_clicked(move |_| {
             pop.popdown();
-            pin_current_site(&app_rc);
+            export_session(&app_rc, &win);
         });
     }
-    vbox.pack_start(&btn_pin, false, false, 0);
-
-    // ---- Open Homepage ----
-    let btn_home = menu_button(Icon::Home, "Homepage").0;
-    {
-        let app_rc = Rc::clone(app);
-        let pop = popover.clone();
-        btn_home.connect_clicked(move |_| {
-            pop.popdown();
-            crate::urlbar::navigate_focused(&app_rc, "about:home");
-        });
-    }
-    vbox.pack_start(&btn_home, false, false, 0);
+    vbox.pack_start(&btn_export, false, false, 0);
 
     vbox.show_all();
     popover.add(&vbox);
@@ -96,23 +100,28 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
 
 fn ds_text(on: bool) -> &'static str {
     if on {
-        "Hemat Data: ON"
+        "On"
     } else {
-        "Hemat Data: OFF"
+        "Off"
     }
 }
 
-/// Flat popover row: drawn icon + left-aligned label. Returns the label for later updates.
-fn menu_button(icon: Icon, text: &str) -> (gtk::Button, gtk::Label) {
+/// Flat popover row: drawn icon, left-aligned label, optional dim state on the right.
+/// Returns the state label so callers can update it.
+fn menu_button(icon: Icon, text: &str, state: &str) -> (gtk::Button, gtk::Label) {
     let btn = gtk::Button::new();
     btn.set_relief(gtk::ReliefStyle::None);
+    btn.set_focus_on_click(false);
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
     row.pack_start(&icon_widget(icon), false, false, 0);
     let label = gtk::Label::new(Some(text));
     label.set_xalign(0.0);
     row.pack_start(&label, true, true, 0);
+    let st = gtk::Label::new(Some(state));
+    st.style_context().add_class("menu-state");
+    row.pack_end(&st, false, false, 0);
     btn.add(&row);
-    (btn, label)
+    (btn, st)
 }
 
 // ---------------------------------------------------------------------------
@@ -124,7 +133,7 @@ fn show_cheatsheet(parent: &gtk::Window) {
         Some("Keyboard Shortcuts"),
         Some(parent),
         gtk::DialogFlags::MODAL | gtk::DialogFlags::DESTROY_WITH_PARENT,
-        &[("Tutup", gtk::ResponseType::Close)],
+        &[("Close", gtk::ResponseType::Close)],
     );
     dialog.set_default_size(400, -1);
 
@@ -137,18 +146,18 @@ fn show_cheatsheet(parent: &gtk::Window) {
     grid.set_margin_end(24);
 
     let shortcuts: &[(&str, &str)] = &[
-        ("Ctrl+T", "Tab baru"),
-        ("Ctrl+W", "Tutup tab"),
+        ("Ctrl+T", "New tab"),
+        ("Ctrl+W", "Close tab"),
         ("Ctrl+L", "Focus URL bar"),
-        ("Ctrl+Tab", "Tab berikutnya"),
-        ("Ctrl+Shift+Tab", "Tab sebelumnya"),
+        ("Ctrl+Tab", "Next tab"),
+        ("Ctrl+Shift+Tab", "Previous tab"),
         ("Ctrl+R / F5", "Reload"),
         ("Alt+Left", "Back"),
         ("Alt+Right", "Forward"),
-        ("Alt+1..9", "Lompat ke tab N"),
+        ("Alt+1..9", "Jump to tab N"),
         ("Ctrl++/-/0", "Zoom in/out/reset"),
         ("Alt+P", "Pin tab (keep alive)"),
-        ("Alt+M", "Burger menu"),
+        ("Alt+M", "Menu"),
     ];
 
     for (i, (key, action)) in shortcuts.iter().enumerate() {
@@ -179,8 +188,8 @@ fn export_session(app: &Rc<BrowserApp>, parent: &gtk::Window) {
         Some(parent),
         gtk::DialogFlags::MODAL | gtk::DialogFlags::DESTROY_WITH_PARENT,
         &[
-            ("Batal", gtk::ResponseType::Cancel),
-            ("Simpan", gtk::ResponseType::Accept),
+            ("Cancel", gtk::ResponseType::Cancel),
+            ("Save", gtk::ResponseType::Accept),
         ],
     );
     dialog.set_default_size(480, 320);
@@ -209,7 +218,7 @@ fn export_session(app: &Rc<BrowserApp>, parent: &gtk::Window) {
 }
 
 // ---------------------------------------------------------------------------
-// Hemat Data Mode (block images on all live tabs)
+// Data Saver Mode (block images on all live tabs)
 // ---------------------------------------------------------------------------
 
 pub(crate) fn apply_data_saver(app: &Rc<BrowserApp>, enabled: bool) {

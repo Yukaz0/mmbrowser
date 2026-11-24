@@ -248,5 +248,6 @@ pub fn configure_web_view(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
         }
     }
     wire_policy_decision(app, view);
+    crate::gesture::wire_swipe(app, view);
     crate::capture::wire_media_signals(app, view);
 }

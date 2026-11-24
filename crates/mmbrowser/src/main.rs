@@ -12,6 +12,7 @@ pub mod burger;
 pub mod capture;
 pub mod config;
 pub mod download;
+pub mod gesture;
 pub mod homepage;
 pub mod keymap;
 pub mod labs;

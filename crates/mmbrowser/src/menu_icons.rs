@@ -10,6 +10,13 @@ pub(crate) enum Icon {
     NoImage,
     Pin,
     Home,
+    Back,
+    Forward,
+    Reload,
+    Plus,
+    Close,
+    Split,
+    Dots,
 }
 
 const SIZE: i32 = 16;
@@ -54,6 +61,41 @@ fn draw(cr: &gtk::cairo::Context, icon: Icon) {
             cr.move_to(8.0, 8.5);
             cr.line_to(8.0, 14.0);
         }
+        Icon::Back | Icon::Forward => {
+            let (a, b) = if matches!(icon, Icon::Back) { (10.5, 5.5) } else { (5.5, 10.5) };
+            cr.move_to(a, 3.0);
+            cr.line_to(b, 8.0);
+            cr.line_to(a, 13.0);
+        }
+        Icon::Reload => {
+            cr.arc(8.0, 8.0, 5.0, 0.0, 1.5 * std::f64::consts::PI);
+            cr.move_to(7.5, 1.2);
+            cr.line_to(9.5, 3.0);
+            cr.line_to(7.5, 4.8);
+        }
+        Icon::Plus => {
+            cr.move_to(8.0, 3.0);
+            cr.line_to(8.0, 13.0);
+            cr.move_to(3.0, 8.0);
+            cr.line_to(13.0, 8.0);
+        }
+        Icon::Close => {
+            cr.move_to(4.0, 4.0);
+            cr.line_to(12.0, 12.0);
+            cr.move_to(12.0, 4.0);
+            cr.line_to(4.0, 12.0);
+        }
+        Icon::Split => {
+            rounded_rect(cr, 1.5, 2.5, 13.0, 11.0, 2.0);
+            cr.move_to(8.0, 2.5);
+            cr.line_to(8.0, 13.5);
+        }
+        Icon::Dots => {
+            cr.set_line_width(2.2);
+            for x in [3.5, 8.0, 12.5] {
+                dot(cr, x, 8.0);
+            }
+        }
         Icon::Home => {
             cr.move_to(1.5, 8.0);
             cr.line_to(8.0, 2.0);
@@ -91,6 +133,7 @@ pub(crate) fn icon_widget(icon: Icon) -> gtk::DrawingArea {
     let area = gtk::DrawingArea::new();
     area.set_size_request(SIZE, SIZE);
     area.set_valign(gtk::Align::Center);
+    area.connect_style_updated(|w| w.queue_draw());
     area.connect_draw(move |w, cr| {
         let ctx = w.style_context();
         let c = ctx.color(ctx.state());

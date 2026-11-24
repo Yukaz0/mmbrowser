@@ -81,7 +81,8 @@ impl WsBar {
             self.root.pack_start(&b, false, false, 0);
             btns.push((id, b));
         }
-        let add = gtk::Button::with_label("+");
+        let add = gtk::Button::new();
+        add.set_image(Some(&crate::menu_icons::icon_widget(crate::menu_icons::Icon::Plus)));
         add.set_relief(gtk::ReliefStyle::None);
         add.set_focus_on_click(false);
         add.set_tooltip_text(Some("New workspace"));
