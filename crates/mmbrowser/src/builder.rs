@@ -1,5 +1,8 @@
 use crate::menu_icons::{icon_widget, Icon};
+use crate::page_state::BrowserExtras;
 use gtk::prelude::*;
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 use webkit2gtk::glib;
 
 pub struct UiWidgets {
@@ -16,6 +19,7 @@ pub struct UiWidgets {
     pub btn_new: gtk::Button,
     pub btn_pin: gtk::ToggleButton,
     pub btn_burger: gtk::MenuButton,
+    pub extras: BrowserExtras,
 }
 
 pub fn build_ui() -> UiWidgets {
@@ -26,6 +30,13 @@ pub fn build_ui() -> UiWidgets {
     let header = gtk::HeaderBar::new();
     header.set_show_close_button(true);
     header.set_custom_title(None::<&gtk::Widget>);
+
+    let btn_sidebar = gtk::ToggleButton::new();
+    btn_sidebar.set_image(Some(&icon_widget(Icon::Sidebar)));
+    btn_sidebar.set_tooltip_text(Some("Toggle sidebar (Ctrl+B / Alt+B)"));
+    btn_sidebar.set_focus_on_click(false);
+    header.pack_start(&btn_sidebar);
+
     let btn_back = gtk::Button::new();
     btn_back.set_image(Some(&icon_widget(Icon::Back)));
     btn_back.set_tooltip_text(Some("Back (Alt+Left)"));
@@ -48,40 +59,51 @@ pub fn build_ui() -> UiWidgets {
     url_entry.set_placeholder_text(Some("search or type a URL (Ctrl+L)"));
     header.set_custom_title(Some(&url_entry));
 
-    let btn_pin = gtk::ToggleButton::new();
-    let img_pin = icon_widget(Icon::Pin);
-    btn_pin.set_image(Some(&img_pin));
-    btn_pin.set_tooltip_text(Some("Pin tab — keep alive (Alt+P)"));
-    btn_pin.set_focus_on_click(false);
-    header.pack_end(&btn_pin);
+    let btn_burger = gtk::MenuButton::new();
+    btn_burger.set_image(Some(&icon_widget(Icon::Dots)));
+    btn_burger.set_tooltip_text(Some("Menu (Alt+M)"));
+    btn_burger.set_focus_on_click(false);
+
+    let split = crate::split::SplitView::build();
+
+    let btn_passwords = gtk::Button::new();
+    btn_passwords.set_image(Some(&icon_widget(Icon::Key)));
+    btn_passwords.set_tooltip_text(Some("Passwords (Alt+K)"));
+    btn_passwords.set_focus_on_click(false);
+
+    let btn_bookmark = gtk::Button::new();
+    btn_bookmark.set_image(Some(&icon_widget(Icon::Star)));
+    btn_bookmark.set_tooltip_text(Some("Bookmark page (Ctrl+D)"));
+    btn_bookmark.set_focus_on_click(false);
 
     let btn_new = gtk::Button::new();
     btn_new.set_image(Some(&icon_widget(Icon::Plus)));
     btn_new.set_tooltip_text(Some("New tab (Ctrl+T)"));
     btn_new.set_focus_on_click(false);
+
+    let btn_pin = gtk::ToggleButton::new();
+    btn_pin.set_image(Some(&icon_widget(Icon::Pin)));
+    btn_pin.set_tooltip_text(Some("Pin tab — keep alive (Alt+P)"));
+    btn_pin.set_focus_on_click(false);
+
+    header.pack_end(&btn_pin);
+    header.pack_end(&btn_bookmark);
+    header.pack_end(&btn_passwords);
     header.pack_end(&btn_new);
-
-    let split = crate::split::SplitView::build();
     header.pack_end(&split.btn);
-
-    let btn_burger = gtk::MenuButton::new();
-    let img_burger = icon_widget(Icon::Dots);
-    btn_burger.set_image(Some(&img_burger));
-    btn_burger.set_tooltip_text(Some("Menu (Alt+M)"));
-    btn_burger.set_focus_on_click(false);
     header.pack_end(&btn_burger);
 
     window.set_titlebar(Some(&header));
 
     let notebook = gtk::Notebook::new();
     notebook.set_scrollable(true);
-    // 6.1: tabs live in the sidebar; the notebook is only the page container.
     notebook.set_show_tabs(false);
     notebook.set_show_border(false);
     let sidebar = crate::sidebar::Sidebar::build();
+    sidebar.root.show_all();
+    sidebar.root.set_no_show_all(true);
     let content = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     content.pack_start(&sidebar.root, false, false, 0);
-    // 7.4: the divider between the two panes is draggable; a hidden pane2 shows no handle.
     split.paned.pack1(&notebook, true, false);
     split.paned.pack2(&split.pane, true, false);
     content.pack_start(&split.paned, true, true, 0);
@@ -92,6 +114,13 @@ pub fn build_ui() -> UiWidgets {
     url_bar.set_placeholder_text(Some("search history or type a URL"));
     url_bar.set_no_show_all(true);
     overlay.add_overlay(&url_bar);
+
+    let find_bar = crate::findbar::FindBar::build();
+    overlay.add_overlay(&find_bar.root);
+
+    let pw_bar = crate::passwords::PasswordBar::build();
+    overlay.add_overlay(&pw_bar.root);
+
     window.add(&overlay);
 
     let url_completion_model = gtk::ListStore::new(&[glib::Type::STRING]);
@@ -109,6 +138,19 @@ pub fn build_ui() -> UiWidgets {
     header_completion.set_popup_completion(true);
     url_entry.set_completion(Some(&header_completion));
 
+    let extras = BrowserExtras {
+        btn_sidebar,
+        btn_bookmark,
+        btn_passwords,
+        find_bar,
+        pw_bar,
+        closed_tabs: RefCell::new(Vec::new()),
+        downloads: Rc::new(RefCell::new(Vec::new())),
+        is_fullscreen: Cell::new(false),
+        sidebar_syncing: Cell::new(false),
+        reload_is_stop: Cell::new(false),
+    };
+
     UiWidgets {
         window,
         notebook,
@@ -123,5 +165,6 @@ pub fn build_ui() -> UiWidgets {
         btn_new,
         btn_pin,
         btn_burger,
+        extras,
     }
 }

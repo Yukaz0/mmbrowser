@@ -54,30 +54,83 @@ pub(crate) fn resolve_download_dir(cfg_dir: Option<&str>) -> PathBuf {
     PathBuf::from("/tmp")
 }
 
+#[derive(Debug, Clone)]
+pub struct DownloadItem {
+    pub filename: String,
+    pub path: PathBuf,
+    pub progress: f64,
+    pub done: bool,
+    pub failed: bool,
+}
+
 pub(crate) fn connect_downloads(app: &Rc<BrowserApp>) {
     let me = Rc::clone(app);
     let ctx =
         webkit2gtk::WebContext::default().expect("WebKit always provides a default web context");
     ctx.connect_download_started(move |_ctx, download| {
         let dir = me.download_dir.clone();
-        download.connect_decide_destination(move |d, suggested| {
-            let safe_name = sanitize_download_filename(suggested);
-            let path = dir.join(safe_name);
-            d.set_destination(&path.to_string_lossy());
-            true
-        });
-        let entry = me.url_entry.clone();
-        download.connect_estimated_progress_notify(move |d| {
-            let p = d.estimated_progress();
-            if p > 0.0 && p < 1.0 {
-                entry.set_placeholder_text(Some(&format!("downloading {}%", (p * 100.0) as i32)));
-            } else {
-                entry.set_placeholder_text(None);
-            }
-        });
-        download.connect_finished(move |_d| {
-            eprintln!("[download] finished");
-        });
+        let list = Rc::clone(&me.extras.downloads);
+        let idx = {
+            let mut v = list.borrow_mut();
+            let i = v.len();
+            v.push(DownloadItem {
+                filename: "download".to_string(),
+                path: dir.join("download"),
+                progress: 0.0,
+                done: false,
+                failed: false,
+            });
+            i
+        };
+        {
+            let list = Rc::clone(&list);
+            download.connect_decide_destination(move |d, suggested| {
+                let safe_name = sanitize_download_filename(suggested);
+                let path = dir.join(&safe_name);
+                if let Some(item) = list.borrow_mut().get_mut(idx) {
+                    item.filename = safe_name;
+                    item.path = path.clone();
+                }
+                d.set_destination(&path.to_string_lossy());
+                true
+            });
+        }
+        {
+            let entry = me.url_entry.clone();
+            let list = Rc::clone(&list);
+            download.connect_estimated_progress_notify(move |d| {
+                let p = d.estimated_progress();
+                if let Some(item) = list.borrow_mut().get_mut(idx) {
+                    item.progress = p;
+                }
+                if p > 0.0 && p < 1.0 {
+                    entry.set_placeholder_text(Some(&format!(
+                        "downloading {}%",
+                        (p * 100.0) as i32
+                    )));
+                } else {
+                    entry.set_placeholder_text(None);
+                }
+            });
+        }
+        {
+            let list = Rc::clone(&list);
+            download.connect_failed(move |_d, _err| {
+                if let Some(item) = list.borrow_mut().get_mut(idx) {
+                    item.failed = true;
+                }
+            });
+        }
+        {
+            let list = Rc::clone(&list);
+            download.connect_finished(move |_d| {
+                if let Some(item) = list.borrow_mut().get_mut(idx) {
+                    item.done = true;
+                    item.progress = 1.0;
+                }
+                eprintln!("[download] finished");
+            });
+        }
     });
 }
 

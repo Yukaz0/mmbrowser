@@ -105,6 +105,7 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
         app.adblock.attach(&mgr);
     }
     crate::signals::configure_web_view(app, &view);
+    crate::page_state::wire_view_chrome(app, &view, id);
     view.set_zoom_level(zoom);
     let alive = Rc::new(std::cell::Cell::new(true));
     wire_history(&view, Rc::clone(&app.store), &app.url_entry, id);
@@ -130,14 +131,11 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
                 if let Some(t) = app_rc.tabs.borrow_mut().get_mut(&id) {
                     t.state = scheduler::TabState::Live;
                 }
-                // 7.7: focus timestamp is owned by user actions only; a load
-                // event must not keep a background tab alive (see scheduler.rs).
             }
             let y = pending.get();
             if ev == LoadEvent::Finished {
                 crate::ui::log_load_ms("resume", id, started_ms);
                 if let Some(data) = saved_form.borrow_mut().take() {
-                    // Never replay values into a different origin (redirect, link click).
                     if crate::capture::same_origin(Some(&form_url), v.uri().as_deref()) {
                         crate::capture::restore_form_fields(&v, &data);
                     }
@@ -172,6 +170,7 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
             t.alive = alive;
         }
     }
+    crate::page_state::sync_active_chrome(app);
     label.set_text("loading");
     eprintln!("[resume] tab {id} resumed (scroll_y={scroll_y}, fragment={has_fragment})");
 }

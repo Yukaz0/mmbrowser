@@ -42,6 +42,7 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
         app.adblock.attach(&mgr);
     }
     crate::signals::configure_web_view(app, &view);
+    crate::page_state::wire_view_chrome(app, &view, id);
     if url == "about:home" {
         load_homepage(app, &view);
     } else {
@@ -59,9 +60,6 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
                 if let Some(t) = app_rc.tabs.borrow_mut().get_mut(&id) {
                     t.state = scheduler::TabState::Live;
                 }
-                // 7.7: do NOT touch_focus here. last_focus means "last user
-                // intent"; a background page that kept loading used to reset
-                // its idle clock forever and never suspend.
                 if ev == LoadEvent::Finished {
                     crate::ui::log_load_ms("open", id, started_ms);
                 }
@@ -110,16 +108,16 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
         .map(|r| r.keep_alive)
         .unwrap_or(false);
     app.btn_pin.set_active(is_pinned);
+    crate::page_state::sync_active_chrome(app);
     id
 }
 
 pub fn close_tab(app: &Rc<BrowserApp>, id: i64) {
-    // 7.6: the row is about to disappear; whatever suspend is in flight for
-    // this id is now dead (its future re-checks presence and aborts).
     app.in_flight.borrow_mut().cancel_suspend(id);
     let Some(tab) = app.tabs.borrow_mut().remove(&id) else {
         return;
     };
+    crate::page_state::record_closed_tab(app, &tab);
     let page = app
         .page_to_id
         .borrow()
@@ -186,6 +184,7 @@ pub fn close_tab(app: &Rc<BrowserApp>, id: i64) {
         }
     }
     crate::split::promote_if_alone(app);
+    crate::page_state::sync_active_chrome(app);
 }
 
 pub fn focus_tab(app: &BrowserApp, id: i64) {

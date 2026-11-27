@@ -11,11 +11,35 @@ use std::cell::Cell;
 use std::rc::Rc;
 use webkit2gtk::WebViewExt;
 
-use crate::app::BrowserApp;
+use crate::app::{BrowserApp, KeyAction};
 use crate::menu_icons::{icon_widget, Icon};
 
-/// Build the popover and wire all button actions. Returns the Popover
-/// so the caller can attach it to the MenuButton.
+fn add_item(
+    vbox: &gtk::Box,
+    pop: &gtk::Popover,
+    icon: Icon,
+    label: &str,
+    hint: &str,
+    f: impl Fn() + 'static,
+) {
+    let btn = menu_button(icon, label, hint).0;
+    let p = pop.clone();
+    btn.connect_clicked(move |_| {
+        p.popdown();
+        f();
+    });
+    vbox.pack_start(&btn, false, false, 0);
+}
+
+fn add_sep(vbox: &gtk::Box) {
+    vbox.pack_start(
+        &gtk::Separator::new(gtk::Orientation::Horizontal),
+        false,
+        false,
+        4,
+    );
+}
+
 pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>) -> gtk::Popover {
     let popover = gtk::Popover::new(None::<&gtk::Widget>);
     let vbox = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -24,57 +48,62 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
     vbox.set_margin_start(4);
     vbox.set_margin_end(4);
 
-    // ---- Keyboard Shortcuts ----
-    let btn_keys = menu_button(Icon::Keyboard, "Keyboard Shortcuts", "").0;
-    {
-        let win = app.window.clone();
-        let pop = popover.clone();
-        btn_keys.connect_clicked(move |_| {
-            pop.popdown();
-            show_cheatsheet(&win);
-        });
-    }
-    vbox.pack_start(&btn_keys, false, false, 0);
+    let a = Rc::clone(app);
+    add_item(&vbox, &popover, Icon::Star, "Bookmarks", "Ctrl+D", move || {
+        crate::dialogs::show_bookmarks(&a);
+    });
+    let a = Rc::clone(app);
+    add_item(&vbox, &popover, Icon::History, "History", "Ctrl+H", move || {
+        crate::dialogs::show_history(&a);
+    });
+    let a = Rc::clone(app);
+    add_item(&vbox, &popover, Icon::Download, "Downloads", "Ctrl+J", move || {
+        crate::dialogs::show_downloads(&a);
+    });
+    let a = Rc::clone(app);
+    add_item(&vbox, &popover, Icon::Key, "Passwords", "Alt+K", move || {
+        crate::passwords_ui::show_passwords_dialog(&a);
+    });
+    add_sep(&vbox);
 
-    vbox.pack_start(
-        &gtk::Separator::new(gtk::Orientation::Horizontal),
-        false,
-        false,
-        4,
+    let a = Rc::clone(app);
+    add_item(
+        &vbox,
+        &popover,
+        Icon::Reload,
+        "Reopen Closed Tab",
+        "Ctrl+Shift+T",
+        move || {
+            a.handle_key_action(KeyAction::ReopenClosedTab);
+        },
     );
-
-    // ---- Pin Current Site ----
-    let btn_pin = menu_button(Icon::Pin, "Pin This Site", "").0;
-    {
-        let app_rc = Rc::clone(app);
-        let pop = popover.clone();
-        btn_pin.connect_clicked(move |_| {
-            pop.popdown();
-            pin_current_site(&app_rc);
-        });
-    }
-    vbox.pack_start(&btn_pin, false, false, 0);
-
-    // ---- Open Homepage ----
-    let btn_home = menu_button(Icon::Home, "Homepage", "").0;
-    {
-        let app_rc = Rc::clone(app);
-        let pop = popover.clone();
-        btn_home.connect_clicked(move |_| {
-            pop.popdown();
-            crate::urlbar::navigate_focused(&app_rc, "about:home");
-        });
-    }
-    vbox.pack_start(&btn_home, false, false, 0);
-
-    vbox.pack_start(
-        &gtk::Separator::new(gtk::Orientation::Horizontal),
-        false,
-        false,
-        4,
+    let a = Rc::clone(app);
+    add_item(
+        &vbox,
+        &popover,
+        Icon::Sidebar,
+        "Toggle Sidebar",
+        "Ctrl+B",
+        move || {
+            a.handle_key_action(KeyAction::ToggleSidebar);
+        },
     );
+    let a = Rc::clone(app);
+    add_item(&vbox, &popover, Icon::Search, "Find in Page", "Ctrl+F", move || {
+        a.handle_key_action(KeyAction::FindInPage);
+    });
+    add_sep(&vbox);
 
-    // ---- Data Saver toggle ----
+    let a = Rc::clone(app);
+    add_item(&vbox, &popover, Icon::Pin, "Pin This Site", "", move || {
+        pin_current_site(&a);
+    });
+    let a = Rc::clone(app);
+    add_item(&vbox, &popover, Icon::Home, "Homepage", "", move || {
+        crate::urlbar::navigate_focused(&a, "about:home");
+    });
+    add_sep(&vbox);
+
     let (btn_ds, lbl) = menu_button(Icon::NoImage, "Data Saver", ds_text(data_saver.get()));
     {
         let app_rc = Rc::clone(app);
@@ -90,18 +119,22 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
     }
     vbox.pack_start(&btn_ds, false, false, 0);
 
-    // ---- Export Session ----
-    let btn_export = menu_button(Icon::Save, "Export Session", "").0;
-    {
-        let app_rc = Rc::clone(app);
-        let win = app.window.clone();
-        let pop = popover.clone();
-        btn_export.connect_clicked(move |_| {
-            pop.popdown();
-            export_session(&app_rc, &win);
-        });
-    }
-    vbox.pack_start(&btn_export, false, false, 0);
+    let a = Rc::clone(app);
+    let win = app.window.clone();
+    add_item(&vbox, &popover, Icon::Save, "Export Session", "", move || {
+        export_session(&a, &win);
+    });
+    let win = app.window.clone();
+    add_item(
+        &vbox,
+        &popover,
+        Icon::Keyboard,
+        "Keyboard Shortcuts",
+        "",
+        move || {
+            crate::dialogs::show_cheatsheet(&win);
+        },
+    );
 
     vbox.show_all();
     popover.add(&vbox);
@@ -116,8 +149,6 @@ fn ds_text(on: bool) -> &'static str {
     }
 }
 
-/// Flat popover row: drawn icon, left-aligned label, optional dim state on the right.
-/// Returns the state label so callers can update it.
 fn menu_button(icon: Icon, text: &str, state: &str) -> (gtk::Button, gtk::Label) {
     let btn = gtk::Button::new();
     btn.set_relief(gtk::ReliefStyle::None);
@@ -132,60 +163,6 @@ fn menu_button(icon: Icon, text: &str, state: &str) -> (gtk::Button, gtk::Label)
     row.pack_end(&st, false, false, 0);
     btn.add(&row);
     (btn, st)
-}
-
-// ---------------------------------------------------------------------------
-// Keyboard Cheatsheet dialog
-// ---------------------------------------------------------------------------
-
-fn show_cheatsheet(parent: &gtk::Window) {
-    let dialog = gtk::Dialog::with_buttons(
-        Some("Keyboard Shortcuts"),
-        Some(parent),
-        gtk::DialogFlags::MODAL | gtk::DialogFlags::DESTROY_WITH_PARENT,
-        &[("Close", gtk::ResponseType::Close)],
-    );
-    dialog.set_default_size(400, -1);
-
-    let grid = gtk::Grid::new();
-    grid.set_row_spacing(6);
-    grid.set_column_spacing(24);
-    grid.set_margin_top(16);
-    grid.set_margin_bottom(16);
-    grid.set_margin_start(24);
-    grid.set_margin_end(24);
-
-    let shortcuts: &[(&str, &str)] = &[
-        ("Ctrl+T", "New tab"),
-        ("Ctrl+W", "Close tab"),
-        ("Ctrl+L", "Focus URL bar"),
-        ("Ctrl+Tab", "Next tab"),
-        ("Ctrl+Shift+Tab", "Previous tab"),
-        ("Ctrl+R / F5", "Reload"),
-        ("Alt+Left", "Back"),
-        ("Alt+Right", "Forward"),
-        ("Alt+1..9", "Jump to tab N"),
-        ("Ctrl++/-/0", "Zoom in/out/reset"),
-        ("Alt+P", "Pin tab (keep alive)"),
-        ("Alt+M", "Menu"),
-    ];
-
-    for (i, (key, action)) in shortcuts.iter().enumerate() {
-        let key_lbl = gtk::Label::new(Some(key));
-        key_lbl.set_xalign(1.0);
-        key_lbl.set_markup(&format!("<tt>{key}</tt>"));
-
-        let act_lbl = gtk::Label::new(Some(action));
-        act_lbl.set_xalign(0.0);
-
-        grid.attach(&key_lbl, 0, i as i32, 1, 1);
-        grid.attach(&act_lbl, 1, i as i32, 1, 1);
-    }
-
-    dialog.content_area().pack_start(&grid, true, true, 0);
-    dialog.show_all();
-    dialog.run();
-    dialog.close();
 }
 
 // ---------------------------------------------------------------------------

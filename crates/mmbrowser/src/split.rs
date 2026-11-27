@@ -68,6 +68,7 @@ fn sync_toolbar(app: &BrowserApp) {
         app.btn_pin.set_active(row.keep_alive);
         app.url_entry.set_text(&row.url);
     }
+    crate::page_state::sync_active_chrome(app);
 }
 
 /// Track which pane has keyboard focus (window `set-focus`).

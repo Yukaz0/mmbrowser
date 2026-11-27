@@ -54,4 +54,57 @@ impl Store {
         )?;
         Ok(())
     }
+
+    pub fn clear_history(&mut self) -> Result<(), StoreError> {
+        self.conn.execute("DELETE FROM history", [])?;
+        Ok(())
+    }
+
+    pub fn search_history(
+        &self,
+        query: &str,
+        limit: usize,
+    ) -> Result<Vec<(String, Option<String>, i64)>, StoreError> {
+        let q = query.trim();
+        if q.is_empty() {
+            let mut stmt = self.conn.prepare_cached(
+                "SELECT url, title, visited_ms FROM history \
+                 ORDER BY visited_ms DESC, rowid DESC LIMIT ?1",
+            )?;
+            let rows = stmt.query_map(params![limit as i64], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            })?;
+            return Ok(rows.collect::<Result<Vec<_>, _>>()?);
+        }
+        let pat = format!("%{}%", q.replace('%', "\\%").replace('_', "\\_"));
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT url, title, visited_ms FROM history \
+             WHERE url LIKE ?1 ESCAPE '\\' OR COALESCE(title, '') LIKE ?1 ESCAPE '\\' \
+             ORDER BY visited_ms DESC, rowid DESC LIMIT ?2",
+        )?;
+        let rows = stmt.query_map(params![pat, limit as i64], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn search_and_clear_history() {
+        let mut s = Store::open_in_memory().unwrap();
+        s.record_history("https://rust-lang.org", Some("Rust"), 100)
+            .unwrap();
+        s.record_history("https://example.com", Some("Example"), 200)
+            .unwrap();
+        assert_eq!(s.search_history("", 10).unwrap().len(), 2);
+        let hits = s.search_history("rust", 10).unwrap();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].0, "https://rust-lang.org");
+        s.clear_history().unwrap();
+        assert!(s.search_history("", 10).unwrap().is_empty());
+    }
 }

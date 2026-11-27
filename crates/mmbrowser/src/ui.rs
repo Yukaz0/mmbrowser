@@ -62,6 +62,15 @@ popover button { background: transparent; border: none; border-radius: 8px; padd
 popover button:hover, popover button:focus { background: #2e2e37; color: #fff; }
 popover separator { background: #34343e; min-height: 1px; margin: 4px 6px; }
 popover label.menu-state { color: #8a8a96; }
+headerbar button.bookmarked { color: #f0c040; }
+.find-bar, .pw-bar { background: #22222a; border: 1px solid #34343e; border-radius: 4px; padding: 6px 8px; color: #e6e6ea; font-family: system-ui; }
+.find-bar entry { background: #2a2a32; color: #e6e6ea; border: 1px solid #34343e; border-radius: 4px; padding: 2px 8px; }
+.find-bar button, .pw-bar button { background: #2a2a32; color: #e6e6ea; border: 1px solid #34343e; border-radius: 4px; padding: 3px 8px; }
+.find-bar button:hover, .pw-bar button:hover { background: #34343e; }
+.find-status, .dim-label { color: #8a8a96; font-family: system-ui; }
+.dialog-list { background: #1b1b20; }
+.dialog-list row { padding: 6px 8px; border-bottom: 1px solid #2a2a32; border-radius: 4px; }
+.dialog-list row:hover { background: #26262d; }
 ";
     let provider = gtk::CssProvider::new();
     provider.load_from_data(css).expect("static CSS must parse");

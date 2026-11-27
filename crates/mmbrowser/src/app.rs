@@ -42,6 +42,7 @@ pub struct BrowserApp {
     pub(crate) in_flight: RefCell<scheduler::InFlightGuard>,
     pub(crate) download_dir: PathBuf,
     pub(crate) config: crate::config::Config,
+    pub(crate) extras: crate::page_state::BrowserExtras,
 }
 
 impl BrowserApp {
@@ -83,10 +84,10 @@ impl BrowserApp {
             in_flight: RefCell::new(scheduler::InFlightGuard::new()),
             download_dir: crate::download::resolve_download_dir(file_cfg.download_dir.as_deref()),
             config: file_cfg.clone(),
+            extras: ui.extras,
         });
         install_dark_theme();
         crate::download::connect_downloads(&app);
-        // Attach burger popover after app Rc is constructed so closures can clone it
         let popover = crate::burger::build_menu_popup(&app, &app.data_saver);
         app.btn_burger.set_popover(Some(&popover));
         app.store
@@ -102,7 +103,6 @@ impl BrowserApp {
         Ok(app)
     }
 
-    /// `avail_kb` is read once per tick by the caller (one /proc read, one decision).
     pub fn sched_cfg(&self, avail_kb: u64) -> scheduler::SchedCfg {
         let mut cfg = self.cfg;
         cfg.aggressive =
@@ -161,55 +161,7 @@ impl BrowserApp {
     }
 
     pub(crate) fn handle_key_action(self: &Rc<Self>, action: KeyAction) -> bool {
-        match action {
-            KeyAction::NewTab => {
-                self.open_tab("about:home");
-            }
-            KeyAction::CloseTab => {
-                let Some(id) = crate::split::target(self) else {
-                    return false;
-                };
-                self.close_tab(id);
-            }
-            KeyAction::UrlBar => crate::urlbar::open_url_bar(self),
-            KeyAction::Cycle(dir) => self.cycle_tab(dir),
-            KeyAction::Jump(n) => self.jump_tab(n),
-            KeyAction::Zoom(dir) => return crate::navigation::zoom_step(self, dir),
-            KeyAction::Reload => {
-                if let Some(id) = crate::split::target(self) {
-                    self.reload_tab(id);
-                }
-            }
-            KeyAction::Back => self.current_view_action(|v| v.go_back()),
-            KeyAction::Forward => self.current_view_action(|v| v.go_forward()),
-            KeyAction::HideUrlBar => {
-                if gtk::prelude::WidgetExt::is_visible(&self.url_bar) {
-                    self.url_bar.hide();
-                } else {
-                    return false;
-                }
-            }
-            KeyAction::BurgerMenu => {
-                self.btn_burger.clicked();
-            }
-            KeyAction::ToggleSplit => crate::split::toggle(self),
-            KeyAction::ToggleSidebar => {
-                let root = &self.sidebar.root;
-                root.set_visible(!gtk::prelude::WidgetExt::is_visible(root));
-            }
-            KeyAction::PinTab => {
-                self.btn_pin.set_active(!self.btn_pin.is_active());
-            }
-        }
-        true
-    }
-
-    fn current_view_action(&self, f: impl FnOnce(&webkit2gtk::WebView)) {
-        let view = crate::split::target(self)
-            .and_then(|id| self.tabs.borrow().get(&id).and_then(|t| t.view.clone()));
-        if let Some(v) = view {
-            f(&v);
-        }
+        crate::page_state::handle_key_action(self, action)
     }
 
     pub async fn eval_probe(&self, id: i64, js: &str, tag: &str) {

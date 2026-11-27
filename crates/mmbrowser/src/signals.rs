@@ -11,6 +11,7 @@ use crate::ui::now_ms;
 pub fn connect_signals(app: &Rc<BrowserApp>) {
     crate::sidebar::wire(app);
     crate::split::wire(app);
+    crate::page_state::wire_extras(app);
     let nb = app.notebook.clone();
     let me = Rc::clone(app);
     nb.connect_switch_page(move |_, _, page_num| {
@@ -30,6 +31,7 @@ pub fn connect_signals(app: &Rc<BrowserApp>) {
             .map(|r| r.keep_alive)
             .unwrap_or(false);
         me.btn_pin.set_active(is_pinned);
+        crate::page_state::sync_active_chrome(&me);
         if me.resume_armed.get()
             && me
                 .tabs
@@ -156,6 +158,7 @@ pub fn setup_web_view_settings(view: &webkit2gtk::WebView) {
         s.set_enable_mediasource(true);
         s.set_enable_webaudio(true);
         s.set_enable_media_stream(true);
+        s.set_enable_developer_extras(true);
         s.set_hardware_acceleration_policy(webkit2gtk::HardwareAccelerationPolicy::OnDemand);
         s.set_user_agent(Some(
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
@@ -240,7 +243,6 @@ pub fn wire_policy_decision(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
 
 pub fn configure_web_view(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
     setup_web_view_settings(view);
-    // Apply Hemat Data mode if active
     if app.data_saver.get() {
         use webkit2gtk::SettingsExt;
         if let Some(s) = webkit2gtk::WebViewExt::settings(view) {
@@ -250,4 +252,5 @@ pub fn configure_web_view(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
     wire_policy_decision(app, view);
     crate::gesture::wire_swipe(app, view);
     crate::capture::wire_media_signals(app, view);
+    crate::passwords::wire_password_capture(app, view);
 }

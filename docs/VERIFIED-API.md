@@ -135,6 +135,24 @@ Re-run as regression probe: `cargo run --bin spike -- --tabs 3` (20s, auto).
 | `HeaderBarExt::pack_start/pack_end/set_custom_title/set_show_close_button` (GTK3 header bar) | gtk-0.18.2/src/auto/header_bar.rs:405-455 | Box layout assumptions |
 | `dirs::download_dir() -> Option<PathBuf>` (dirs 6) exists | dirs-6.0.0/src/lib.rs:238 | hardcoding ~/Downloads |
 
+## Phase 8 facts (verified against webkit2gtk-2.0.2 & GTK3 0.18, 2026-11-27)
+
+| Fact | Location | Trap it avoids |
+|---|---|---|
+| `WebViewExt::can_go_back(&self) -> bool`, `can_go_forward(&self) -> bool` | auto/web_view.rs:751,760 | querying back-forward list manually |
+| `WebViewExt::estimated_load_progress(&self) -> f64`, `is_loading(&self) -> bool`, `stop_loading(&self)` | auto/web_view.rs:1003,1341,1987 | inventing load progress state |
+| `WebViewExt::connect_estimated_load_progress_notify`, `connect_is_loading_notify` | auto/web_view.rs:2966,3018 | polling load state on timers |
+| `WebViewExt::find_controller(&self) -> Option<FindController>` | auto/web_view.rs:1019 | JS-based page search |
+| `FindControllerExt::search(&self, text, options: u32, max_matches: u32)`, `search_next()`, `search_previous()`, `search_finish()`, `count_matches(...)` | auto/find_controller.rs:71-141 | passing `FindOptions` directly instead of `u32` via `IntoGlib::into_glib` |
+| `FindControllerExt::connect_found_text<F: Fn(&Self, u32)>`, `connect_failed_to_find_text<F: Fn(&Self)>` | auto/find_controller.rs:181,206 | missing match-count feedback |
+| `webkit2gtk::FindOptions` (`CASE_INSENSITIVE \| WRAP_AROUND`) converted via `glib::translate::IntoGlib::into_glib` | auto/flags.rs:119-141 | bitflags type mismatch on `search()` |
+| `WebViewExt::inspector(&self) -> Option<WebInspector>`, `WebInspectorExt::show(&self)`, `SettingsExt::set_enable_developer_extras(&self, bool)` | auto/web_view.rs:1041; auto/web_inspector.rs:101; auto/settings.rs:1475 | inspector silent no-op without developer extras |
+| `UserContentManagerExt::add_script(&self, &UserScript)`, `register_script_message_handler(&self, name: &str) -> bool`, `connect_script_message_received(Some(name), cb)` | auto/user_content_manager.rs:58,80,215 | missing handler detail name |
+| `JavascriptResult::js_value(&self) -> Option<javascriptcore::Value>` | src/javascript_result.rs:30 | deprecated `global_context` APIs |
+| `gtk::EntryExt::set_progress_fraction(&self, f64)` | gtk3 Entry | separate progress bar widget |
+| `gtk::WindowExt::fullscreen(&self)` / `unfullscreen(&self)` | gtk3 Window | manual GDK window state flags |
+| `/usr/bin/secret-tool` (`libsecret-1` 0.21.8.2) | system binary | adding Rust keyring crate or plaintext SQLite passwords |
+
 
 
 

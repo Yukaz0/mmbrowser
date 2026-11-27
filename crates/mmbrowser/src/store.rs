@@ -137,7 +137,7 @@ impl Store {
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
         conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")?;
         conn.execute_batch(SCHEMA)?;
-        for (name, sql) in MIGRATIONS.iter().chain(crate::store_workspace::MIGRATIONS) {
+        for (name, sql) in MIGRATIONS.iter().chain(crate::store_workspace::extra_migrations()) {
             if let Err(e) = conn.execute_batch(sql) {
                 let msg = e.to_string().to_lowercase();
                 if msg.contains("duplicate column") {

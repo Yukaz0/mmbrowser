@@ -22,6 +22,13 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
     ),
 ];
 
+pub(crate) fn extra_migrations() -> impl Iterator<Item = &'static (&'static str, &'static str)> {
+    MIGRATIONS
+        .iter()
+        .chain(crate::store_bookmarks::MIGRATIONS)
+        .chain(crate::store_passwords::MIGRATIONS)
+}
+
 impl Store {
     /// All workspaces as (id, name), oldest first.
     pub fn workspace_list(&self) -> Result<Vec<(i64, String)>, StoreError> {

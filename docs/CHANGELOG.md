@@ -1,5 +1,32 @@
 # CHANGELOG — mmbrowser
 
+## Phase 8 — Hideable Sidebar, Browser Parity & OS-Keyring Password Manager (2026-11-27)
+
+- **Hideable left sidebar**: added `Icon::Sidebar` `ToggleButton` first in
+  HeaderBar (`builder.rs`), `Ctrl+B` / `Alt+B` shortcut (`keymap.rs`),
+  re-entrancy-safe `set_sidebar_visible` (`sidebar.rs`) persisted in `kv`
+  `"sidebar_visible"`, with `set_no_show_all(true)` so startup `show_all()`
+  preserves hidden state.
+- **Navigation chrome (`page_state.rs`)**: live Back/Forward sensitivity,
+  Reload↔Stop icon/tooltip toggle + `stop_loading()`, and URL bar built-in
+  `set_progress_fraction` synced on tab open, switch, split focus, and resume.
+- **Find in page (`findbar.rs`)**: bottom-right overlay bar (`Ctrl+F`) backed
+  by `WebKitFindController` with incremental search, `Enter`/`Shift+Enter`
+  navigation, `Esc` dismiss, and match counter.
+- **Everyday browser parity**: Reopen Closed Tab (`Ctrl+Shift+T`, stack cap 20);
+  Bookmarks SQLite table + `Ctrl+D`/star toggle + modal dialog (`store_bookmarks.rs`,
+  `dialogs.rs`); History search + Clear History (`Ctrl+H`, `store_history.rs`);
+  session Downloads list with Open File / Open Folder (`Ctrl+J`, `download.rs`);
+  DevTools (`F12`/`Ctrl+Shift+I`), Fullscreen (`F11`), refreshed burger menu
+  and Shortcuts cheatsheet.
+- **Built-in Password Manager (D11)**: metadata-only SQLite `credentials` table
+  (`store_passwords.rs`), OS Secret Service backend via `/usr/bin/secret-tool`
+  passing secrets strictly on `stdin` (`passwords.rs`), top-frame submit
+  capture (`mmbAuth`) + Save/Autofill `PasswordBar`, and modal manager dialog
+  (`Alt+K`, `passwords_ui.rs`) with search, Fill, Copy, Delete, and Add.
+- Zero new crates in `Cargo.toml`; Phase 5.3 `FORM_CAPTURE_JS` untouched; all
+  production `.rs` files kept within D7 (`<= 250` pure LOC).
+
 ## Phase 7.6 — Concurrency/race audit (2026-11-24)
 
 - `docs/RACE-AUDIT.md`: inventory of every `async fn`/`spawn_local` site in

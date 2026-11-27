@@ -406,11 +406,29 @@ Each task needs verification output; phase exit = checkpoint (Indonesian summary
       Open: code review of Phase 7 diff (reviewer agent), phase checkpoint,
       repo rename decision.
 
+## Phase 8 — Hideable Sidebar, Browser Parity & OS-Keyring Password Manager
+
+- [x] 8.1 Hideable left sidebar: `Icon::Sidebar` toggle button in HeaderBar
+      (left of Back/Forward/Reload), `Ctrl+B` / `Alt+B`, persisted via `kv`
+      `"sidebar_visible"`, `set_no_show_all(true)` so `window.show_all()` never
+      unhides a hidden sidebar.
+- [x] 8.2 Standard browser parity: loading progress on `url_entry`, Stop/Reload
+      toggle & Back/Forward sensitivity (`page_state.rs`); bottom-right
+      `FindBar` (`Ctrl+F`, `findbar.rs`); Reopen Closed Tab (`Ctrl+Shift+T`,
+      cap 20); Bookmarks store + star button + dialog (`Ctrl+D`,
+      `store_bookmarks.rs`, `dialogs.rs`); History viewer/search/clear (`Ctrl+H`);
+      Downloads manager dialog (`Ctrl+J`); DevTools (`F12` / `Ctrl+Shift+I`),
+      Fullscreen (`F11`), updated Burger menu & Shortcuts cheatsheet.
+- [x] 8.3 Built-in Password Manager (D11): metadata-only `credentials` SQLite
+      table (`store_passwords.rs`, zero plaintext passwords), `/usr/bin/secret-tool`
+      keyring backend via stdin (`passwords.rs`), login submit capture + Save &
+      Autofill `PasswordBar`, and modal Password Manager UI (`Alt+K`,
+      `passwords_ui.rs`).
 
 ## Explicit non-goals (v1)
 
-Extensions/add-on system. Sync. Password manager (use external:
-pass/bitwarden-cli). PDF viewer (open in external). Multi-window.
+Extensions/add-on system. Sync. ~~Password manager~~ (moved to Phase 8 via OS
+Secret Service per D11). PDF viewer (open in external). Multi-window.
 Windows/macOS. JS API for tabs. Private mode (deferred: real isolation
 needs separate data dir + process model work).
 

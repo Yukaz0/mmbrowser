@@ -1,5 +1,26 @@
 # DECISIONS — architecture decision records (newest first)
 
+## D11 — Built-in Password Manager via OS Secret Service (owner override 2026-11-27)
+
+**Why:** Password management was originally listed under v1 non-goals to avoid
+shipping custom crypto, vault formats, or background daemons. Owner requested
+built-in save/autofill/manage UX for everyday browser parity while preserving
+D0 (minimal memory) and zero new crate bloat.
+
+**Resolution:**
+- Split storage cleanly: SQLite `credentials` table stores **only metadata**
+  (`id`, `origin`, `username`, `created_ms`, `updated_ms` — zero plaintext
+  passwords ever written to SQLite).
+- Secrets are stored/retrieved/cleared in the OS Freedesktop Secret Service
+  keyring via system `/usr/bin/secret-tool` (`libsecret-1`), passing passwords
+  strictly over `stdin` (never argv, never logged to stderr).
+- Zero new Rust crates in `Cargo.toml`; zero background processes; ~0 MB
+  steady-state RAM cost (process spawns on explicit user save/fill/copy/delete).
+- Phase 5.3 `FORM_CAPTURE_JS` remains strictly untouched and excludes
+  `input[type="password"]`; login capture uses a dedicated top-frame submit
+  listener bridged via `WebKitUserContentManager` (`mmbAuth`) with an explicit
+  non-blocking Save / Autofill overlay bar (`PasswordBar`).
+
 ## D10 — Smart startup admission + honest idle clock (2026-11-24, ROADMAP 7.7)
 
 **Why:** 7.5 reported a 2 GB startup peak and a steady state only after ~8 min

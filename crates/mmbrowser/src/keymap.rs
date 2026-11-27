@@ -27,19 +27,30 @@ pub(crate) enum KeyAction {
     PinTab,
     /// 6.0: show/hide the vertical tab sidebar.
     ToggleSidebar,
-    /// 6.3: split the current tab with a neighbour (Alt+S).
     ToggleSplit,
+    FindInPage,
+    ReopenClosedTab,
+    ToggleBookmark,
+    ShowHistory,
+    ShowDownloads,
+    ShowPasswords,
+    ToggleFullscreen,
+    ToggleDevTools,
 }
 
-/// 4.5: zoom steps (WebKit fraction, 1.0 = 100%).
 pub(crate) const ZOOM_STEPS: [f64; 9] = [0.25, 0.33, 0.5, 0.67, 0.75, 1.0, 1.1, 1.25, 1.5];
-pub(crate) const ZOOM_DEFAULT: usize = 5; // index of 1.0
+pub(crate) const ZOOM_DEFAULT: usize = 5;
 
-/// Phase 4.1 keymap (extended 4.5/4.6/5.0): (keyval, modifier state) -> action.
-/// Pure function so the mapping is unit-tested without a running GTK loop.
 pub(crate) fn map_key(keyval: u32, state: u32) -> Option<KeyAction> {
     let m = MT::from_bits_truncate(state);
     if m.contains(MT::CONTROL_MASK) {
+        let shift = m.contains(MT::SHIFT_MASK);
+        if shift && (keyval == *kc::T || keyval == *kc::t) {
+            return Some(KeyAction::ReopenClosedTab);
+        }
+        if shift && (keyval == *kc::I || keyval == *kc::i) {
+            return Some(KeyAction::ToggleDevTools);
+        }
         if keyval == *kc::t {
             return Some(KeyAction::NewTab);
         }
@@ -52,9 +63,23 @@ pub(crate) fn map_key(keyval: u32, state: u32) -> Option<KeyAction> {
         if keyval == *kc::r {
             return Some(KeyAction::Reload);
         }
+        if keyval == *kc::b {
+            return Some(KeyAction::ToggleSidebar);
+        }
+        if keyval == *kc::f {
+            return Some(KeyAction::FindInPage);
+        }
+        if keyval == *kc::d {
+            return Some(KeyAction::ToggleBookmark);
+        }
+        if keyval == *kc::h {
+            return Some(KeyAction::ShowHistory);
+        }
+        if keyval == *kc::j {
+            return Some(KeyAction::ShowDownloads);
+        }
         if keyval == *kc::Tab {
-            let back = m.contains(MT::SHIFT_MASK);
-            return Some(KeyAction::Cycle(if back { -1 } else { 1 }));
+            return Some(KeyAction::Cycle(if shift { -1 } else { 1 }));
         }
         if keyval == *kc::plus || keyval == *kc::equal {
             return Some(KeyAction::Zoom(1));
@@ -99,9 +124,18 @@ pub(crate) fn map_key(keyval: u32, state: u32) -> Option<KeyAction> {
         if keyval == *kc::s {
             return Some(KeyAction::ToggleSplit);
         }
+        if keyval == *kc::k {
+            return Some(KeyAction::ShowPasswords);
+        }
     }
     if keyval == *kc::F5 {
         return Some(KeyAction::Reload);
+    }
+    if keyval == *kc::F11 {
+        return Some(KeyAction::ToggleFullscreen);
+    }
+    if keyval == *kc::F12 {
+        return Some(KeyAction::ToggleDevTools);
     }
     if keyval == *kc::Escape {
         return Some(KeyAction::HideUrlBar);
@@ -131,6 +165,26 @@ mod keymap_tests {
         assert_eq!(map_key(*kc::w, ctrl()), Some(KeyAction::CloseTab));
         assert_eq!(map_key(*kc::l, ctrl()), Some(KeyAction::UrlBar));
         assert_eq!(map_key(*kc::r, ctrl()), Some(KeyAction::Reload));
+        assert_eq!(map_key(*kc::b, ctrl()), Some(KeyAction::ToggleSidebar));
+        assert_eq!(map_key(*kc::f, ctrl()), Some(KeyAction::FindInPage));
+        assert_eq!(map_key(*kc::d, ctrl()), Some(KeyAction::ToggleBookmark));
+        assert_eq!(map_key(*kc::h, ctrl()), Some(KeyAction::ShowHistory));
+        assert_eq!(map_key(*kc::j, ctrl()), Some(KeyAction::ShowDownloads));
+    }
+
+    #[test]
+    fn phase8_shift_and_function_keys() {
+        assert_eq!(
+            map_key(*kc::T, ctrl_shift()),
+            Some(KeyAction::ReopenClosedTab)
+        );
+        assert_eq!(
+            map_key(*kc::I, ctrl_shift()),
+            Some(KeyAction::ToggleDevTools)
+        );
+        assert_eq!(map_key(*kc::F11, 0), Some(KeyAction::ToggleFullscreen));
+        assert_eq!(map_key(*kc::F12, 0), Some(KeyAction::ToggleDevTools));
+        assert_eq!(map_key(*kc::k, alt()), Some(KeyAction::ShowPasswords));
     }
 
     #[test]

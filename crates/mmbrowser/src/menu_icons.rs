@@ -17,6 +17,12 @@ pub(crate) enum Icon {
     Close,
     Split,
     Dots,
+    Sidebar,
+    Star,
+    Key,
+    Search,
+    History,
+    Download,
 }
 
 const SIZE: i32 = 16;
@@ -34,7 +40,7 @@ fn draw(cr: &gtk::cairo::Context, icon: Icon) {
             cr.move_to(5.0, 10.0);
             cr.line_to(11.0, 10.0);
         }
-        Icon::Save => {
+        Icon::Save | Icon::Download => {
             cr.move_to(8.0, 2.0);
             cr.line_to(8.0, 10.0);
             cr.move_to(4.5, 6.8);
@@ -93,6 +99,50 @@ fn draw(cr: &gtk::cairo::Context, icon: Icon) {
             rounded_rect(cr, 1.5, 2.5, 13.0, 11.0, 2.0);
             cr.move_to(8.0, 2.5);
             cr.line_to(8.0, 13.5);
+        }
+        Icon::Sidebar => {
+            rounded_rect(cr, 1.5, 2.5, 13.0, 11.0, 2.0);
+            cr.move_to(5.5, 2.5);
+            cr.line_to(5.5, 13.5);
+        }
+        Icon::Star => {
+            let pts = [
+                (8.0, 1.8),
+                (9.8, 5.8),
+                (14.2, 6.3),
+                (10.9, 9.2),
+                (11.8, 13.6),
+                (8.0, 11.4),
+                (4.2, 13.6),
+                (5.1, 9.2),
+                (1.8, 6.3),
+                (6.2, 5.8),
+            ];
+            cr.move_to(pts[0].0, pts[0].1);
+            for &(x, y) in &pts[1..] {
+                cr.line_to(x, y);
+            }
+            cr.close_path();
+        }
+        Icon::Key => {
+            cr.arc(5.5, 8.0, 3.2, 0.0, 2.0 * std::f64::consts::PI);
+            cr.move_to(8.7, 8.0);
+            cr.line_to(14.5, 8.0);
+            cr.move_to(12.0, 8.0);
+            cr.line_to(12.0, 10.6);
+            cr.move_to(14.0, 8.0);
+            cr.line_to(14.0, 10.2);
+        }
+        Icon::Search => {
+            cr.arc(7.0, 7.0, 4.2, 0.0, 2.0 * std::f64::consts::PI);
+            cr.move_to(10.2, 10.2);
+            cr.line_to(14.0, 14.0);
+        }
+        Icon::History => {
+            cr.arc(8.0, 8.0, 5.5, 0.0, 2.0 * std::f64::consts::PI);
+            cr.move_to(8.0, 4.8);
+            cr.line_to(8.0, 8.2);
+            cr.line_to(10.8, 9.6);
         }
         Icon::Dots => {
             cr.set_line_width(2.2);

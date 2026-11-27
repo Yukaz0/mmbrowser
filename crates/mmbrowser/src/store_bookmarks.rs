@@ -1,0 +1,97 @@
+use rusqlite::params;
+
+use crate::store::{Store, StoreError};
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BookmarkRow {
+    pub id: i64,
+    pub url: String,
+    pub title: String,
+    pub created_ms: i64,
+}
+
+pub(crate) const MIGRATIONS: &[(&str, &str)] = &[(
+    "8.0 bookmarks",
+    "CREATE TABLE IF NOT EXISTS bookmarks (\
+     id INTEGER PRIMARY KEY, \
+     url TEXT NOT NULL UNIQUE, \
+     title TEXT NOT NULL, \
+     created_ms INTEGER NOT NULL)",
+)];
+
+impl Store {
+    pub fn bookmark_add(
+        &mut self,
+        url: &str,
+        title: &str,
+        now_ms: i64,
+    ) -> Result<(), StoreError> {
+        let clean_title = if title.trim().is_empty() { url } else { title };
+        self.conn.execute(
+            "INSERT INTO bookmarks(url, title, created_ms) VALUES (?1, ?2, ?3) \
+             ON CONFLICT(url) DO UPDATE SET title = excluded.title, created_ms = excluded.created_ms",
+            params![url, clean_title, now_ms],
+        )?;
+        Ok(())
+    }
+
+    pub fn bookmark_remove(&mut self, url: &str) -> Result<(), StoreError> {
+        self.conn
+            .execute("DELETE FROM bookmarks WHERE url = ?1", params![url])?;
+        Ok(())
+    }
+
+    pub fn bookmark_exists(&self, url: &str) -> bool {
+        self.conn
+            .query_row(
+                "SELECT 1 FROM bookmarks WHERE url = ?1 LIMIT 1",
+                params![url],
+                |r| r.get::<_, i64>(0),
+            )
+            .is_ok()
+    }
+
+    pub fn bookmark_list(&self) -> Result<Vec<BookmarkRow>, StoreError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, url, title, created_ms FROM bookmarks ORDER BY created_ms DESC, id DESC",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(BookmarkRow {
+                id: r.get(0)?,
+                url: r.get(1)?,
+                title: r.get(2)?,
+                created_ms: r.get(3)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bookmark_crud_and_upsert() {
+        let mut s = Store::open_in_memory().unwrap();
+        assert!(!s.bookmark_exists("https://a.test"));
+        s.bookmark_add("https://a.test", "Site A", 100).unwrap();
+        s.bookmark_add("https://b.test", "Site B", 200).unwrap();
+        assert!(s.bookmark_exists("https://a.test"));
+        let list = s.bookmark_list().unwrap();
+        assert_eq!(list.len(), 2);
+        assert_eq!(list[0].url, "https://b.test");
+        assert_eq!(list[1].title, "Site A");
+
+        s.bookmark_add("https://a.test", "Site A Updated", 300)
+            .unwrap();
+        let list2 = s.bookmark_list().unwrap();
+        assert_eq!(list2.len(), 2);
+        assert_eq!(list2[0].url, "https://a.test");
+        assert_eq!(list2[0].title, "Site A Updated");
+
+        s.bookmark_remove("https://a.test").unwrap();
+        assert!(!s.bookmark_exists("https://a.test"));
+        assert_eq!(s.bookmark_list().unwrap().len(), 1);
+    }
+}
