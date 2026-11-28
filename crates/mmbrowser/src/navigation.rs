@@ -13,7 +13,7 @@ use crate::tabs::Tab;
 use crate::ui::{now_ms, wire_history};
 
 pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
-    let normalized = normalize_url_input(raw_url);
+    let normalized = normalize_url_input(raw_url, &crate::search::current_template(app));
     let url = if normalized.is_empty() {
         "about:home"
     } else {

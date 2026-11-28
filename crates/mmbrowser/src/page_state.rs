@@ -261,6 +261,7 @@ pub(crate) fn handle_key_action(app: &Rc<BrowserApp>, action: KeyAction) -> bool
             }
         }
         KeyAction::Print => crate::printing::print_active(app),
+        KeyAction::ShowSettings => crate::settings_ui::show_settings(app),
         KeyAction::ToggleDevTools => {
             if let Some(insp) = active_view(app).and_then(|v| v.inspector()) {
                 insp.show();

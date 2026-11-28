@@ -448,6 +448,10 @@ Each task needs verification output; phase exit = checkpoint (Indonesian summary
       `PrintOperation::run_dialog` on the focused live view (`printing.rs`); PDF via
       the GTK dialog's "Print to File". `--lab-print` prints to PDF without a dialog.
 
+- [x] 9.4 Settings dialog (`Ctrl+,`, burger "Settings", `settings_ui.rs`) + search
+      engine choice (`search.rs`, kv `search_engine`/`search_custom`, custom `%s`
+      template). Suspension/download folder remain config.toml (restart). `--lab-settings`.
+
 ## Explicit non-goals (v1)
 
 Extensions/add-on system. Sync. ~~Password manager~~ (moved to Phase 8 via OS

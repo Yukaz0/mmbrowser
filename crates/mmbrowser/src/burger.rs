@@ -188,6 +188,17 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
             export_session(&a, &win);
         },
     );
+    let a = Rc::clone(app);
+    add_item(
+        &vbox,
+        &popover,
+        Icon::Gear,
+        "Settings",
+        "Ctrl+,",
+        move || {
+            a.handle_key_action(KeyAction::ShowSettings);
+        },
+    );
     let win = app.window.clone();
     add_item(
         &vbox,

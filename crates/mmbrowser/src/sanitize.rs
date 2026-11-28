@@ -97,20 +97,11 @@ pub(crate) fn resolve_intent_url(url: &str) -> Option<String> {
     None
 }
 
-pub(crate) fn search_url_template() -> String {
-    if let Ok(u) = std::env::var("MM_SEARCH_URL") {
-        if !u.is_empty() {
-            return u;
-        }
-    }
-    "https://www.bing.com/search?q={}".to_string()
-}
-
 /// Normalizes user-entered URL input. Preserves explicit schemes (`http://`,
 /// `https://`, `about:*`, `file://`, `data:`). Supports omnibox bangs
 /// (`@ddg`, `@yt`, `@gh`, `@wiki`). Domain-like strings get `https://`,
-/// free text becomes a search query (Bing by default, overridable via MM_SEARCH_URL).
-pub(crate) fn normalize_url_input(text: &str) -> String {
+/// free text becomes a search query via `search_tmpl` (a `%s` template, see search.rs).
+pub(crate) fn normalize_url_input(text: &str, search_tmpl: &str) -> String {
     let mut t = text.trim();
     if t.is_empty() {
         return String::new();
@@ -158,13 +149,7 @@ pub(crate) fn normalize_url_input(text: &str) -> String {
     if t.contains('.') && !t.contains(' ') {
         return format!("https://{t}");
     }
-    let tmpl = search_url_template();
-    let encoded = url_encode_query(t);
-    if tmpl.contains("{}") {
-        tmpl.replace("{}", &encoded)
-    } else {
-        format!("{tmpl}{encoded}")
-    }
+    crate::search::search_url(search_tmpl, &url_encode_query(t))
 }
 
 /// Phase 4.3: dark error page for crashes and load failures. Inline styles (no CSS file),
@@ -305,17 +290,26 @@ mod sanitization_tests {
 
     #[test]
     fn url_normalization_rules() {
-        assert_eq!(normalize_url_input(""), "");
-        assert_eq!(normalize_url_input("   "), "");
-        assert_eq!(normalize_url_input("about:blank"), "about:blank");
-        assert_eq!(normalize_url_input("about:home"), "about:home");
+        assert_eq!(normalize_url_input("", crate::search::ENGINES[2].1), "");
+        assert_eq!(normalize_url_input("   ", crate::search::ENGINES[2].1), "");
         assert_eq!(
-            normalize_url_input("http://example.com"),
+            normalize_url_input("about:blank", crate::search::ENGINES[2].1),
+            "about:blank"
+        );
+        assert_eq!(
+            normalize_url_input("about:home", crate::search::ENGINES[2].1),
+            "about:home"
+        );
+        assert_eq!(
+            normalize_url_input("http://example.com", crate::search::ENGINES[2].1),
             "http://example.com"
         );
-        assert_eq!(normalize_url_input("example.com"), "https://example.com");
         assert_eq!(
-            normalize_url_input("rust lang webkit"),
+            normalize_url_input("example.com", crate::search::ENGINES[2].1),
+            "https://example.com"
+        );
+        assert_eq!(
+            normalize_url_input("rust lang webkit", crate::search::ENGINES[2].1),
             "https://www.bing.com/search?q=rust+lang+webkit"
         );
     }
@@ -323,28 +317,28 @@ mod sanitization_tests {
     #[test]
     fn omnibox_bangs_expand_correctly() {
         assert_eq!(
-            normalize_url_input("@ddg rust async"),
+            normalize_url_input("@ddg rust async", crate::search::ENGINES[2].1),
             "https://duckduckgo.com/?q=rust+async"
         );
         assert_eq!(
-            normalize_url_input("@duck hello world"),
+            normalize_url_input("@duck hello world", crate::search::ENGINES[2].1),
             "https://duckduckgo.com/?q=hello+world"
         );
         assert_eq!(
-            normalize_url_input("@yt lo-fi chill"),
+            normalize_url_input("@yt lo-fi chill", crate::search::ENGINES[2].1),
             "https://www.youtube.com/results?search_query=lo-fi+chill"
         );
         assert_eq!(
-            normalize_url_input("@gh tokio"),
+            normalize_url_input("@gh tokio", crate::search::ENGINES[2].1),
             "https://github.com/search?q=tokio"
         );
         assert_eq!(
-            normalize_url_input("@wiki Rust language"),
+            normalize_url_input("@wiki Rust language", crate::search::ENGINES[2].1),
             "https://en.wikipedia.org/w/index.php?search=Rust+language"
         );
         // Unknown bang-like text remains a regular search query.
         assert_eq!(
-            normalize_url_input("@noexist test"),
+            normalize_url_input("@noexist test", crate::search::ENGINES[2].1),
             "https://www.bing.com/search?q=%40noexist+test"
         );
     }
@@ -367,11 +361,17 @@ mod sanitization_tests {
         assert_eq!(resolve_intent_url("https://www.youtube.com/"), None);
         assert_eq!(resolve_intent_url("about:blank"), None);
         assert_eq!(
-            normalize_url_input("YouTube — https://www.youtube.com/"),
+            normalize_url_input(
+                "YouTube — https://www.youtube.com/",
+                crate::search::ENGINES[2].1
+            ),
             "https://www.youtube.com/"
         );
         assert_eq!(
-            normalize_url_input("Google — https://www.google.com/search?q=test"),
+            normalize_url_input(
+                "Google — https://www.google.com/search?q=test",
+                crate::search::ENGINES[2].1
+            ),
             "https://www.google.com/search?q=test"
         );
     }

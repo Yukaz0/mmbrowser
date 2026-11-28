@@ -1,5 +1,24 @@
 # CHANGELOG — mmbrowser
 
+## Phase 9.4 — Settings dialog + search engine choice
+
+- `Ctrl+,` (`KeyAction::ShowSettings`), burger "Settings" (`Icon::Gear`) open
+  `settings_ui::show_settings`: a `gtk::Grid` of label/control rows (add future settings
+  as rows). Changes apply immediately; no restart, no RefCell borrow across `run()`.
+- Search engine (DuckDuckGo default, Google, Bing, Brave, Startpage, Ecosia, Custom) in
+  `search.rs`: templates use `%s`; custom must be http(s) and contain `%s` (invalid is
+  rejected, previous choice kept). Persisted in `kv` (`search_engine`, `search_custom`),
+  like `sidebar_visible`: it is runtime-changeable state, not file config.
+- `sanitize::normalize_url_input(text, search_tmpl)` stays pure; callers pass
+  `search::current_template(app)`. `MM_SEARCH_URL` and the old Bing default are gone
+  (default is now DuckDuckGo). Omnibox bangs unchanged.
+- Not in the dialog: tab suspension and download folder. `app.cfg`/`app.download_dir`
+  are plain fields fixed at startup from `config.toml`/CLI; making them live needs
+  Cell-wrapping the scheduler config, so the dialog says "edit config.toml (restart required)".
+- `--lab-settings`: sets Google through `search::set_engine`, commits "hello world"
+  via `commit_header_url`, checks URL + `view.uri()`, invalid-template rejection,
+  custom template, and persistence through a second `Store` connection.
+
 ## Phase 9.3 — Print / Save as PDF
 
 - `Ctrl+P` (`KeyAction::Print`) and burger "Print…" open the GTK print dialog for the

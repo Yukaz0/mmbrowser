@@ -24,6 +24,7 @@ pub(crate) enum Icon {
     History,
     Download,
     Print,
+    Gear,
 }
 
 const SIZE: i32 = 16;
@@ -63,6 +64,18 @@ fn draw(cr: &gtk::cairo::Context, icon: Icon) {
             cr.line_to(11.5, 14.0);
             cr.line_to(4.5, 14.0);
             cr.close_path();
+        }
+        Icon::Gear => {
+            cr.arc(8.0, 8.0, 3.0, 0.0, 2.0 * std::f64::consts::PI);
+            for (x0, y0, x1, y1) in [
+                (8.0, 1.5, 8.0, 4.0),
+                (8.0, 12.0, 8.0, 14.5),
+                (1.5, 8.0, 4.0, 8.0),
+                (12.0, 8.0, 14.5, 8.0),
+            ] {
+                cr.move_to(x0, y0);
+                cr.line_to(x1, y1);
+            }
         }
         Icon::NoImage => {
             rounded_rect(cr, 1.5, 2.5, 13.0, 11.0, 2.0);

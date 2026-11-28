@@ -28,7 +28,8 @@ pub(crate) const STARTUP_LIVE_TABS: usize = 1;
 /// Create a tab that is present but NOT loaded: no WebView, no web process, no
 /// network request. Returns its id.
 pub(crate) fn open_lazy_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
-    let normalized = crate::sanitize::normalize_url_input(raw_url);
+    let normalized =
+        crate::sanitize::normalize_url_input(raw_url, &crate::search::current_template(app));
     let url = if normalized.is_empty() {
         "about:home".to_string()
     } else {

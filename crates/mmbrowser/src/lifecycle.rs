@@ -97,7 +97,7 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
     let (raw_url, scroll_y, zoom) =
         row.map(|r| (r.url, r.scroll_y, r.zoom))
             .unwrap_or((fallback_url, 0, 1.0));
-    let url = crate::sanitize::normalize_url_input(&raw_url);
+    let url = crate::sanitize::normalize_url_input(&raw_url, &crate::search::current_template(app));
 
     let view = webkit2gtk::WebView::new();
     let started_ms = now_ms();

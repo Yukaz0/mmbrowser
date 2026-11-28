@@ -24,6 +24,7 @@ pub mod labs_idle;
 pub mod labs_perms;
 pub mod labs_print;
 pub mod labs_race;
+pub mod labs_settings;
 pub mod labs_split;
 pub mod labs_stress;
 pub mod lifecycle;
@@ -39,6 +40,8 @@ pub mod procstat;
 pub mod reload;
 pub mod sanitize;
 pub mod scheduler;
+pub mod search;
+pub mod settings_ui;
 pub mod sidebar;
 pub mod sidebar_menu;
 pub mod sidebar_ws;
@@ -113,6 +116,7 @@ Options:
   --lab-split           Toggle split view over live heavy pages, repeatedly
   --lab-downloads       Run download cancel/retry/collision test (needs fixture server, --url)
   --lab-print           Print a page to PDF via PrintOperation (no dialog) and check the file
+  --lab-settings        Run search-engine setting acceptance test
   --lab-perms           Run site-permission prompt acceptance test (needs MMB_MOCK_CAPTURE=1)
   -V, --version         Print version and exit
   -h, --help            Print this help message and exit"
@@ -250,6 +254,9 @@ fn main() {
     }
     if util::flag("--lab-print") {
         labs_print::run(&app);
+    }
+    if util::flag("--lab-settings") {
+        labs_settings::run(&app);
     }
     if util::flag("--lab-perms") {
         labs_perms::run(&app);

@@ -183,3 +183,12 @@ Re-run as regression probe: `cargo run --bin spike -- --tabs 3` (20s, auto).
 | `PrintOperation::new(&impl IsA<WebView>)`, `PrintOperationExt::run_dialog(Option<&impl IsA<gtk::Window>>) -> PrintOperationResponse` (nested main loop), `print()`, `set_print_settings(&gtk::PrintSettings)`, `connect_failed<Fn(&Self,&glib::Error)>`, `connect_finished<Fn(&Self)>` | auto/print_operation.rs:29,124,131,151,197,226; WebKitPrintOperation.h:66,72,83,87 | RefCell borrow held across the dialog loop |
 | `WebViewExt::connect_print<Fn(&Self,&PrintOperation)->bool>` (window.print()); not connected, default handler used | auto/web_view.rs:2461; WebKitWebView.h:279 | |
 | `GTK_PRINT_SETTINGS_PRINTER "printer"`, `OUTPUT_FILE_FORMAT "output-file-format"`, `OUTPUT_URI "output-uri"`; `gtk::PrintSettings::set_printer(&str)`, `set(key, Option<&str>)` | gtk-3.0/gtk/gtkprintsettings.h:142,196,205; gtk-0.18 auto/print_settings.rs:428,610 | silent dialog-less print needs all three; output-uri must be a `file://` URI (`gio::File::uri()`) |
+
+
+## Phase 9.4 facts (settings, gtk-0.18.2 crate sources + gtk-3.0 headers, 2026-11-28)
+
+| Fact | Location | Trap it avoids |
+|---|---|---|
+| `gtk::ComboBoxText::append(Option<&str> id, &str text)`, `ComboBoxExt::active_id() -> Option<GString>`, `set_active_id(Option<&str>) -> bool`, `connect_changed` | gtk-0.18.2 auto/combo_box_text.rs, combo_box.rs; gtkcomboboxtext.h | unknown id leaves nothing selected |
+| `kc::comma` (GDK_KEY_comma) for Ctrl+, | gdk keysyms | |
+| `gtk::EntryExt::{text,set_text}` need `gtk::prelude::*` in scope | gtk-0.18.2 auto/entry.rs | |

@@ -51,7 +51,7 @@ pub fn commit_header_url(app: &Rc<BrowserApp>) {
         return;
     }
     let text = url_from_row_text(&raw);
-    let target = normalize_url_input(&text);
+    let target = normalize_url_input(&text, &crate::search::current_template(app));
     if !target.is_empty() {
         app.url_entry.set_text(&target);
     }
@@ -59,7 +59,7 @@ pub fn commit_header_url(app: &Rc<BrowserApp>) {
 }
 
 pub fn navigate_focused(app: &Rc<BrowserApp>, text: &str) {
-    let target = normalize_url_input(text);
+    let target = normalize_url_input(text, &crate::search::current_template(app));
     if target.is_empty() {
         return;
     }

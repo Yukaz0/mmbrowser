@@ -5,7 +5,12 @@ use std::rc::Rc;
 use crate::app::BrowserApp;
 use crate::menu_icons::{icon_widget, Icon};
 
-fn make_dialog(parent: &gtk::Window, title: &str, w: i32, h: i32) -> (gtk::Dialog, gtk::Box) {
+pub(crate) fn make_dialog(
+    parent: &gtk::Window,
+    title: &str,
+    w: i32,
+    h: i32,
+) -> (gtk::Dialog, gtk::Box) {
     let flags = gtk::DialogFlags::MODAL | gtk::DialogFlags::DESTROY_WITH_PARENT;
     let d = gtk::Dialog::with_buttons(
         Some(title),
@@ -50,7 +55,7 @@ fn two_line_btn(title: &str, sub: &str) -> gtk::Button {
     btn
 }
 
-fn run_dialog(d: &gtk::Dialog) {
+pub(crate) fn run_dialog(d: &gtk::Dialog) {
     d.show_all();
     d.run();
     d.close();
@@ -69,6 +74,7 @@ pub fn show_cheatsheet(parent: &gtk::Window) {
         ("Ctrl+F", "Find in page"),
         ("Ctrl+D", "Toggle bookmark"),
         ("Ctrl+P", "Print / Save as PDF"),
+        ("Ctrl+,", "Settings"),
         ("Ctrl+H", "History"),
         ("Ctrl+J", "Downloads"),
         ("Alt+K", "Passwords"),
