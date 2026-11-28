@@ -175,3 +175,11 @@ Re-run as regression probe: `cargo run --bin spike -- --tabs 3` (20s, auto).
 | `WEBKIT_DOWNLOAD_ERROR_CANCELLED_BY_USER` = 400 -> `webkit2gtk::DownloadError::CancelledByUser`; `glib::Error::matches(DownloadError::CancelledByUser)` in the `failed` handler (cancel emits `failed` then `finished`) | WebKitError.h:103-110; auto/enums.rs:1097-1105 | user cancel shown as failure |
 | `gio::File::for_path(p).uri()` percent-encodes; `format!("file://{}")` does not | gio | Open failing on names with spaces |
 
+
+## Phase 9.3 facts (print, webkit2gtk-2.0.2 / webkitgtk-4.1 + gtk-3.0 headers, 2026-11-28)
+
+| Fact | Location | Trap it avoids |
+|---|---|---|
+| `PrintOperation::new(&impl IsA<WebView>)`, `PrintOperationExt::run_dialog(Option<&impl IsA<gtk::Window>>) -> PrintOperationResponse` (nested main loop), `print()`, `set_print_settings(&gtk::PrintSettings)`, `connect_failed<Fn(&Self,&glib::Error)>`, `connect_finished<Fn(&Self)>` | auto/print_operation.rs:29,124,131,151,197,226; WebKitPrintOperation.h:66,72,83,87 | RefCell borrow held across the dialog loop |
+| `WebViewExt::connect_print<Fn(&Self,&PrintOperation)->bool>` (window.print()); not connected, default handler used | auto/web_view.rs:2461; WebKitWebView.h:279 | |
+| `GTK_PRINT_SETTINGS_PRINTER "printer"`, `OUTPUT_FILE_FORMAT "output-file-format"`, `OUTPUT_URI "output-uri"`; `gtk::PrintSettings::set_printer(&str)`, `set(key, Option<&str>)` | gtk-3.0/gtk/gtkprintsettings.h:142,196,205; gtk-0.18 auto/print_settings.rs:428,610 | silent dialog-less print needs all three; output-uri must be a `file://` URI (`gio::File::uri()`) |

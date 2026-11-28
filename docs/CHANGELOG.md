@@ -1,5 +1,18 @@
 # CHANGELOG — mmbrowser
 
+## Phase 9.3 — Print / Save as PDF
+
+- `Ctrl+P` (`KeyAction::Print`) and burger "Print…" open the GTK print dialog for the
+  focused live view (`printing::print_active`: `PrintOperation::new` + `run_dialog`);
+  its "Print to File" printer produces the PDF, so there is no custom PDF UI.
+  Suspended tab = no-op. The view is cloned out of `app.tabs` before the nested
+  dialog loop; no `RefCell` borrow is held. `failed` is logged, never fatal.
+- New `Icon::Print`, cheatsheet entry, keymap test.
+- Page `window.print()` is left to WebKit's default `print` signal handler (not
+  overridden, not exercised by a lab).
+- `--lab-print`: prints a live view to a PDF through preset `PrintSettings`
+  (`Print to File`, `output-uri`, `pdf`) with `print()`, asserts `finished` and `%PDF`.
+
 ## Phase 9.2 — Download cancel, retry, filename collisions
 
 - Downloads dialog rows (`download::populate_downloads`, called from

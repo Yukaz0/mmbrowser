@@ -28,7 +28,7 @@ pub struct BrowserExtras {
     pub reload_is_stop: Cell<bool>,
 }
 
-fn active_view(app: &BrowserApp) -> Option<webkit2gtk::WebView> {
+pub(crate) fn active_view(app: &BrowserApp) -> Option<webkit2gtk::WebView> {
     let id = crate::split::target(app)?;
     app.tabs.borrow().get(&id).and_then(|t| t.view.clone())
 }
@@ -260,6 +260,7 @@ pub(crate) fn handle_key_action(app: &Rc<BrowserApp>, action: KeyAction) -> bool
                 app.window.unfullscreen();
             }
         }
+        KeyAction::Print => crate::printing::print_active(app),
         KeyAction::ToggleDevTools => {
             if let Some(insp) = active_view(app).and_then(|v| v.inspector()) {
                 insp.show();

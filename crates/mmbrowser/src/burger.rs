@@ -138,6 +138,17 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
             a.handle_key_action(KeyAction::FindInPage);
         },
     );
+    let a = Rc::clone(app);
+    add_item(
+        &vbox,
+        &popover,
+        Icon::Print,
+        "Print…",
+        "Ctrl+P",
+        move || {
+            a.handle_key_action(KeyAction::Print);
+        },
+    );
     add_sep(&vbox);
 
     let a = Rc::clone(app);

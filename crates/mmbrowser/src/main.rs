@@ -22,6 +22,7 @@ pub mod labs_cap;
 pub mod labs_downloads;
 pub mod labs_idle;
 pub mod labs_perms;
+pub mod labs_print;
 pub mod labs_race;
 pub mod labs_split;
 pub mod labs_stress;
@@ -33,6 +34,7 @@ pub mod passwords;
 pub mod passwords_keyring;
 pub mod passwords_ui;
 pub mod permissions;
+pub mod printing;
 pub mod procstat;
 pub mod reload;
 pub mod sanitize;
@@ -110,6 +112,7 @@ Options:
   --lab-stress          Run 200 random lifecycle ops over the tab strip
   --lab-split           Toggle split view over live heavy pages, repeatedly
   --lab-downloads       Run download cancel/retry/collision test (needs fixture server, --url)
+  --lab-print           Print a page to PDF via PrintOperation (no dialog) and check the file
   --lab-perms           Run site-permission prompt acceptance test (needs MMB_MOCK_CAPTURE=1)
   -V, --version         Print version and exit
   -h, --help            Print this help message and exit"
@@ -244,6 +247,9 @@ fn main() {
     }
     if util::flag("--lab-downloads") {
         labs_downloads::run(&app);
+    }
+    if util::flag("--lab-print") {
+        labs_print::run(&app);
     }
     if util::flag("--lab-perms") {
         labs_perms::run(&app);

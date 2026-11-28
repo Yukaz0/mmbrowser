@@ -444,6 +444,10 @@ Each task needs verification output; phase exit = checkpoint (Indonesian summary
       destination `name (1).ext` (`unique_path`). `--lab-downloads`
       (fixture `/slow/<name>`).
 
+- [x] 9.3 Print / Save as PDF: `Ctrl+P` and burger "Print…" run
+      `PrintOperation::run_dialog` on the focused live view (`printing.rs`); PDF via
+      the GTK dialog's "Print to File". `--lab-print` prints to PDF without a dialog.
+
 ## Explicit non-goals (v1)
 
 Extensions/add-on system. Sync. ~~Password manager~~ (moved to Phase 8 via OS

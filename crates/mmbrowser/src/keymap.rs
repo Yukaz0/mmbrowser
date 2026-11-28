@@ -36,6 +36,8 @@ pub(crate) enum KeyAction {
     ShowPasswords,
     ToggleFullscreen,
     ToggleDevTools,
+    /// 9.3: open the GTK print dialog (also Print to File = PDF).
+    Print,
 }
 
 pub(crate) const ZOOM_STEPS: [f64; 9] = [0.25, 0.33, 0.5, 0.67, 0.75, 1.0, 1.1, 1.25, 1.5];
@@ -77,6 +79,9 @@ pub(crate) fn map_key(keyval: u32, state: u32) -> Option<KeyAction> {
         }
         if keyval == *kc::j {
             return Some(KeyAction::ShowDownloads);
+        }
+        if keyval == *kc::p {
+            return Some(KeyAction::Print);
         }
         if keyval == *kc::Tab {
             return Some(KeyAction::Cycle(if shift { -1 } else { 1 }));
@@ -170,6 +175,7 @@ mod keymap_tests {
         assert_eq!(map_key(*kc::d, ctrl()), Some(KeyAction::ToggleBookmark));
         assert_eq!(map_key(*kc::h, ctrl()), Some(KeyAction::ShowHistory));
         assert_eq!(map_key(*kc::j, ctrl()), Some(KeyAction::ShowDownloads));
+        assert_eq!(map_key(*kc::p, ctrl()), Some(KeyAction::Print));
     }
 
     #[test]

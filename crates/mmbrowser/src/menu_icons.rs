@@ -23,6 +23,7 @@ pub(crate) enum Icon {
     Search,
     History,
     Download,
+    Print,
 }
 
 const SIZE: i32 = 16;
@@ -50,6 +51,18 @@ fn draw(cr: &gtk::cairo::Context, icon: Icon) {
             cr.line_to(2.0, 14.0);
             cr.line_to(14.0, 14.0);
             cr.line_to(14.0, 11.0);
+        }
+        Icon::Print => {
+            rounded_rect(cr, 1.5, 6.0, 13.0, 6.0, 2.0);
+            cr.move_to(4.5, 6.0);
+            cr.line_to(4.5, 2.0);
+            cr.line_to(11.5, 2.0);
+            cr.line_to(11.5, 6.0);
+            cr.move_to(4.5, 9.5);
+            cr.line_to(11.5, 9.5);
+            cr.line_to(11.5, 14.0);
+            cr.line_to(4.5, 14.0);
+            cr.close_path();
         }
         Icon::NoImage => {
             rounded_rect(cr, 1.5, 2.5, 13.0, 11.0, 2.0);
