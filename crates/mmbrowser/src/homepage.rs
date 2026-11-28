@@ -82,11 +82,11 @@ h1{{font-size:20px;font-weight:500;color:{MUTED};letter-spacing:0.04em}}
 </style>
 <header><h1>{greeting}</h1></header>
 <div class=search-wrap>
-  <form action="https://duckduckgo.com/" method=GET>
-    <input name=q placeholder="Search DuckDuckGo or !yt !gh !wiki..." autofocus autocomplete=off>
+  <form action="https://www.google.com/search" method=GET>
+    <input name=q placeholder="Search Google..." autofocus autocomplete=off>
     <button type=submit>&#x2192;</button>
   </form>
-  <p class=hint>Omnibox: @ddg &nbsp;@yt &nbsp;@gh &nbsp;@wiki &nbsp;+ DDG Bangs (!yt !gh !wiki)</p>
+  <p class=hint>Omnibox: @ddg &nbsp;@yt &nbsp;@gh &nbsp;@wiki</p>
 </div>
 {dial_html}
 {stats_html}
@@ -225,7 +225,7 @@ mod homepage_tests {
         let pinned = vec![site(1, "https://github.com", "GitHub")];
         let html = render(&pinned, 2, 4, 230, 310);
         assert!(html.contains("<!doctype html>"));
-        assert!(html.contains("duckduckgo.com"));
+        assert!(html.contains("google.com/search"));
         assert!(html.contains("GitHub"));
         assert!(html.contains("2 active"));
         assert!(html.contains("4 suspended"));

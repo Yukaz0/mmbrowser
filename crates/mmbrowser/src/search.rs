@@ -8,11 +8,12 @@ use crate::app::BrowserApp;
 pub(crate) const KEY_ENGINE: &str = "search_engine";
 pub(crate) const KEY_CUSTOM: &str = "search_custom";
 pub(crate) const CUSTOM: &str = "Custom";
-pub(crate) const DEFAULT_ENGINE: &str = "DuckDuckGo";
+// Google, not DuckDuckGo: some ISP DNS (e.g. Indonesia) redirects duckduckgo.com to a block page.
+pub(crate) const DEFAULT_ENGINE: &str = "Google";
 
 pub(crate) const ENGINES: [(&str, &str); 6] = [
-    ("DuckDuckGo", "https://duckduckgo.com/?q=%s"),
     ("Google", "https://www.google.com/search?q=%s"),
+    ("DuckDuckGo", "https://duckduckgo.com/?q=%s"),
     ("Bing", "https://www.bing.com/search?q=%s"),
     ("Brave", "https://search.brave.com/search?q=%s"),
     ("Startpage", "https://www.startpage.com/do/search?q=%s"),
@@ -23,7 +24,7 @@ pub(crate) fn valid_custom(t: &str) -> bool {
     (t.starts_with("http://") || t.starts_with("https://")) && t.contains("%s")
 }
 
-/// Template for a stored choice; anything unknown or invalid falls back to DuckDuckGo.
+/// Template for a stored choice; anything unknown or invalid falls back to Google.
 pub(crate) fn template(engine: Option<&str>, custom: Option<&str>) -> String {
     match (engine, custom) {
         (Some(CUSTOM), Some(c)) if valid_custom(c) => c.to_string(),
@@ -71,7 +72,7 @@ mod tests {
 
     #[test]
     fn templates_resolve_and_fall_back() {
-        assert_eq!(template(None, None), "https://duckduckgo.com/?q=%s");
+        assert_eq!(template(None, None), "https://www.google.com/search?q=%s");
         assert_eq!(
             template(Some("Google"), None),
             "https://www.google.com/search?q=%s"

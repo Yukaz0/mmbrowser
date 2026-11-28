@@ -24,7 +24,7 @@ pub fn run(app: &Rc<BrowserApp>) {
         let mut checks: Vec<(&str, bool)> = Vec::new();
 
         checks.push((
-            "default-ddg",
+            "default-google",
             search::current_template(&app) == search::ENGINES[0].1,
         ));
         checks.push(("set-google", search::set_engine(&app, "Google", "").is_ok()));
