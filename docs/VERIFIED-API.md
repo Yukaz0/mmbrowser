@@ -260,3 +260,25 @@ Re-run as regression probe: `cargo run --bin spike -- --tabs 3` (20s, auto).
 |---|---|
 | `FileChooserNative::new(Option<&str>, Option<&impl IsA<Window>>, FileChooserAction, Option<&str>, Option<&str>)`; `run()` comes from `NativeDialogExt` (in `gtk::prelude`), returns `ResponseType::Accept`; `FileChooserExt::{filename, set_current_name, set_do_overwrite_confirmation}` | the chooser runs a nested loop: take no `store` borrow before it returns |
 | `rusqlite::Connection::transaction(&mut self)`; `INSERT OR IGNORE` on the UNIQUE `url` gives dedupe, `execute` returns changed rows (0 for an ignored duplicate) | |
+
+## Phase 10 capability survey (2026-11-29, WebKitGTK 2.54.3, webkit2gtk-rs 2.0.2, feature v2_40)
+
+Source: `/usr/share/gir-1.0/WebKit2-4.1.gir` and `~/.cargo/registry/src/*/webkit2gtk-2.0.2/src/auto/`.
+
+| Fact | Trap it avoids |
+|---|---|
+| `WebContextExt::set_sandbox_enabled` (2.26) + `add_path_to_sandbox`; must be called before the first web process starts | enabling it after a view exists has no effect |
+| PSON is the construct-only property `process-swap-on-cross-site-navigation-enabled` (2.28, default FALSE); `WebContext::builder().process_swap_on_cross_site_navigation_enabled(..)`. Not settable on `WebContext::default()` | the app uses the default context + `WebView::new()` (lifecycle.rs, navigation.rs, main.rs, view_source.rs): PSON needs one shared custom context and `new_with_context`/builder everywhere |
+| `MemoryPressureSettings::new()` + `set_memory_limit` / `set_conservative_threshold` / `set_strict_threshold` / `set_kill_threshold` / `set_poll_interval`; applied via construct-only `WebContext` property `memory-pressure-settings` (2.34) | per web process RAM cap, same custom-context requirement as PSON |
+| `set_web_process_count_limit` and `set_process_model` are deprecated | cannot cap the number of web processes; RAM control = suspend (existing) + memory pressure |
+| Disk cache: only `set_cache_model` (`document_viewer` / `web_browser` / `document_browser`), `clear_cache`, and the cache directory. No size limit API | 10.20 must prune `WebKitCache` itself or use a smaller cache model |
+| `WebsiteDataManagerExt::set_itp_enabled` (2.30), `get_itp_summary` (trackers seen); `CookieManager::set_accept_policy` with `always` / `never` / `no_third_party` | |
+| `WebsiteDataManagerExt::set_network_proxy_settings` (2.32; the WebContext one is deprecated) with `NetworkProxySettings::new(default_uri, ignore_hosts)` / `add_proxy_for_scheme` | Tor mode 10.8 uses the data-manager variant |
+| `WebsiteDataManagerExt::set_tls_errors_policy` (2.32), values `ignore` / `fail` | WebContext variant deprecated |
+| `WebContext::new_ephemeral`, `WebsiteDataManager::new_ephemeral`, `WebContext::new_with_website_data_manager` | private tabs 10.4 need their own context |
+| `set_spell_checking_enabled`, `set_spell_checking_languages` on WebContext | 10.6 |
+| `WebViewExt::set_is_muted` / `is_muted` / `is_playing_audio` (2.30) | 10.5 |
+| Isolated JS worlds: `UserScript::new_for_world`, `UserContentManager::register_script_message_handler_in_world`, `WebView::run_javascript_in_world` | 10.17 password scripts out of the page world |
+| Web extensions: `set_web_extensions_directory`, `set_web_extensions_initialization_user_data`, `send_message_to_all_extensions`; `webkit2gtk-web-extension-4.1.pc` and `webkit2/webkit-web-extension.h` installed | 10.22 process rename via a cdylib extension |
+| Settings: `set_enable_hyperlink_auditing`, `set_enable_dns_prefetching`, `set_enable_webgl`, `set_enable_webrtc`, `set_webrtc_udp_ports_range`, `set_enable_javascript`, `set_javascript_can_access_clipboard`, `set_enable_page_cache`, `set_enable_site_specific_quirks`, `set_user_agent`; `WebsitePolicies` autoplay `allow` / `allow_without_sound` / `deny` and per-site custom UA | 10.3, 10.9 |
+| No API for: disk cache size, `prefers-color-scheme`, DNS-over-HTTPS, canvas/font/audio fingerprint, JIT toggle (only the unverified `JSC_useJIT` env var), web process PID | do not plan features on these without a workaround |
