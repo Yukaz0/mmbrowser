@@ -157,7 +157,7 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
     }
     if url != "about:home" {
         crate::sanitize::attach_error_handlers(&view, &url, &alive);
-        view.load_uri(&url);
+        crate::https_only::load(app, &view, &url);
     }
 
     let now = now_ms();

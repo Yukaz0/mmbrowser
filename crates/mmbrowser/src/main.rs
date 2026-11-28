@@ -10,6 +10,7 @@ pub mod app;
 pub mod builder;
 pub mod burger;
 pub mod capture;
+pub mod clear_data;
 pub mod config;
 pub mod crash_tls;
 pub mod dialogs;
@@ -17,6 +18,7 @@ pub mod download;
 pub mod findbar;
 pub mod gesture;
 pub mod homepage;
+pub mod https_only;
 pub mod keymap;
 pub mod labs;
 pub mod labs_cap;
@@ -25,6 +27,7 @@ pub mod labs_downloads;
 pub mod labs_idle;
 pub mod labs_perms;
 pub mod labs_print;
+pub mod labs_privacy;
 pub mod labs_race;
 pub mod labs_settings;
 pub mod labs_single;
@@ -124,6 +127,8 @@ Options:
   --lab-single-instance Run second-launch URL forwarding test (spawns itself)
   --lab-crash           Kill the web process; check auto-reload of the current URL and loop guard
   --lab-tls             Run certificate error page + proceed-token test (spawns openssl and the fixture server)
+  --lab-clear-data      Run clear-site-data acceptance test (spawns the fixture server)
+  --lab-https-only      Run HTTPS-only upgrade + interstitial test (spawns the fixture server)
   --lab-perms           Run site-permission prompt acceptance test (needs MMB_MOCK_CAPTURE=1)
   -V, --version         Print version and exit
   -h, --help            Print this help message and exit"
@@ -278,6 +283,9 @@ fn main() {
     }
     if util::flag("--lab-crash") || util::flag("--lab-tls") {
         labs_crash::run(&app);
+    }
+    if util::flag("--lab-clear-data") || util::flag("--lab-https-only") {
+        labs_privacy::run(&app);
     }
     if util::flag("--lab-single-instance") {
         labs_single::run(&app);

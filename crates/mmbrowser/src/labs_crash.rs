@@ -13,11 +13,11 @@ use webkit2gtk::{glib, WebView, WebViewExt};
 use crate::app::BrowserApp;
 use crate::crash_tls::{AUTO_RELOADS, CRASH_LOOPS};
 
-async fn ms(n: u64) {
+pub(crate) async fn ms(n: u64) {
     glib::timeout_future(Duration::from_millis(n)).await;
 }
 
-async fn wait(what: impl Fn() -> bool) -> bool {
+pub(crate) async fn wait(what: impl Fn() -> bool) -> bool {
     for _ in 0..100 {
         if what() {
             return true;
@@ -27,21 +27,21 @@ async fn wait(what: impl Fn() -> bool) -> bool {
     false
 }
 
-async fn js(v: &WebView, code: &str) -> String {
+pub(crate) async fn js(v: &WebView, code: &str) -> String {
     match v.evaluate_javascript_future(code, None, None).await {
         Ok(r) => r.to_str().to_string(),
         Err(_) => String::new(),
     }
 }
 
-struct Server(Child, u16);
+pub(crate) struct Server(Child, pub(crate) u16);
 impl Drop for Server {
     fn drop(&mut self) {
         let _ = self.0.kill();
     }
 }
 
-fn spawn_fixture(tls: Option<(&str, &str)>) -> Option<Server> {
+pub(crate) fn spawn_fixture(tls: Option<(&str, &str)>) -> Option<Server> {
     let script = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../scripts/fixture_server.py"
@@ -103,7 +103,7 @@ fn sigkill(pid: u32) {
         .status();
 }
 
-fn report(tag: &str, checks: &[(&str, bool)]) {
+pub(crate) fn report(tag: &str, checks: &[(&str, bool)]) {
     for (n, p) in checks {
         eprintln!("[{tag}] {n}: {}", if *p { "ok" } else { "FAIL" });
     }

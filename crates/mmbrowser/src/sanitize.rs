@@ -248,6 +248,11 @@ pub(crate) fn attach_error_handlers(
     crate::crash_tls::attach_tls(view, alive);
 
     view.connect_load_failed(move |v, _ev, failing_uri, err| {
+        if !err.matches(webkit2gtk::NetworkError::Cancelled)
+            && crate::https_only::on_failed(v, failing_uri)
+        {
+            return true;
+        }
         match classify_load_failure(
             failing_uri,
             err.matches(webkit2gtk::NetworkError::Cancelled),

@@ -53,7 +53,7 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
     if url == "about:home" {
         load_homepage(app, &view);
     } else {
-        view.load_uri(url);
+        crate::https_only::load(app, &view, url);
     }
     let label = crate::tabs::tab_label("loading");
     let alive = Rc::new(std::cell::Cell::new(true));

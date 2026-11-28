@@ -1,6 +1,6 @@
 use gtk::prelude::*;
 use std::rc::Rc;
-use webkit2gtk::{glib, WebViewExt};
+use webkit2gtk::glib;
 
 use crate::app::BrowserApp;
 use crate::sanitize::normalize_url_input;
@@ -116,7 +116,7 @@ pub fn navigate_focused(app: &Rc<BrowserApp>, text: &str) {
             app.store.borrow_mut().set_url(id, &target).ok();
             crate::navigation::load_homepage(app, &view);
         }
-        Some(view) => view.load_uri(&target),
+        Some(view) => crate::https_only::load(app, &view, &target),
         None => {
             if let Some(tmut) = app.tabs.borrow_mut().get_mut(&id) {
                 tmut.url = target.clone();

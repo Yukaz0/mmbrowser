@@ -28,7 +28,7 @@ pub(crate) fn make_dialog(
     (d, area)
 }
 
-fn make_list() -> (gtk::ScrolledWindow, gtk::ListBox) {
+pub(crate) fn make_list() -> (gtk::ScrolledWindow, gtk::ListBox) {
     let list = gtk::ListBox::new();
     list.set_selection_mode(gtk::SelectionMode::None);
     list.style_context().add_class("dialog-list");

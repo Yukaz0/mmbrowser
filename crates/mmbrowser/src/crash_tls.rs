@@ -59,7 +59,8 @@ const SCHEME_PREFIX: &str = "mmbrowser-tls://proceed/";
 struct Pending {
     host: String,
     uri: String,
-    cert: gio::TlsCertificate,
+    /// Some: 9.7 certificate exception. None: 9.9 allow plain http for the host.
+    cert: Option<gio::TlsCertificate>,
 }
 
 thread_local! {
@@ -77,11 +78,25 @@ fn random_token() -> Option<String> {
     Some(b.iter().map(|x| format!("{x:02x}")).collect())
 }
 
-fn host_of(uri: &str) -> Option<String> {
+pub(crate) fn host_of(uri: &str) -> Option<String> {
     let u = gio::glib::Uri::parse(uri, gio::glib::UriFlags::NONE).ok()?;
     u.host()
         .map(|h| h.to_ascii_lowercase())
         .filter(|h| !h.is_empty())
+}
+
+/// Stores a single-use token for `host` and returns the `mmbrowser-tls://proceed/...` link.
+/// None when no random token could be made (no link is offered then).
+pub(crate) fn register_proceed(
+    host: &str,
+    uri: &str,
+    cert: Option<gio::TlsCertificate>,
+) -> Option<String> {
+    let t = random_token()?;
+    let link = format!("{SCHEME_PREFIX}{t}/{host}");
+    let (host, uri) = (host.to_string(), uri.to_string());
+    PENDING.with(|p| p.borrow_mut().insert(t, Pending { host, uri, cert }));
+    Some(link)
 }
 
 fn parse_proceed(uri: &str) -> Option<(&str, String)> {
@@ -148,14 +163,13 @@ pub(crate) fn attach_tls(view: &WebView, alive: &Rc<std::cell::Cell<bool>>) {
         let Some(host) = host_of(uri) else {
             return false;
         };
-        let token = random_token();
-        let proceed = token.as_ref().map(|t| format!("{SCHEME_PREFIX}{t}/{host}"));
-        eprintln!("[tls] certificate error for {host}: {flags:?}");
-        let page = tls_page_html(&host, &flag_texts(flags), proceed.as_deref());
-        if let Some(t) = token {
-            let (uri, cert) = (uri.to_string(), cert.clone());
-            PENDING.with(|p| p.borrow_mut().insert(t, Pending { host, uri, cert }));
+        // 9.9: a failed https-only upgrade gets its own interstitial, not the cert page.
+        if crate::https_only::on_failed(v, uri) {
+            return true;
         }
+        eprintln!("[tls] certificate error for {host}: {flags:?}");
+        let proceed = register_proceed(&host, uri, Some(cert.clone()));
+        let page = tls_page_html(&host, &flag_texts(flags), proceed.as_deref());
         v.load_html(&page, Some(uri));
         true
     });
@@ -179,13 +193,29 @@ pub(crate) fn try_proceed(v: &WebView, uri: &str) -> bool {
             None
         }
     });
-    match (hit, v.web_context()) {
-        (Some(e), Some(ctx)) => {
-            eprintln!("[tls] proceeding anyway for {host}");
-            ctx.allow_tls_certificate_for_host(&e.cert, &e.host);
-            v.load_uri(&e.uri);
+    match hit {
+        Some(Pending {
+            cert: Some(cert),
+            host,
+            uri,
+        }) => match v.web_context() {
+            Some(ctx) => {
+                eprintln!("[tls] proceeding anyway for {host}");
+                ctx.allow_tls_certificate_for_host(&cert, &host);
+                v.load_uri(&uri);
+            }
+            None => eprintln!("[tls] ignored proceed request for {host}"),
+        },
+        Some(Pending {
+            cert: None,
+            host,
+            uri,
+        }) => {
+            eprintln!("[https-only] allowing http for {host} this session");
+            crate::https_only::allow_host(&host);
+            v.load_uri(&uri);
         }
-        _ => eprintln!("[tls] ignored proceed request for {host}"),
+        None => eprintln!("[tls] ignored proceed request for {host}"),
     }
     true
 }

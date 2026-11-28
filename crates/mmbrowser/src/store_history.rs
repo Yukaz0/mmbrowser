@@ -55,6 +55,14 @@ impl Store {
         Ok(())
     }
 
+    pub fn clear_history_since(&mut self, since_ms: i64) -> Result<(), StoreError> {
+        self.conn.execute(
+            "DELETE FROM history WHERE visited_ms >= ?1",
+            params![since_ms],
+        )?;
+        Ok(())
+    }
+
     pub fn clear_history(&mut self) -> Result<(), StoreError> {
         self.conn.execute("DELETE FROM history", [])?;
         Ok(())

@@ -471,6 +471,20 @@ Each task needs verification output; phase exit = checkpoint (Indonesian summary
       `allow_tls_certificate_for_host(cert, host)` + reload (in-memory, session only).
       `--lab-tls` (openssl self-signed cert + `fixture_server.py --tls`).
 
+- [x] 9.8 Clear site data: Settings "Clear browsing data" (cookies and site data, cache,
+      history; last hour / 24 h / all time) via `WebsiteDataManager::clear` on the default
+      WebContext's manager + `Store::clear_history_since`; "Manage site data..." lists origins
+      (`fetch`) with per-site Remove (`remove`). Passwords, bookmarks and site permissions are
+      never offered and never touched. `clear_data.rs`, `--lab-clear-data` (fixture `/data.html`).
+
+- [x] 9.9 HTTPS-only mode: Settings toggle (kv `https_only`, off by default). Top-level http://
+      is upgraded (URL bar/new tab/resume before the request; links and redirects on load-changed
+      Started/Redirected). No upgrade for localhost, *.localhost, *.local, 127.0.0.0/8, ::1.
+      Connection/TLS failure or 10 s without commit shows "This site doesn't support a secure
+      connection" with "Continue to HTTP site" (same single-use token as 9.7; allows http for the
+      host for the session, in memory). Upgraded-load TLS errors show this page, not the 9.7 cert
+      page. `https_only.rs`, `--lab-https-only`.
+
 ## Explicit non-goals (v1)
 
 Extensions/add-on system. Sync. ~~Password manager~~ (moved to Phase 8 via OS

@@ -8,6 +8,7 @@ Provides:
 - /t1.html, /t2.html, /t3.html, /blocked.js: Adblock test fixtures
 - /busy.html: Main-thread spin page (7.6 close-during-suspend lab)
 - /perms.html: getUserMedia/getDisplayMedia/geolocation/Notification buttons (9.1)
+- /data.html: sets a cookie and localStorage (9.8 clear-data lab)
 - /download/<name>: Attachment download endpoint with Content-Disposition
 - /slow/<name>: 20MB attachment streamed slowly (~6s) for cancel/retry labs (9.2)
 
@@ -111,6 +112,12 @@ function showNotif(){new Notification('mmb',{body:'hello'});t('shown')}
 """
 
 
+DATA_HTML = b"""<!doctype html><meta charset=utf-8><title>data</title>
+<script>localStorage.setItem('mmb','1');document.cookie='mmb=1; path=/; max-age=3600';</script>
+<p>data page</p>
+"""
+
+
 class FixtureHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?")[0]
@@ -124,6 +131,8 @@ class FixtureHandler(http.server.BaseHTTPRequestHandler):
             self.send_content(BLOCKED_JS, "application/javascript")
         elif path == "/perms.html":
             self.send_content(PERMS_HTML, "text/html; charset=utf-8")
+        elif path == "/data.html":
+            self.send_content(DATA_HTML, "text/html; charset=utf-8")
         elif path == "/busy.html":
             self.send_content(BUSY_HTML, "text/html; charset=utf-8")
         elif path in PAGES:

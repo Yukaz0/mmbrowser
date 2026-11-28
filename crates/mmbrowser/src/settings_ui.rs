@@ -63,6 +63,12 @@ pub(crate) fn show_settings(app: &Rc<BrowserApp>) {
     grid.attach(&hint, 1, 2, 1, 1);
     attach_default_browser(&grid, 3);
     area.pack_start(&grid, true, true, 0);
+    let https = gtk::CheckButton::with_label("HTTPS-only mode (upgrade http:// to https://)");
+    https.set_active(crate::https_only::enabled(app));
+    let a = Rc::clone(app);
+    https.connect_toggled(move |c| crate::https_only::set_enabled(&a, c.is_active()));
+    area.pack_start(&https, false, false, 0);
+    crate::clear_data::attach(app, &area);
     let note = gtk::Label::new(Some(
         "Tab suspension and download folder: edit config.toml (restart required).",
     ));

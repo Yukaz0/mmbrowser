@@ -262,4 +262,5 @@ pub fn configure_web_view(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
     crate::capture::wire_media_signals(app, view);
     crate::passwords::wire_password_capture(app, view);
     crate::permissions::wire(app, view);
+    crate::https_only::wire(app, view);
 }

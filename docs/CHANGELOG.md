@@ -1,5 +1,28 @@
 # CHANGELOG — mmbrowser
 
+## Phase 9.8 / 9.9 — Clear site data + HTTPS-only mode
+
+- `clear_data.rs`: Settings "Clear browsing data" (checkboxes cookies+site data / cache /
+  history, range last hour / 24 h / all time). Web data: `WebsiteDataManager::clear(types,
+  GTimeSpan, ..)` on `WebContext::default().website_data_manager()` (the context every
+  `WebView::new()` uses; persistent, lab asserts `!is_ephemeral`). History: new
+  `Store::clear_history_since`. "Manage site data..." dialog: `fetch` + per-row `remove`.
+  Nothing for passwords, bookmarks or site permissions is offered or touched. Nothing is
+  checked by default; Clear with no box ticked does nothing.
+- `https_only.rs`: kv `https_only` ("1" on, default off), Settings checkbox. Upgrade skips
+  localhost, `*.localhost`, `*.local`, 127.0.0.0/8, ::1 and hosts allowed this session.
+  Interstitial on `load-failed` / `load-failed-with-tls-errors` for an upgraded URL, or 10 s
+  without a commit. `crash_tls::register_proceed` now serves both 9.7 and 9.9 (Pending.cert
+  Some = cert exception, None = allow http for host). Upgraded TLS failures get the HTTPS-only
+  page; a user-typed https URL still gets the 9.7 cert page (only upgrades are tracked).
+- Known limits: WebKit has no main-frame flag on navigation actions, so link clicks and
+  redirects are upgraded on load-changed Started/Redirected, after the first http request may
+  have left; the 10 s timeout path is not covered by a lab; the explicit port is kept
+  (http://h:8080 -> https://h:8080).
+- Labs: `--lab-clear-data`, `--lab-https-only` (`labs_privacy.rs`; the latter treats
+  loopback as remote via `https_only::lab_loopback_is_remote`, a no-op without that flag).
+  `scripts/fixture_server.py` gained `/data.html`.
+
 ## Phase 9.6 / 9.7 — Crash auto-reload + certificate error page
 
 - `crash_tls.rs`: `web-process-terminated` (Crashed, ExceededMemoryLimit) reloads `view.uri()`,
