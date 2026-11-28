@@ -7,6 +7,7 @@ use webkit2gtk::{glib, WebViewExt};
 
 pub mod adblock;
 pub mod app;
+pub mod bookmarks_io;
 pub mod builder;
 pub mod burger;
 pub mod capture;
@@ -22,6 +23,7 @@ pub mod homepage;
 pub mod https_only;
 pub mod keymap;
 pub mod labs;
+pub mod labs_bookmarks;
 pub mod labs_cap;
 pub mod labs_crash;
 pub mod labs_downloads;
@@ -144,6 +146,7 @@ Options:
   --lab-view-source     Run view-source acceptance test (spawns the fixture server)
   --lab-reader          Run reader-mode acceptance test (spawns the fixture server)
   --lab-dark            Run page dark-mode acceptance test (spawns the fixture server)
+  --lab-bookmarks       Run bookmark import/export acceptance test (use temp XDG_* dirs)
   --lab-perms           Run site-permission prompt acceptance test (needs MMB_MOCK_CAPTURE=1)
   -V, --version         Print version and exit
   -h, --help            Print this help message and exit"
@@ -311,6 +314,9 @@ fn main() {
         || util::flag("--lab-dark")
     {
         labs_site::run(&app);
+    }
+    if util::flag("--lab-bookmarks") {
+        labs_bookmarks::run(&app);
     }
     if util::flag("--lab-single-instance") {
         labs_single::run(&app);

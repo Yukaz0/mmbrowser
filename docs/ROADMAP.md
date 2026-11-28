@@ -533,6 +533,14 @@ Each task needs verification output; phase exit = checkpoint (Indonesian summary
       pages declaring `color-scheme: dark` (without `light`) and pages whose body/html background has
       luminance < 0.4. WebKitGTK 2.54.3 has no `prefers-color-scheme` override setting (see
       VERIFIED-API.md), so none is set. `--lab-dark` (15 checks).
+- [x] 9.16 Bookmark import/export: "Import..." / "Export..." buttons in the Bookmarks dialog
+      (`bookmarks_io.rs`, `gtk::FileChooserNative`). Export writes the Netscape bookmark HTML
+      (`ADD_DATE` in seconds, `escape_html` on title and URL). Import is a tolerant hand-written
+      scanner (no new crate): decodes entities, accepts only http/https/file/about URLs (skips
+      `javascript:`, `data:`, `place:`), dedupes by URL in one transaction
+      (`Store::bookmark_import`, existing rows untouched), caps 20 MB / 50,000 entries, and shows
+      "N imported, M skipped". The store has no folders, so folders are flattened and the count is
+      reported. `--lab-bookmarks` (18 checks; the GTK chooser itself is not driven).
 
 ## Explicit non-goals (v1)
 

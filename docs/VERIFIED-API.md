@@ -253,3 +253,10 @@ Re-run as regression probe: `cargo run --bin spike -- --tabs 3` (20s, auto).
 | `evaluate_javascript_future` returns the last expression; a page script's `document.title='pwned'` changes `document.title`, so reader title comes from the article h1 first | lab-observed |
 | A user stylesheet matching `html.mmb-dark` re-evaluates when the class is toggled by JS on an already loaded page (lab-observed in `--lab-dark`) | no reload needed for live toggling |
 | `Ctrl+Alt+R` carries both CONTROL and MOD1; `map_key` must test MOD1 before plain `Ctrl+R` | Reload would swallow it |
+
+## Phase 9.16 facts (2026-11-29, gtk-0.18.2)
+
+| Fact | Trap it avoids |
+|---|---|
+| `FileChooserNative::new(Option<&str>, Option<&impl IsA<Window>>, FileChooserAction, Option<&str>, Option<&str>)`; `run()` comes from `NativeDialogExt` (in `gtk::prelude`), returns `ResponseType::Accept`; `FileChooserExt::{filename, set_current_name, set_do_overwrite_confirmation}` | the chooser runs a nested loop: take no `store` borrow before it returns |
+| `rusqlite::Connection::transaction(&mut self)`; `INSERT OR IGNORE` on the UNIQUE `url` gives dedupe, `execute` returns changed rows (0 for an ignored duplicate) | |

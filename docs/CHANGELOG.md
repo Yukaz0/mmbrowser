@@ -1,5 +1,13 @@
 # CHANGELOG — mmbrowser
 
+## Phase 9.16 — Bookmark import/export
+
+- `bookmarks_io.rs`: Netscape bookmark HTML export/import via Import.../Export... buttons in the
+  Bookmarks dialog (`FileChooserNative`). Pure `to_netscape` / `parse_netscape` with unit tests;
+  import allows only http/https/file/about, dedupes by URL (`Store::bookmark_import`, one
+  transaction), caps 20 MB / 50,000 entries, flattens folders and reports counts. No new crates.
+- `--lab-bookmarks` (18 checks). AGENTS.md WebKit version corrected to 2.54.3.
+
 ## Phase 9.14 / 9.15 — Reader mode + page dark mode
 
 - Reader mode: `Ctrl+Alt+R` + burger entry, `reader.rs`. Text-only extraction in JS, page rebuilt

@@ -46,6 +46,24 @@ impl Store {
             .is_ok()
     }
 
+    /// Insert (url, title, created_ms) rows in one transaction; existing URLs are kept
+    /// untouched. Returns how many rows were new.
+    pub fn bookmark_import(&mut self, items: &[(&str, &str, i64)]) -> Result<usize, StoreError> {
+        let tx = self.conn.transaction()?;
+        let mut added = 0;
+        {
+            let mut st = tx.prepare(
+                "INSERT OR IGNORE INTO bookmarks(url, title, created_ms) VALUES (?1, ?2, ?3)",
+            )?;
+            for (url, title, ms) in items {
+                let t = if title.trim().is_empty() { url } else { title };
+                added += st.execute(params![url, t, ms])?;
+            }
+        }
+        tx.commit()?;
+        Ok(added)
+    }
+
     pub fn bookmark_list(&self) -> Result<Vec<BookmarkRow>, StoreError> {
         let mut stmt = self.conn.prepare(
             "SELECT id, url, title, created_ms FROM bookmarks ORDER BY created_ms DESC, id DESC",

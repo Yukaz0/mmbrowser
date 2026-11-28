@@ -112,7 +112,15 @@ pub fn show_bookmarks(app: &Rc<BrowserApp>) {
     let (dialog, area) = make_dialog(&app.window, "Bookmarks", 560, 400);
     let search = gtk::Entry::new();
     search.set_placeholder_text(Some("Search bookmarks..."));
-    area.pack_start(&search, false, false, 0);
+    let top = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    let (btn_imp, btn_exp) = (
+        gtk::Button::with_label("Import..."),
+        gtk::Button::with_label("Export..."),
+    );
+    top.pack_start(&search, true, true, 0);
+    top.pack_end(&btn_exp, false, false, 0);
+    top.pack_end(&btn_imp, false, false, 0);
+    area.pack_start(&top, false, false, 0);
     let (scroll, list) = make_list();
     area.pack_start(&scroll, true, true, 0);
 
@@ -168,6 +176,18 @@ pub fn show_bookmarks(app: &Rc<BrowserApp>) {
             f();
         }
     });
+    let (a, sl) = (Rc::clone(app), Rc::clone(&slot));
+    btn_imp.connect_clicked(move |_| {
+        if crate::bookmarks_io::import_dialog(&a) {
+            crate::page_state::sync_bookmark_btn(&a);
+            let f = sl.borrow().clone();
+            if let Some(f) = f {
+                f();
+            }
+        }
+    });
+    let a = Rc::clone(app);
+    btn_exp.connect_clicked(move |_| crate::bookmarks_io::export_dialog(&a));
     if let Some(f) = slot.borrow().clone() {
         f();
     }

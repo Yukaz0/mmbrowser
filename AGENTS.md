@@ -27,7 +27,7 @@ Goal: 10+ open tabs while active RAM stays ~350–500MB by treating tabs as
 |---|---|---|
 | Language | Rust (stable, minimal profile) | installed: cargo 1.98.0 (2026-09-01) |
 | GUI | `gtk` crate 0.18.x (GTK3) | gtk+-3.0 3.24.52 present |
-| Engine | `webkit2gtk` crate 2.0.x ↔ system webkit2gtk-4.1 | 2.52.6 installed |
+| Engine | `webkit2gtk` crate 2.0.x ↔ system webkit2gtk-4.1 | 2.54.3 installed |
 | State | `rusqlite` 0.40.x (bundled) | n/a |
 | Config | TOML at `$XDG_CONFIG_HOME/mmbrowser/config.toml` | n/a |
 
