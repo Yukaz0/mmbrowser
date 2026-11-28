@@ -164,6 +164,28 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
     add_item(
         &vbox,
         &popover,
+        Icon::Search,
+        "Reader Mode",
+        "Ctrl+Alt+R",
+        move || {
+            a.handle_key_action(KeyAction::Reader);
+        },
+    );
+    let a = Rc::clone(app);
+    add_item(
+        &vbox,
+        &popover,
+        Icon::NoImage,
+        "Dark mode on this site",
+        "",
+        move || {
+            crate::dark_mode::toggle_site(&a);
+        },
+    );
+    let a = Rc::clone(app);
+    add_item(
+        &vbox,
+        &popover,
         Icon::Print,
         "Print…",
         "Ctrl+P",

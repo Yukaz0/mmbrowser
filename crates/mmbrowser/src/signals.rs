@@ -264,4 +264,5 @@ pub fn configure_web_view(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
     crate::permissions::wire(app, view);
     crate::https_only::wire(app, view);
     crate::site_zoom::wire(app, view);
+    crate::dark_mode::wire(app, view);
 }

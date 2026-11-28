@@ -44,6 +44,8 @@ pub(crate) enum KeyAction {
     SearchTabs,
     /// 9.13: show the page source of the focused tab in a new tab.
     ViewSource,
+    /// 9.14: toggle reader mode on the focused tab (Ctrl+Alt+R).
+    Reader,
 }
 
 pub(crate) const ZOOM_STEPS: [f64; 9] = [0.25, 0.33, 0.5, 0.67, 0.75, 1.0, 1.1, 1.25, 1.5];
@@ -53,6 +55,9 @@ pub(crate) fn map_key(keyval: u32, state: u32) -> Option<KeyAction> {
     let m = MT::from_bits_truncate(state);
     if m.contains(MT::CONTROL_MASK) {
         let shift = m.contains(MT::SHIFT_MASK);
+        if m.contains(MT::MOD1_MASK) && (keyval == *kc::r || keyval == *kc::R) {
+            return Some(KeyAction::Reader);
+        }
         if shift && (keyval == *kc::T || keyval == *kc::t) {
             return Some(KeyAction::ReopenClosedTab);
         }

@@ -91,6 +91,27 @@ SOURCE_HTML = b"""<!doctype html><meta charset=utf-8><title>src fixture</title>
 <p>MMB-SRC-MARKER-7f3a91</p>
 """
 
+# 9.14: --lab-reader. The page script rewrites document.title; nav text must not reach the reader.
+READER_HTML = b"""<!doctype html><meta charset=utf-8><title>reader fixture</title>
+<script>document.title='pwned'</script>
+<nav><ul><li>MMB-NAV-JUNK-22b8</li></ul></nav>
+<article><h1>Reader Fixture Article</h1>
+<p>MMB-READER-MARKER-5c1d04 """ + b"lorem ipsum dolor sit amet " * 12 + b"""</p>
+<p>Second paragraph <b>bold</b> text.</p>
+<img src="http://127.0.0.1:1/x.png" onerror="document.title='pwned'">
+</article>
+"""
+
+# 9.14: no <article>/<main> and too little text -> "no article" notice.
+NOARTICLE_HTML = b"""<!doctype html><meta charset=utf-8><title>no article</title>
+<p>short</p>
+"""
+
+# 9.15: --lab-dark. Light page (no color-scheme, white default background).
+LIGHT_HTML = b"""<!doctype html><meta charset=utf-8><title>light page</title>
+<p>light page</p>
+"""
+
 BLOCKED_JS = b"window.__loaded = 'loaded';\n"
 
 # 7.6: blocks the renderer main thread so evaluate_javascript() cannot resolve
@@ -142,6 +163,12 @@ class FixtureHandler(http.server.BaseHTTPRequestHandler):
             self.send_content(DATA_HTML, "text/html; charset=utf-8")
         elif path == "/source.html":
             self.send_content(SOURCE_HTML, "text/html; charset=utf-8")
+        elif path == "/reader.html":
+            self.send_content(READER_HTML, "text/html; charset=utf-8")
+        elif path == "/noarticle.html":
+            self.send_content(NOARTICLE_HTML, "text/html; charset=utf-8")
+        elif path == "/light.html":
+            self.send_content(LIGHT_HTML, "text/html; charset=utf-8")
         elif path == "/busy.html":
             self.send_content(BUSY_HTML, "text/html; charset=utf-8")
         elif path in PAGES:

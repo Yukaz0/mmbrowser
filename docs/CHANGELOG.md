@@ -1,5 +1,15 @@
 # CHANGELOG — mmbrowser
 
+## Phase 9.14 / 9.15 — Reader mode + page dark mode
+
+- Reader mode: `Ctrl+Alt+R` + burger entry, `reader.rs`. Text-only extraction in JS, page rebuilt
+  in Rust with `escape_html`, CSP blocks scripts; same key restores the original URL. No article
+  shows a notice and leaves the page. `--lab-reader` (13 checks).
+- Page dark mode: Settings toggle (kv `dark_pages`), burger per-site exception (table
+  `dark_exceptions`, `store_dark.rs`), `dark_mode.rs`; stylesheet on `html.mmb-dark`, class set live
+  from Rust. `--lab-dark` (15 checks).
+- Fixture server: `/reader.html`, `/noarticle.html`, `/light.html`.
+
 ## Phase 9.12 / 9.13 — Per-site zoom + view source
 
 - Zoom keyed by host: table `site_zoom` (migration "9.12 site_zoom"), `store_zoom.rs`,

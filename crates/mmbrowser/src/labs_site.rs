@@ -207,12 +207,178 @@ async fn view_source(app: Rc<BrowserApp>) {
     report("lab-view-source", &c);
 }
 
+async fn reader(app: Rc<BrowserApp>) {
+    let Some(srv) = spawn_fixture(None) else {
+        return report("lab-reader", &[("fixture-server", false)]);
+    };
+    let base = format!("http://127.0.0.1:{}", srv.1);
+    let url = format!("{base}/reader.html");
+    let Some(page) = view_of(&app, app.open_tab(&url)) else {
+        return report("lab-reader", &[("page-view", false)]);
+    };
+    let mut c: Vec<(&str, bool)> = Vec::new();
+    c.push(("page-script-runs", wait(|| title_is(&page, "pwned")).await));
+    c.push((
+        "key-maps-to-reader",
+        crate::keymap::map_key(
+            *gtk::gdk::keys::constants::r,
+            (gtk::gdk::ModifierType::CONTROL_MASK | gtk::gdk::ModifierType::MOD1_MASK).bits(),
+        ) == Some(KeyAction::Reader),
+    ));
+    app.handle_key_action(KeyAction::Reader);
+    c.push((
+        "reader-page-shown",
+        wait(|| title_is(&page, "Reader Fixture Article")).await,
+    ));
+    let html = js(&page, "document.documentElement.outerHTML").await;
+    c.push(("has-marker", html.contains("MMB-READER-MARKER-5c1d04")));
+    c.push(("no-nav-text", !html.contains("MMB-NAV-JUNK-22b8")));
+    c.push((
+        "title-not-pwned",
+        page.title().is_some_and(|t| t != "pwned"),
+    ));
+    c.push(("no-onerror", !html.contains("onerror")));
+    c.push((
+        "no-script",
+        !html.contains("<script") && js(&page, "document.scripts.length").await == "0",
+    ));
+    c.push((
+        "image-kept",
+        html.contains("<img src=\"http://127.0.0.1:1/x.png\""),
+    ));
+    app.handle_key_action(KeyAction::Reader);
+    c.push((
+        "toggle-restores-original",
+        wait(|| title_is(&page, "pwned") && page.uri().is_some_and(|u| u == url)).await,
+    ));
+
+    let url2 = format!("{base}/noarticle.html");
+    let Some(plain) = view_of(&app, app.open_tab(&url2)) else {
+        c.push(("noarticle-view", false));
+        return report("lab-reader", &c);
+    };
+    c.push((
+        "noarticle-loaded",
+        wait(|| title_is(&plain, "no article")).await,
+    ));
+    app.handle_key_action(KeyAction::Reader);
+    c.push((
+        "noarticle-notice",
+        wait(|| {
+            app.url_entry
+                .tooltip_text()
+                .is_some_and(|t| t.contains("No readable article"))
+        })
+        .await,
+    ));
+    ms(500).await;
+    c.push((
+        "noarticle-page-untouched",
+        plain.uri().is_some_and(|u| u == url2) && title_is(&plain, "no article"),
+    ));
+    report("lab-reader", &c);
+}
+
+/// Poll until `html`'s computed filter is (not) "none"; `""` (eval failed) never counts.
+async fn dark_is(v: &WebView, on: bool) -> bool {
+    for _ in 0..50 {
+        let f = js(v, "getComputedStyle(document.documentElement).filter").await;
+        if !f.is_empty() && (f != "none") == on {
+            return true;
+        }
+        ms(100).await;
+    }
+    false
+}
+
+async fn dark(app: Rc<BrowserApp>) {
+    let Some(srv) = spawn_fixture(None) else {
+        return report("lab-dark", &[("fixture-server", false)]);
+    };
+    let (a, b) = (
+        format!("http://127.0.0.1:{}/light.html", srv.1),
+        format!("http://localhost:{}/light.html", srv.1),
+    );
+    let ids = [
+        app.open_tab(&a),
+        app.open_tab(&b),
+        app.open_tab("about:home"),
+    ];
+    let vs: Vec<WebView> = ids.iter().filter_map(|i| view_of(&app, *i)).collect();
+    if vs.len() != 3 {
+        return report("lab-dark", &[("three-views", false)]);
+    }
+    let mut c: Vec<(&str, bool)> = Vec::new();
+    c.push((
+        "pages-loaded",
+        wait(|| title_is(&vs[0], "light page") && title_is(&vs[1], "light page")).await,
+    ));
+    ms(500).await;
+    c.push(("off-by-default", !crate::dark_mode::enabled(&app)));
+    c.push(("off-no-filter", dark_is(&vs[0], false).await));
+    js(&vs[0], "window.__mmbKeep=1").await;
+
+    crate::dark_mode::set_enabled(&app, true);
+    c.push(("on-applies-live", dark_is(&vs[0], true).await));
+    c.push((
+        "on-no-reload",
+        js(&vs[0], "String(window.__mmbKeep)").await == "1",
+    ));
+    c.push(("other-host-too", dark_is(&vs[1], true).await));
+    c.push(("home-untouched", dark_is(&vs[2], false).await));
+    c.push((
+        "img-reinverted",
+        js(
+            &vs[0],
+            "document.head.insertAdjacentHTML('beforeend','<img id=i>');\
+             getComputedStyle(document.getElementById('i')).filter",
+        )
+        .await
+            != "none",
+    ));
+
+    // A navigation after enabling is darkened at load-committed.
+    vs[0].load_uri(&format!("http://127.0.0.1:{}/t1.html", srv.1));
+    c.push((
+        "navigation-darkened",
+        wait(|| title_is(&vs[0], "lab one")).await && dark_is(&vs[0], true).await,
+    ));
+
+    // Host exception via the burger action: only that host is cleared.
+    app.focus_tab(ids[1]);
+    ms(300).await;
+    crate::dark_mode::toggle_site(&app);
+    c.push(("exception-clears-host", dark_is(&vs[1], false).await));
+    c.push(("exception-keeps-other-host", dark_is(&vs[0], true).await));
+    c.push((
+        "exception-persisted",
+        crate::store::Store::open(&crate::app::resolve_data_dir().join("state.db"))
+            .is_ok_and(|s| s.dark_excepted("localhost") && !s.dark_excepted("127.0.0.1")),
+    ));
+
+    crate::dark_mode::set_enabled(&app, false);
+    c.push(("off-clears-live", dark_is(&vs[0], false).await));
+    c.push((
+        "off-no-reload",
+        js(&vs[1], "String(document.title)").await == "light page",
+    ));
+    // Removing the exception while off must not darken anything.
+    crate::dark_mode::toggle_site(&app);
+    ms(500).await;
+    c.push(("off-stays-clear", dark_is(&vs[1], false).await));
+    report("lab-dark", &c);
+}
+
 pub fn run(app: &Rc<BrowserApp>) {
     let app = Rc::clone(app);
     glib::MainContext::default().spawn_local(async move {
         ms(2500).await;
         if crate::util::flag("--lab-site-zoom") {
             site_zoom(app).await;
+        } else if crate::util::flag("--lab-reader") {
+            reader(app).await;
+        } else if crate::util::flag("--lab-dark") {
+            dark(app).await;
         } else {
             view_source(app).await;
         }

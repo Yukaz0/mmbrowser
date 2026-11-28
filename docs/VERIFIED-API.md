@@ -243,3 +243,13 @@ Re-run as regression probe: `cargo run --bin spike -- --tabs 3` (20s, auto).
 | `load_uri("view-source:http://...")` on WebKitGTK shows "The URL can't be shown" | do not rely on native view-source; route typed `view-source:` to `view_source::open_url` |
 | `WebView::zoom_level()` / `set_zoom_level(f64)`; `LoadEvent::Committed` is the point to apply per-host zoom | zoom resets on navigation otherwise |
 | `Settings::set_enable_javascript(false)` on a throwaway view for fetching source | page scripts never run while fetching |
+
+## Phase 9.14 / 9.15 facts (2026-11-29, webkit2gtk 2.54.3, crate webkit2gtk-2.0.2)
+
+| Fact | Trap it avoids |
+|---|---|
+| `UserStyleSheet::new(&str, UserContentInjectedFrames, UserStyleLevel, &[&str], &[&str])`; `UserContentManagerExt::add_style_sheet` (auto/user_style_sheet.rs:21, user_content_manager.rs:68). Each `WebView::new()` owns its own manager, so the sheet is added per view in `signals::configure_web_view` | a shared manager is not needed |
+| No `prefers-color-scheme` / dark override in `WebKitSettings.h` or `WebKitWebView.h` (grep for prefers/dark/color-scheme: no matches), so none is set | do not invent a setting; dark mode is the CSS filter only |
+| `evaluate_javascript_future` returns the last expression; a page script's `document.title='pwned'` changes `document.title`, so reader title comes from the article h1 first | lab-observed |
+| A user stylesheet matching `html.mmb-dark` re-evaluates when the class is toggled by JS on an already loaded page (lab-observed in `--lab-dark`) | no reload needed for live toggling |
+| `Ctrl+Alt+R` carries both CONTROL and MOD1; `map_key` must test MOD1 before plain `Ctrl+R` | Reload would swallow it |

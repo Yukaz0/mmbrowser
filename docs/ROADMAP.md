@@ -516,6 +516,24 @@ Each task needs verification output; phase exit = checkpoint (Indonesian summary
       shown"), so the URL bar routes it to the same viewer (`view_source::open_url`).
       `view_source.rs`, `--lab-view-source` (asserts the page script does not run).
 
+- [x] 9.14 Reader mode: `Ctrl+Alt+R` (checked free; handled before `Ctrl+R` Reload) / burger
+      "Reader Mode" (`KeyAction::Reader`, `reader.rs`). A JS heuristic (largest `<article>`/`<main>`,
+      else the parent with the most `<p>` text, >= 200 chars) returns `kind<TAB>text` lines; Rust
+      rebuilds the page with `escape_html` (h1-h6, p, li, http(s) img only), dark, ~65ch, CSP
+      `script-src 'none'`, loaded via `load_html` in the same tab. Pressing the key again on the reader
+      page reloads the original URL (toggle; no history entry is relied on). No article: page
+      untouched, notice popover under the URL entry. `--lab-reader` (13 checks).
+- [x] 9.15 Page dark mode: Settings "Dark mode for web pages" (kv `dark_pages`, off by default),
+      burger "Dark mode on this site" flips a per-host exception (table `dark_exceptions`, migration
+      "9.15 dark_exceptions", `store_dark.rs`). Every view has a user stylesheet matching only
+      `html.mmb-dark` (invert + hue-rotate 180; img/video/picture/canvas/`[style*=background-image]`
+      re-inverted, nested media reset). `dark_mode.rs` toggles the class via one
+      `evaluate_javascript` on load committed/finished and on every toggle, so open tabs update with
+      no reload. Skipped: internal pages (about:home, error, reader, view-source), excepted hosts,
+      pages declaring `color-scheme: dark` (without `light`) and pages whose body/html background has
+      luminance < 0.4. WebKitGTK 2.54.3 has no `prefers-color-scheme` override setting (see
+      VERIFIED-API.md), so none is set. `--lab-dark` (15 checks).
+
 ## Explicit non-goals (v1)
 
 Extensions/add-on system. Sync. ~~Password manager~~ (moved to Phase 8 via OS

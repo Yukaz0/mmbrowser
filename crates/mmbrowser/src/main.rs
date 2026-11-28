@@ -13,6 +13,7 @@ pub mod capture;
 pub mod clear_data;
 pub mod config;
 pub mod crash_tls;
+pub mod dark_mode;
 pub mod dialogs;
 pub mod download;
 pub mod findbar;
@@ -45,6 +46,7 @@ pub mod passwords_ui;
 pub mod permissions;
 pub mod printing;
 pub mod procstat;
+pub mod reader;
 pub mod reload;
 pub mod sanitize;
 pub mod scheduler;
@@ -61,6 +63,7 @@ pub mod split;
 pub mod startup;
 pub mod store;
 pub mod store_bookmarks;
+pub mod store_dark;
 pub mod store_history;
 pub mod store_passwords;
 pub mod store_permissions;
@@ -139,6 +142,8 @@ Options:
   --lab-https-only      Run HTTPS-only upgrade + interstitial test (spawns the fixture server)
   --lab-site-zoom       Run per-site zoom acceptance test (spawns the fixture server)
   --lab-view-source     Run view-source acceptance test (spawns the fixture server)
+  --lab-reader          Run reader-mode acceptance test (spawns the fixture server)
+  --lab-dark            Run page dark-mode acceptance test (spawns the fixture server)
   --lab-perms           Run site-permission prompt acceptance test (needs MMB_MOCK_CAPTURE=1)
   -V, --version         Print version and exit
   -h, --help            Print this help message and exit"
@@ -300,7 +305,11 @@ fn main() {
     if util::flag("--lab-clear-data") || util::flag("--lab-https-only") {
         labs_privacy::run(&app);
     }
-    if util::flag("--lab-site-zoom") || util::flag("--lab-view-source") {
+    if util::flag("--lab-site-zoom")
+        || util::flag("--lab-view-source")
+        || util::flag("--lab-reader")
+        || util::flag("--lab-dark")
+    {
         labs_site::run(&app);
     }
     if util::flag("--lab-single-instance") {
