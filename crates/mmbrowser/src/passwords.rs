@@ -8,8 +8,8 @@ use webkit2gtk::{
 };
 
 use crate::app::BrowserApp;
-pub use crate::passwords_keyring::{keyring_delete, keyring_lookup, keyring_store};
 use crate::passwords_keyring::{js_string_escape, parse_auth_json};
+pub use crate::passwords_keyring::{keyring_delete, keyring_lookup, keyring_store};
 use crate::store_passwords::extract_origin;
 use crate::ui::now_ms;
 
@@ -75,7 +75,11 @@ impl PasswordBar {
     }
 
     pub fn show_save(&self, origin: String, username: String, password: String) {
-        let user_disp = if username.is_empty() { "(no user)" } else { &username };
+        let user_disp = if username.is_empty() {
+            "(no user)"
+        } else {
+            &username
+        };
         self.label
             .set_text(&format!("Save password for {user_disp} on {origin}?"));
         self.btn_primary.set_label("Save");
@@ -88,7 +92,11 @@ impl PasswordBar {
     }
 
     pub fn show_autofill(&self, origin: String, username: String) {
-        let user_disp = if username.is_empty() { "(saved)" } else { &username };
+        let user_disp = if username.is_empty() {
+            "(saved)"
+        } else {
+            &username
+        };
         self.label
             .set_text(&format!("Fill saved login ({user_disp})?"));
         self.btn_primary.set_label("Fill");
@@ -111,36 +119,31 @@ pub fn wire_bar(app: &Rc<BrowserApp>) {
     let me = Rc::clone(app);
     bar.btn_primary.connect_clicked(move |_| {
         let mode = me.extras.pw_bar.mode.borrow_mut().take();
-        match mode {
+        // On error the credential stays pending so the user can retry.
+        let err = match &mode {
             Some(BarMode::Save {
                 origin,
                 username,
                 password,
-            }) => match keyring_store(&origin, &username, &password) {
-                Ok(()) => {
+            }) => keyring_store(origin, username, password)
+                .map(|()| {
                     me.store
                         .borrow_mut()
-                        .cred_upsert(&origin, &username, now_ms())
+                        .cred_upsert(origin, username, now_ms())
                         .ok();
-                    me.extras.pw_bar.hide();
-                }
-                Err(e) => me
-                    .extras
-                    .pw_bar
-                    .label
-                    .set_text(&format!("Keyring error: {e}")),
-            },
+                })
+                .map_err(|e| format!("Keyring error: {e}")),
             Some(BarMode::Autofill { origin, username }) => {
-                if let Err(e) = fill_active_tab(&me, &origin, &username) {
-                    me.extras
-                        .pw_bar
-                        .label
-                        .set_text(&format!("Autofill error: {e}"));
-                } else {
-                    me.extras.pw_bar.hide();
-                }
+                fill_active_tab(&me, origin, username).map_err(|e| format!("Autofill error: {e}"))
             }
-            None => me.extras.pw_bar.hide(),
+            None => Ok(()),
+        };
+        match err {
+            Ok(()) => me.extras.pw_bar.hide(),
+            Err(msg) => {
+                me.extras.pw_bar.label.set_text(&msg);
+                *me.extras.pw_bar.mode.borrow_mut() = mode;
+            }
         }
     });
     let me = Rc::clone(app);

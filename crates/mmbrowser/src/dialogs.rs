@@ -7,7 +7,12 @@ use crate::menu_icons::{icon_widget, Icon};
 
 fn make_dialog(parent: &gtk::Window, title: &str, w: i32, h: i32) -> (gtk::Dialog, gtk::Box) {
     let flags = gtk::DialogFlags::MODAL | gtk::DialogFlags::DESTROY_WITH_PARENT;
-    let d = gtk::Dialog::with_buttons(Some(title), Some(parent), flags, &[("Close", gtk::ResponseType::Close)]);
+    let d = gtk::Dialog::with_buttons(
+        Some(title),
+        Some(parent),
+        flags,
+        &[("Close", gtk::ResponseType::Close)],
+    );
     d.set_default_size(w, h);
     let area = d.content_area();
     area.set_spacing(8);
@@ -102,7 +107,13 @@ pub fn show_bookmarks(app: &Rc<BrowserApp>) {
     area.pack_start(&scroll, true, true, 0);
 
     let slot: RefreshCb = Rc::default();
-    let (a, lc, sc, dc, sl) = (Rc::clone(app), list, search.clone(), dialog.clone(), Rc::clone(&slot));
+    let (a, lc, sc, dc, sl) = (
+        Rc::clone(app),
+        list,
+        search.clone(),
+        dialog.clone(),
+        Rc::clone(&slot),
+    );
     *slot.borrow_mut() = Some(Rc::new(move || {
         for c in lc.children() {
             lc.remove(&c);
@@ -173,7 +184,9 @@ pub fn show_history(app: &Rc<BrowserApp>) {
         }
         let q = sc.text().to_string();
         for (url, title, _) in a.store.borrow().search_history(&q, 100).unwrap_or_default() {
-            let shown = title.filter(|t| !t.is_empty()).unwrap_or_else(|| url.clone());
+            let shown = title
+                .filter(|t| !t.is_empty())
+                .unwrap_or_else(|| url.clone());
             let open = two_line_btn(&shown, &url);
             let (a2, u, d2) = (Rc::clone(&a), url, dc.clone());
             open.connect_clicked(move |_| {
@@ -258,6 +271,7 @@ pub fn show_downloads(app: &Rc<BrowserApp>) {
             list.add(&lr);
         }
     }
+    drop(items); // download callbacks borrow_mut() while the nested loop runs
     area.pack_start(&scroll, true, true, 0);
     run_dialog(&dialog);
 }

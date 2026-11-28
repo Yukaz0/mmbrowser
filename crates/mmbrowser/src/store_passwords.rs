@@ -31,7 +31,11 @@ pub fn extract_origin(url: &str) -> Option<String> {
     }
     let authority = rest.split(['/', '?', '#']).next()?;
     let host_port = authority.rsplit('@').next().unwrap_or(authority).trim();
-    if host_port.is_empty() || host_port.chars().any(|c| c.is_whitespace() || c.is_control()) {
+    if host_port.is_empty()
+        || host_port
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control())
+    {
         return None;
     }
     Some(format!("{scheme_lc}://{}", host_port.to_ascii_lowercase()))

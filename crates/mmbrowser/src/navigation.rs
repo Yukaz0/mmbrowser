@@ -33,7 +33,14 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
 
     let now = now_ms();
     let started_ms = now;
-    let id = app.store.borrow_mut().insert(url, now).expect("insert tab");
+    let inserted = app.store.borrow_mut().insert(url, now);
+    let id = match inserted {
+        Ok(id) => id,
+        Err(e) => {
+            eprintln!("[nav] could not persist new tab: {e}");
+            return -1; // no tab opened; callers ignore the id
+        }
+    };
     let ws = app.sidebar.ws.state.current.get();
     app.store.borrow_mut().set_tab_workspace(id, ws).ok();
 
@@ -51,7 +58,7 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
     let label = crate::tabs::tab_label("loading");
     let alive = Rc::new(std::cell::Cell::new(true));
     attach_error_handlers(&view, url, &alive);
-    wire_history(&view, Rc::clone(&app.store), &app.url_entry, id);
+    wire_history(&view, Rc::clone(&app.store), app, id);
 
     {
         let app_rc = Rc::clone(app);
@@ -175,7 +182,8 @@ pub fn close_tab(app: &Rc<BrowserApp>, id: i64) {
                 .map(|r| r.keep_alive)
                 .unwrap_or(false);
             app.btn_pin.set_active(is_pinned);
-            if let Ok(row) = app.store.borrow().get(f_id) {
+            let row = app.store.borrow().get(f_id);
+            if let Ok(row) = row {
                 app.url_entry.set_text(&row.url);
             }
         } else {

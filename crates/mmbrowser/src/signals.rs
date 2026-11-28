@@ -24,13 +24,13 @@ pub fn connect_signals(app: &Rc<BrowserApp>) {
         *me.focused.borrow_mut() = Some(id);
         let now = now_ms();
         me.store.borrow_mut().touch_focus(id, now).ok();
-        let is_pinned = me
-            .store
-            .borrow()
-            .get(id)
-            .map(|r| r.keep_alive)
-            .unwrap_or(false);
-        me.btn_pin.set_active(is_pinned);
+        let row = me.store.borrow().get(id);
+        if let Ok(row) = row {
+            me.btn_pin.set_active(row.keep_alive);
+            me.url_entry.set_text(&row.url);
+        } else {
+            me.btn_pin.set_active(false);
+        }
         crate::page_state::sync_active_chrome(&me);
         if me.resume_armed.get()
             && me

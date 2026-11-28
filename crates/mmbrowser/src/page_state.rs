@@ -53,7 +53,11 @@ fn active_url_title(app: &BrowserApp) -> Option<(String, String)> {
 fn set_reload_stop(app: &BrowserApp, stop: bool) {
     if app.extras.reload_is_stop.replace(stop) != stop {
         let icon = if stop { Icon::Close } else { Icon::Reload };
-        let tip = if stop { "Stop (Esc)" } else { "Reload (Ctrl+R / F5)" };
+        let tip = if stop {
+            "Stop (Esc)"
+        } else {
+            "Reload (Ctrl+R / F5)"
+        };
         app.btn_reload.set_image(Some(&icon_widget(icon)));
         app.btn_reload.set_tooltip_text(Some(tip));
     }
@@ -233,7 +237,8 @@ pub(crate) fn handle_key_action(app: &Rc<BrowserApp>, action: KeyAction) -> bool
         KeyAction::PinTab => app.btn_pin.set_active(!app.btn_pin.is_active()),
         KeyAction::FindInPage => crate::findbar::open(app),
         KeyAction::ReopenClosedTab => {
-            if let Some((url, _)) = app.extras.closed_tabs.borrow_mut().pop() {
+            let closed = app.extras.closed_tabs.borrow_mut().pop();
+            if let Some((url, _)) = closed {
                 app.open_tab(&url);
             }
         }

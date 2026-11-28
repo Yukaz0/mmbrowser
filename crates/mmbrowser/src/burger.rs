@@ -49,21 +49,49 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
     vbox.set_margin_end(4);
 
     let a = Rc::clone(app);
-    add_item(&vbox, &popover, Icon::Star, "Bookmarks", "Ctrl+D", move || {
-        crate::dialogs::show_bookmarks(&a);
-    });
+    add_item(
+        &vbox,
+        &popover,
+        Icon::Star,
+        "Bookmarks",
+        "Ctrl+D",
+        move || {
+            crate::dialogs::show_bookmarks(&a);
+        },
+    );
     let a = Rc::clone(app);
-    add_item(&vbox, &popover, Icon::History, "History", "Ctrl+H", move || {
-        crate::dialogs::show_history(&a);
-    });
+    add_item(
+        &vbox,
+        &popover,
+        Icon::History,
+        "History",
+        "Ctrl+H",
+        move || {
+            crate::dialogs::show_history(&a);
+        },
+    );
     let a = Rc::clone(app);
-    add_item(&vbox, &popover, Icon::Download, "Downloads", "Ctrl+J", move || {
-        crate::dialogs::show_downloads(&a);
-    });
+    add_item(
+        &vbox,
+        &popover,
+        Icon::Download,
+        "Downloads",
+        "Ctrl+J",
+        move || {
+            crate::dialogs::show_downloads(&a);
+        },
+    );
     let a = Rc::clone(app);
-    add_item(&vbox, &popover, Icon::Key, "Passwords", "Alt+K", move || {
-        crate::passwords_ui::show_passwords_dialog(&a);
-    });
+    add_item(
+        &vbox,
+        &popover,
+        Icon::Key,
+        "Passwords",
+        "Alt+K",
+        move || {
+            crate::passwords_ui::show_passwords_dialog(&a);
+        },
+    );
     add_sep(&vbox);
 
     let a = Rc::clone(app);
@@ -89,9 +117,16 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
         },
     );
     let a = Rc::clone(app);
-    add_item(&vbox, &popover, Icon::Search, "Find in Page", "Ctrl+F", move || {
-        a.handle_key_action(KeyAction::FindInPage);
-    });
+    add_item(
+        &vbox,
+        &popover,
+        Icon::Search,
+        "Find in Page",
+        "Ctrl+F",
+        move || {
+            a.handle_key_action(KeyAction::FindInPage);
+        },
+    );
     add_sep(&vbox);
 
     let a = Rc::clone(app);
@@ -121,9 +156,16 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
 
     let a = Rc::clone(app);
     let win = app.window.clone();
-    add_item(&vbox, &popover, Icon::Save, "Export Session", "", move || {
-        export_session(&a, &win);
-    });
+    add_item(
+        &vbox,
+        &popover,
+        Icon::Save,
+        "Export Session",
+        "",
+        move || {
+            export_session(&a, &win);
+        },
+    );
     let win = app.window.clone();
     add_item(
         &vbox,

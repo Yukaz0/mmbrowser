@@ -108,12 +108,12 @@ pub(crate) fn resolve_data_dir() -> PathBuf {
 pub(crate) fn wire_history(
     view: &webkit2gtk::WebView,
     store: Rc<RefCell<Store>>,
-    url_entry: &gtk::Entry,
+    app: &Rc<crate::app::BrowserApp>,
     id: i64,
 ) {
     {
         let store = Rc::clone(&store);
-        let entry = url_entry.clone();
+        let app = Rc::clone(app);
         view.connect_load_changed(move |v, ev| {
             if ev == LoadEvent::Committed {
                 if let Some(uri) = v.uri() {
@@ -121,7 +121,11 @@ pub(crate) fn wire_history(
                         let mut s = store.borrow_mut();
                         s.record_history(&uri, None, now_ms()).ok();
                         s.set_url(id, &uri).ok();
-                        entry.set_text(&uri);
+                        drop(s);
+                        // Background tabs and the non-focused pane must not take over the URL bar.
+                        if crate::split::target(&app) == Some(id) {
+                            app.url_entry.set_text(&uri);
+                        }
                     }
                 }
             }

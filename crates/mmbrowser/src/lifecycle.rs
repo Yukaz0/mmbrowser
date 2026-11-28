@@ -108,7 +108,7 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
     crate::page_state::wire_view_chrome(app, &view, id);
     view.set_zoom_level(zoom);
     let alive = Rc::new(std::cell::Cell::new(true));
-    wire_history(&view, Rc::clone(&app.store), &app.url_entry, id);
+    wire_history(&view, Rc::clone(&app.store), app, id);
     {
         let lbl = label.clone();
         view.connect_notify_local(Some("title"), move |v2, _| {

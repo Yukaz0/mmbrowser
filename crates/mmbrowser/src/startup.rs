@@ -35,11 +35,14 @@ pub(crate) fn open_lazy_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
         normalized
     };
     let now = crate::ui::now_ms();
-    let id = app
-        .store
-        .borrow_mut()
-        .insert(&url, now)
-        .expect("insert lazy tab");
+    let inserted = app.store.borrow_mut().insert(&url, now);
+    let id = match inserted {
+        Ok(id) => id,
+        Err(e) => {
+            eprintln!("[startup] could not persist lazy tab: {e}");
+            return -1; // no tab opened; seed() ignores the id
+        }
+    };
     // insert() writes live=1 because the tab is created in the UI; flip it back
     // to the persisted state BEFORE any view exists (I4: view XOR snapshot row).
     if let Err(e) = app

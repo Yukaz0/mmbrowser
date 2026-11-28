@@ -68,23 +68,26 @@ pub fn navigate_focused(app: &Rc<BrowserApp>, text: &str) {
         _ => {
             let cur = app.notebook.current_page();
             if let Some(p) = cur {
-                if let Some(&id) = app.page_to_id.borrow().get(&p) {
+                let mapped = app.page_to_id.borrow().get(&p).copied();
+                let first = app.tabs.borrow().keys().next().copied();
+                if let Some(id) = mapped {
                     *app.focused.borrow_mut() = Some(id);
                     id
-                } else if let Some(&first_id) = app.tabs.borrow().keys().next() {
+                } else if let Some(first_id) = first {
                     *app.focused.borrow_mut() = Some(first_id);
                     first_id
                 } else {
                     app.open_tab(text);
                     return;
                 }
-            } else if let Some(&first_id) = app.tabs.borrow().keys().next() {
-                if let Some((&p, _)) = app
+            } else if let Some(first_id) = app.tabs.borrow().keys().next().copied() {
+                let page = app
                     .page_to_id
                     .borrow()
                     .iter()
                     .find(|(_, &tid)| tid == first_id)
-                {
+                    .map(|(&p, _)| p);
+                if let Some(p) = page {
                     app.notebook.set_current_page(Some(p));
                 }
                 *app.focused.borrow_mut() = Some(first_id);

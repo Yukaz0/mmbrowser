@@ -20,12 +20,7 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[(
 )];
 
 impl Store {
-    pub fn bookmark_add(
-        &mut self,
-        url: &str,
-        title: &str,
-        now_ms: i64,
-    ) -> Result<(), StoreError> {
+    pub fn bookmark_add(&mut self, url: &str, title: &str, now_ms: i64) -> Result<(), StoreError> {
         let clean_title = if title.trim().is_empty() { url } else { title };
         self.conn.execute(
             "INSERT INTO bookmarks(url, title, created_ms) VALUES (?1, ?2, ?3) \

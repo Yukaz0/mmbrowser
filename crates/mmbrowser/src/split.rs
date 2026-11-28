@@ -64,7 +64,8 @@ pub(crate) fn target(app: &BrowserApp) -> Option<i64> {
 /// Refresh URL bar + pin button for the tab that now owns the toolbar.
 fn sync_toolbar(app: &BrowserApp) {
     let Some(id) = target(app) else { return };
-    if let Ok(row) = app.store.borrow().get(id) {
+    let row = app.store.borrow().get(id);
+    if let Ok(row) = row {
         app.btn_pin.set_active(row.keep_alive);
         app.url_entry.set_text(&row.url);
     }
@@ -192,7 +193,8 @@ pub(crate) fn promote_if_alone(app: &Rc<BrowserApp>) {
     *app.focused.borrow_mut() = Some(id);
     app.sidebar.follow(p);
     app.sidebar.select(p);
-    if let Ok(row) = app.store.borrow().get(id) {
+    let row = app.store.borrow().get(id);
+    if let Ok(row) = row {
         app.btn_pin.set_active(row.keep_alive);
         app.url_entry.set_text(&row.url);
     }

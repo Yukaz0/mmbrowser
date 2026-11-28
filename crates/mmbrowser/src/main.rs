@@ -21,6 +21,7 @@ pub mod labs;
 pub mod labs_cap;
 pub mod labs_idle;
 pub mod labs_race;
+pub mod labs_split;
 pub mod labs_stress;
 pub mod lifecycle;
 pub mod menu_icons;
@@ -103,6 +104,7 @@ Options:
   --lab-idle            Run idle-scheduler test with a self-reloading background tab
   --lab-close-suspend   Close a tab while its suspend is awaiting capture
   --lab-stress          Run 200 random lifecycle ops over the tab strip
+  --lab-split           Toggle split view over live heavy pages, repeatedly
   -V, --version         Print version and exit
   -h, --help            Print this help message and exit"
     );
@@ -229,6 +231,9 @@ fn main() {
     }
     if util::flag("--lab-stress") {
         labs_stress::run(&app);
+    }
+    if util::flag("--lab-split") {
+        labs_split::run(&app);
     }
 
     eprintln!(
