@@ -437,6 +437,13 @@ Each task needs verification output; phase exit = checkpoint (Indonesian summary
       Screen share always prompts and is never stored. `MMB_MOCK_CAPTURE=1` +
       `--lab-perms` (fixture `/perms.html`).
 
+- [x] 9.2 Download cancel + retry: Cancel on in-progress rows
+      (`Download::cancel`, `failed` with CancelledByUser -> "Cancelled", partial file
+      removed), Retry on failed/cancelled rows (`WebContext::download_uri`, full
+      restart), live-refreshing dialog (`download::populate_downloads`), collision-safe
+      destination `name (1).ext` (`unique_path`). `--lab-downloads`
+      (fixture `/slow/<name>`).
+
 ## Explicit non-goals (v1)
 
 Extensions/add-on system. Sync. ~~Password manager~~ (moved to Phase 8 via OS

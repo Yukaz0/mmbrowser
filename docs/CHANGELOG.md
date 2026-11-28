@@ -1,5 +1,20 @@
 # CHANGELOG — mmbrowser
 
+## Phase 9.2 — Download cancel, retry, filename collisions
+
+- Downloads dialog rows (`download::populate_downloads`, called from
+  `dialogs::show_downloads`): in-progress rows get Cancel, failed/cancelled rows get
+  Retry, finished rows keep Open (now via `gio::File::uri()`, so names with spaces
+  or `(1)` open correctly). Rows rebuild when an item changes state; progress labels
+  update in place on a 300 ms timer. No `RefCell` borrow is held while building
+  widgets or in handlers (the list is snapshotted first).
+- `failed` with `DownloadError::CancelledByUser` is labelled "Cancelled" (not
+  Failed) and the partial file is deleted.
+- Retry = `WebContext::download_uri(original uri)`, so it goes through the normal
+  `download-started` wiring and appears as a new row. No resume (WebKitGTK has none).
+- `download::unique_path`: existing destination gets `name (1).ext`, `(2)`... (unit test).
+- `--lab-downloads` + `scripts/fixture_server.py` `/slow/<name>` (20 MB, ~6 s).
+
 ## Phase 9.1 — Site permissions
 
 - `permissions.rs`: one `permission-request` handler per view (wired in

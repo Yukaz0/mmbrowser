@@ -166,3 +166,12 @@ Re-run as regression probe: `cargo run --bin spike -- --tabs 3` (20s, auto).
 | `SettingsExt::set_enable_mock_capture_devices(bool)` | auto/settings.rs:1637 | |
 | `WebViewExt::connect_show_notification<F: Fn(&Self,&Notification)->bool>`; `NotificationExt::title/body` | auto/web_view.rs:2684; auto/notification.rs:77,49; WebKitWebView.h:308 | |
 
+## Phase 9.2 facts (downloads, webkit2gtk-2.0.2 / webkitgtk-4.1 headers, 2026-11-28)
+
+| Fact | Location | Trap it avoids |
+|---|---|---|
+| `DownloadExt::cancel(&self)`; `request() -> Option<URIRequest>` (feature v2_6); `URIRequestExt::uri() -> Option<GString>` | auto/download.rs:73,121; WebKitDownload.h:60,73 | |
+| `WebContextExt::download_uri(&self, &str) -> Option<Download>`; triggers `download-started` like any download | auto/web_context.rs:242; WebKitWebContext.h:173 (`WebViewExt::download_uri` auto/web_view.rs:779 / WebKitWebView.h:615 also exists; context form needs no live view) | retry needing an active tab |
+| `WEBKIT_DOWNLOAD_ERROR_CANCELLED_BY_USER` = 400 -> `webkit2gtk::DownloadError::CancelledByUser`; `glib::Error::matches(DownloadError::CancelledByUser)` in the `failed` handler (cancel emits `failed` then `finished`) | WebKitError.h:103-110; auto/enums.rs:1097-1105 | user cancel shown as failure |
+| `gio::File::for_path(p).uri()` percent-encodes; `format!("file://{}")` does not | gio | Open failing on names with spaces |
+

@@ -19,6 +19,7 @@ pub mod homepage;
 pub mod keymap;
 pub mod labs;
 pub mod labs_cap;
+pub mod labs_downloads;
 pub mod labs_idle;
 pub mod labs_perms;
 pub mod labs_race;
@@ -108,6 +109,7 @@ Options:
   --lab-close-suspend   Close a tab while its suspend is awaiting capture
   --lab-stress          Run 200 random lifecycle ops over the tab strip
   --lab-split           Toggle split view over live heavy pages, repeatedly
+  --lab-downloads       Run download cancel/retry/collision test (needs fixture server, --url)
   --lab-perms           Run site-permission prompt acceptance test (needs MMB_MOCK_CAPTURE=1)
   -V, --version         Print version and exit
   -h, --help            Print this help message and exit"
@@ -239,6 +241,9 @@ fn main() {
     }
     if util::flag("--lab-split") {
         labs_split::run(&app);
+    }
+    if util::flag("--lab-downloads") {
+        labs_downloads::run(&app);
     }
     if util::flag("--lab-perms") {
         labs_perms::run(&app);

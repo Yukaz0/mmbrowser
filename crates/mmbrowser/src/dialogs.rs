@@ -235,43 +235,7 @@ pub fn show_downloads(app: &Rc<BrowserApp>) {
     area.pack_start(&top, false, false, 0);
 
     let (scroll, list) = make_list();
-    let items = app.extras.downloads.borrow();
-    if items.is_empty() {
-        let empty = gtk::Label::new(Some("No downloads in this session."));
-        empty.style_context().add_class("dim-label");
-        let lr = gtk::ListBoxRow::new();
-        lr.add(&empty);
-        list.add(&lr);
-    } else {
-        for item in items.iter().rev() {
-            let hb = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-            let name = gtk::Label::new(Some(&item.filename));
-            name.set_xalign(0.0);
-            name.set_ellipsize(gtk::pango::EllipsizeMode::End);
-            let st_txt = if item.failed {
-                "Failed".to_string()
-            } else if item.done {
-                "Done".to_string()
-            } else {
-                format!("{}%", (item.progress * 100.0) as i32)
-            };
-            let st = gtk::Label::new(Some(&st_txt));
-            st.style_context().add_class("dim-label");
-            let open = gtk::Button::with_label("Open");
-            open.set_sensitive(item.done && !item.failed);
-            let uri = format!("file://{}", item.path.display());
-            open.connect_clicked(move |_| {
-                gio::AppInfo::launch_default_for_uri(&uri, None::<&gio::AppLaunchContext>).ok();
-            });
-            hb.pack_start(&name, true, true, 0);
-            hb.pack_start(&st, false, false, 6);
-            hb.pack_end(&open, false, false, 0);
-            let lr = gtk::ListBoxRow::new();
-            lr.add(&hb);
-            list.add(&lr);
-        }
-    }
-    drop(items); // download callbacks borrow_mut() while the nested loop runs
+    crate::download::populate_downloads(app, &list);
     area.pack_start(&scroll, true, true, 0);
     run_dialog(&dialog);
 }

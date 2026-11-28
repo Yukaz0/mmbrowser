@@ -9,10 +9,12 @@ Provides:
 - /busy.html: Main-thread spin page (7.6 close-during-suspend lab)
 - /perms.html: getUserMedia/getDisplayMedia/geolocation/Notification buttons (9.1)
 - /download/<name>: Attachment download endpoint with Content-Disposition
+- /slow/<name>: 20MB attachment streamed slowly (~6s) for cancel/retry labs (9.2)
 """
 import http.server
 import socket
 import sys
+import time
 
 LONG_HTML = """<!doctype html>
 <html>
@@ -132,6 +134,20 @@ class FixtureHandler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+        elif path.startswith("/slow/"):
+            fname = path[len("/slow/"):]
+            chunk, total = b"x" * 65536, 20 * 1024 * 1024
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Disposition", f'attachment; filename="{fname}"')
+            self.send_header("Content-Length", str(total))
+            self.end_headers()
+            try:
+                for _ in range(total // len(chunk)):
+                    self.wfile.write(chunk)
+                    time.sleep(0.02)
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # client cancelled
         else:
             self.send_error(404, "Not Found")
 
