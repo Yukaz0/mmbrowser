@@ -158,6 +158,10 @@ pub fn setup_web_view_settings(view: &webkit2gtk::WebView) {
         s.set_enable_mediasource(true);
         s.set_enable_webaudio(true);
         s.set_enable_media_stream(true);
+        // Test-only fake camera/mic/screen devices; never on by default.
+        if std::env::var("MMB_MOCK_CAPTURE").as_deref() == Ok("1") {
+            s.set_enable_mock_capture_devices(true);
+        }
         s.set_enable_developer_extras(true);
         s.set_hardware_acceleration_policy(webkit2gtk::HardwareAccelerationPolicy::OnDemand);
         s.set_user_agent(Some(
@@ -253,4 +257,5 @@ pub fn configure_web_view(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
     crate::gesture::wire_swipe(app, view);
     crate::capture::wire_media_signals(app, view);
     crate::passwords::wire_password_capture(app, view);
+    crate::permissions::wire(app, view);
 }

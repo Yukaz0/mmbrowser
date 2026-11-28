@@ -7,6 +7,7 @@ Provides:
 - /long2.html: Second tall page for multi-tab tests
 - /t1.html, /t2.html, /t3.html, /blocked.js: Adblock test fixtures
 - /busy.html: Main-thread spin page (7.6 close-during-suspend lab)
+- /perms.html: getUserMedia/getDisplayMedia/geolocation/Notification buttons (9.1)
 - /download/<name>: Attachment download endpoint with Content-Disposition
 """
 import http.server
@@ -87,6 +88,24 @@ BUSY_HTML = b"""<!doctype html><meta charset=utf-8><title>busy lab</title>
 """
 
 
+# 9.1 site permissions: lab-perms drives these functions via run_javascript.
+PERMS_HTML = b"""<!doctype html><meta charset=utf-8><title>ready</title>
+<button onclick="runCam()">cam</button> <button onclick="runAV()">cam+mic</button>
+<button onclick="runScreen()">screen</button> <button onclick="runGeo()">geo</button>
+<button onclick="runNotif()">notif</button> <button onclick="showNotif()">show</button>
+<script>
+window.__log=[];function t(x){window.__log.push(x);document.title=x;console.log(x)}
+function run(tag,p){t(tag+':pending');p.then(function(){t(tag+':ok')},function(e){t(tag+':err:'+e.name)})}
+function runCam(){run('cam',navigator.mediaDevices.getUserMedia({video:true}))}
+function runAV(){run('av',navigator.mediaDevices.getUserMedia({audio:true,video:true}))}
+function runScreen(){run('scr',navigator.mediaDevices.getDisplayMedia({video:true}))}
+function runGeo(){t('geo:pending');navigator.geolocation.getCurrentPosition(function(){t('geo:ok')},function(e){t('geo:err:'+e.code)})}
+function runNotif(){t('notif:pending');Notification.requestPermission().then(function(r){t('notif:'+r)})}
+function showNotif(){new Notification('mmb',{body:'hello'});t('shown')}
+</script>
+"""
+
+
 class FixtureHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?")[0]
@@ -98,6 +117,8 @@ class FixtureHandler(http.server.BaseHTTPRequestHandler):
             self.send_content(LONG2_HTML, "text/html; charset=utf-8")
         elif path == "/blocked.js":
             self.send_content(BLOCKED_JS, "application/javascript")
+        elif path == "/perms.html":
+            self.send_content(PERMS_HTML, "text/html; charset=utf-8")
         elif path == "/busy.html":
             self.send_content(BUSY_HTML, "text/html; charset=utf-8")
         elif path in PAGES:

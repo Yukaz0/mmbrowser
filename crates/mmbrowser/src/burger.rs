@@ -92,6 +92,17 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
             crate::passwords_ui::show_passwords_dialog(&a);
         },
     );
+    let a = Rc::clone(app);
+    add_item(
+        &vbox,
+        &popover,
+        Icon::Key,
+        "Site permissions",
+        "",
+        move || {
+            crate::dialogs::show_permissions(&a);
+        },
+    );
     add_sep(&vbox);
 
     let a = Rc::clone(app);

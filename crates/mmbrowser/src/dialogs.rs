@@ -275,3 +275,43 @@ pub fn show_downloads(app: &Rc<BrowserApp>) {
     area.pack_start(&scroll, true, true, 0);
     run_dialog(&dialog);
 }
+
+pub fn show_permissions(app: &Rc<BrowserApp>) {
+    let (dialog, area) = make_dialog(&app.window, "Site permissions", 560, 400);
+    let (scroll, list) = make_list();
+    area.pack_start(&scroll, true, true, 0);
+    let slot: RefreshCb = Rc::default();
+    let (a, sl) = (Rc::clone(app), Rc::clone(&slot));
+    *slot.borrow_mut() = Some(Rc::new(move || {
+        for c in list.children() {
+            list.remove(&c);
+        }
+        let rows = a.store.borrow().perm_list().unwrap_or_default();
+        for (origin, kind, allow) in rows {
+            let state = if allow { "Allowed" } else { "Blocked" };
+            let hb = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+            let lbl = gtk::Label::new(Some(&format!("{origin} \u{2014} {kind} \u{2014} {state}")));
+            lbl.set_xalign(0.0);
+            let del = gtk::Button::with_label("Remove");
+            let (a2, sl2) = (Rc::clone(&a), Rc::clone(&sl));
+            del.connect_clicked(move |_| {
+                a2.store.borrow_mut().perm_remove(&origin, &kind).ok();
+                let f = sl2.borrow().clone();
+                if let Some(f) = f {
+                    f();
+                }
+            });
+            hb.pack_start(&lbl, true, true, 0);
+            hb.pack_end(&del, false, false, 0);
+            let lr = gtk::ListBoxRow::new();
+            lr.add(&hb);
+            list.add(&lr);
+        }
+        list.show_all();
+    }));
+    let f = slot.borrow().clone();
+    if let Some(f) = f {
+        f();
+    }
+    run_dialog(&dialog);
+}

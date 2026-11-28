@@ -26,11 +26,13 @@ impl SplitView {
         pane.set_no_show_all(true);
         pane.set_size_request(240, -1);
         pane.style_context().add_class("split-pane");
+        let paned = gtk::Paned::new(gtk::Orientation::Horizontal);
+        paned.set_wide_handle(true); // 1px default handle is near impossible to grab between two WebViews
         Self {
             pane,
             id: RefCell::new(None),
             active: Cell::new(false),
-            paned: gtk::Paned::new(gtk::Orientation::Horizontal),
+            paned,
             btn: {
                 let b = gtk::Button::new();
                 b.set_image(Some(&crate::menu_icons::icon_widget(

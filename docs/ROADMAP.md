@@ -425,6 +425,18 @@ Each task needs verification output; phase exit = checkpoint (Indonesian summary
       Autofill `PasswordBar`, and modal Password Manager UI (`Alt+K`,
       `passwords_ui.rs`).
 
+## Phase 9 — Site Permissions
+
+- [x] 9.1 Site permissions: `permission-request` handled once per view
+      (`signals::configure_web_view` -> `permissions.rs`) for camera, microphone,
+      screen share, geolocation, notifications; DeviceInfo auto-answered from
+      stored camera/mic grants; `PermBar` (Allow/Block/Remember), Esc/navigation/
+      view-destroy deny, `site_permissions` table (`store_permissions.rs`), burger
+      "Site permissions" manager (`dialogs.rs`), stored notification decisions fed
+      via `initialize-notification-permissions`, `show-notification` -> `notify-send`.
+      Screen share always prompts and is never stored. `MMB_MOCK_CAPTURE=1` +
+      `--lab-perms` (fixture `/perms.html`).
+
 ## Explicit non-goals (v1)
 
 Extensions/add-on system. Sync. ~~Password manager~~ (moved to Phase 8 via OS

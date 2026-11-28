@@ -20,6 +20,7 @@ pub mod keymap;
 pub mod labs;
 pub mod labs_cap;
 pub mod labs_idle;
+pub mod labs_perms;
 pub mod labs_race;
 pub mod labs_split;
 pub mod labs_stress;
@@ -30,6 +31,7 @@ pub mod page_state;
 pub mod passwords;
 pub mod passwords_keyring;
 pub mod passwords_ui;
+pub mod permissions;
 pub mod procstat;
 pub mod reload;
 pub mod sanitize;
@@ -45,6 +47,7 @@ pub mod store;
 pub mod store_bookmarks;
 pub mod store_history;
 pub mod store_passwords;
+pub mod store_permissions;
 pub mod store_pinned;
 pub mod store_workspace;
 pub mod suspend;
@@ -105,6 +108,7 @@ Options:
   --lab-close-suspend   Close a tab while its suspend is awaiting capture
   --lab-stress          Run 200 random lifecycle ops over the tab strip
   --lab-split           Toggle split view over live heavy pages, repeatedly
+  --lab-perms           Run site-permission prompt acceptance test (needs MMB_MOCK_CAPTURE=1)
   -V, --version         Print version and exit
   -h, --help            Print this help message and exit"
     );
@@ -186,6 +190,7 @@ fn main() {
     let app =
         app::BrowserApp::new(cfg, snap_dir, Rc::clone(&adblock), &file_cfg).expect("open store");
 
+    permissions::wire_context(&app);
     let positional_url = args.iter().skip(1).find(|a| !a.starts_with('-')).cloned();
     let has_explicit_url = positional_url.is_some() || args.iter().any(|a| a == "--url");
     let default_url = positional_url.unwrap_or_else(|| "about:home".to_string());
@@ -234,6 +239,9 @@ fn main() {
     }
     if util::flag("--lab-split") {
         labs_split::run(&app);
+    }
+    if util::flag("--lab-perms") {
+        labs_perms::run(&app);
     }
 
     eprintln!(

@@ -46,7 +46,8 @@ notebook { background: #1b1b20; }
 .sidebar row:hover { background: #26262d; }
 .sidebar row:selected { background: #34343e; color: #fff; }
 .sidebar button { background: transparent; border: none; border-radius: 8px; color: #b8b8c2; box-shadow: none; }
-.split-pane { border-left: 1px solid #2c2c34; }
+paned > separator { min-width: 6px; background: #2c2c34; }
+paned > separator:hover { background: #4a4a58; }
 .ws-bar button { padding: 2px 8px; }
 .sidebar .ws-bar .ws-active { background: #34343e; color: #fff; }
 .sidebar button:hover { background: #2c2c34; color: #fff; }

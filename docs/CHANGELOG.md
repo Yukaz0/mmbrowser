@@ -1,5 +1,24 @@
 # CHANGELOG — mmbrowser
 
+## Phase 9.1 — Site permissions
+
+- `permissions.rs`: one `permission-request` handler per view (wired in
+  `signals::configure_web_view`, so tabs and resumed tabs both get it). Handles
+  UserMedia (camera/mic/screen), Geolocation, Notification, DeviceInfo; returns
+  `false` for every other request type. Every handled request ends in exactly one
+  `allow()`/`deny()`; non-http(s) origins are denied unprompted; a new request denies
+  the pending one; Esc, Block, navigation start and view destroy deny; Allow
+  re-checks the view's origin and takes the pending request out of its `RefCell`
+  before calling WebKit/GTK.
+- Screen share (`webkit_user_media_permission_is_for_display_device`, via the
+  re-exported `webkit2gtk::ffi`) always prompts and is never stored or auto-answered.
+- `store_permissions.rs`: `site_permissions(origin, kind, allow)` table + migration.
+- Burger menu "Site permissions" dialog (list + Remove).
+- Stored notification decisions are supplied on `initialize-notification-permissions`;
+  `show-notification` is shown with `notify-send` (no GApplication is registered).
+- `MMB_MOCK_CAPTURE=1` enables WebKit mock capture devices (test only);
+  `--lab-perms` + `scripts/fixture_server.py` `/perms.html`.
+
 ## Phase 8 — Hideable Sidebar, Browser Parity & OS-Keyring Password Manager (2026-11-27)
 
 - **Hideable left sidebar**: added `Icon::Sidebar` `ToggleButton` first in

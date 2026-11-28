@@ -120,6 +120,8 @@ pub fn build_ui() -> UiWidgets {
 
     let pw_bar = crate::passwords::PasswordBar::build();
     overlay.add_overlay(&pw_bar.root);
+    let perm_bar = crate::permissions::PermBar::build();
+    overlay.add_overlay(&perm_bar.root);
 
     window.add(&overlay);
 
@@ -144,6 +146,7 @@ pub fn build_ui() -> UiWidgets {
         btn_passwords,
         find_bar,
         pw_bar,
+        perm_bar,
         closed_tabs: RefCell::new(Vec::new()),
         downloads: Rc::new(RefCell::new(Vec::new())),
         is_fullscreen: Cell::new(false),

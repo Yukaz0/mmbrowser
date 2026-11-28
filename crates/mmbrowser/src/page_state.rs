@@ -8,6 +8,7 @@ use crate::download::DownloadItem;
 use crate::findbar::FindBar;
 use crate::menu_icons::{icon_widget, Icon};
 use crate::passwords::PasswordBar;
+use crate::permissions::PermBar;
 use crate::tabs::Tab;
 use crate::ui::now_ms;
 
@@ -19,6 +20,7 @@ pub struct BrowserExtras {
     pub btn_passwords: gtk::Button,
     pub find_bar: FindBar,
     pub pw_bar: PasswordBar,
+    pub perm_bar: PermBar,
     pub closed_tabs: RefCell<Vec<(String, String)>>,
     pub downloads: Rc<RefCell<Vec<DownloadItem>>>,
     pub is_fullscreen: Cell<bool>,
@@ -181,6 +183,7 @@ pub fn wire_extras(app: &Rc<BrowserApp>) {
         .connect_clicked(move |_| crate::passwords_ui::show_passwords_dialog(&me));
     crate::findbar::wire(app);
     crate::passwords::wire_bar(app);
+    crate::permissions::wire_bar(app);
     sync_active_chrome(app);
 }
 
@@ -220,6 +223,8 @@ pub(crate) fn handle_key_action(app: &Rc<BrowserApp>, action: KeyAction) -> bool
                 crate::findbar::close(app);
             } else if app.extras.pw_bar.is_open() {
                 app.extras.pw_bar.hide();
+            } else if app.extras.perm_bar.is_open() {
+                app.extras.perm_bar.dismiss();
             } else if gtk::prelude::WidgetExt::is_visible(&app.url_bar) {
                 app.url_bar.hide();
             } else if let Some(v) = active_view(app).filter(|v| v.is_loading()) {

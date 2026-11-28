@@ -153,6 +153,16 @@ Re-run as regression probe: `cargo run --bin spike -- --tabs 3` (20s, auto).
 | `gtk::WindowExt::fullscreen(&self)` / `unfullscreen(&self)` | gtk3 Window | manual GDK window state flags |
 | `/usr/bin/secret-tool` (`libsecret-1` 0.21.8.2) | system binary | adding Rust keyring crate or plaintext SQLite passwords |
 
+## Phase 9.1 facts (site permissions, webkit2gtk-2.0.2 / webkitgtk-4.1 headers, 2026-11-28)
 
-
+| Fact | Location | Trap it avoids |
+|---|---|---|
+| `WebViewExt::connect_permission_request<F: Fn(&Self, &PermissionRequest) -> bool>`; returning `false` leaves WebKit's default handling | auto/web_view.rs:2428; WebKitWebView.h:273 (headers carry no doc text; default-deny wording not present locally, so unhandled types are never relied on being answered by us) | handling types we do not answer |
+| `PermissionRequestExt::allow(&self)`, `deny(&self)` | auto/permission_request.rs:27,34; WebKitPermissionRequest.h:47,54 | |
+| `UserMediaPermissionRequestExt::is_for_audio_device/is_for_video_device` | auto/user_media_permission_request.rs:37,44 | |
+| `webkit_user_media_permission_is_for_display_device(*mut WebKitUserMediaPermissionRequest) -> gboolean` is in -sys (feature v2_34, enabled by v2_40) and reachable as `webkit2gtk::ffi` (`pub use ffi`); no safe wrapper and no `extern` block needed | webkit2gtk-sys-2.0.2/src/lib.rs:6557; webkit2gtk-2.0.2/src/lib.rs:5; WebKitUserMediaPermissionRequest.h:57 | screen share treated as camera |
+| `SecurityOrigin::for_uri(&str)` | auto/security_origin.rs:33 | |
+| `WebContextExt::initialize_notification_permissions(&[&SecurityOrigin], &[&SecurityOrigin])`, `connect_initialize_notification_permissions` | auto/web_context.rs:485,826; WebKitWebContext.h:58,322 | |
+| `SettingsExt::set_enable_mock_capture_devices(bool)` | auto/settings.rs:1637 | |
+| `WebViewExt::connect_show_notification<F: Fn(&Self,&Notification)->bool>`; `NotificationExt::title/body` | auto/web_view.rs:2684; auto/notification.rs:77,49; WebKitWebView.h:308 | |
 
