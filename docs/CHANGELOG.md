@@ -1,5 +1,24 @@
 # CHANGELOG — mmbrowser
 
+## Phase 9.5 — Default browser + single instance
+
+- `packaging/mmbrowser.desktop.in`: `Exec=@EXEC@ %u`, `MimeType=text/html;application/xhtml+xml;
+  x-scheme-handler/http;x-scheme-handler/https;` (desktop-file-validate clean).
+- `single_instance.rs`: socket `$XDG_RUNTIME_DIR/mmbrowser-<hash of data dir>.sock` (fallback
+  temp dir, mode 0600), so each profile has its own primary and labs on temp XDG dirs never
+  collide with a real browser. Only `mmbrowser` / `mmbrowser <url>` (no flags) forwards; labs,
+  `--verify`, `--tab-list`, `--url ...` start their own process. Wire format: client sends one
+  line (URL, newlines stripped, empty = just raise), half-waits for `ok\n`; server reads at most
+  4096 bytes, runs `normalize_url_input`, `open_tab` + `focus_tab`, `window.present()`, then acks.
+  No ack within 500 ms -> the second process runs as a normal primary. Stale socket: connect
+  fails, so unlink and bind. Primary removes the socket on clean exit.
+- Settings: "Default browser" row, status label and "Make default browser" button; sets
+  http, https and text/html via `DesktopAppInfo::new("mmbrowser.desktop")`; error label when the
+  desktop file is not installed.
+- `--lab-single-instance`: spawns itself with a URL and with no URL; checks exit 0, one new tab
+  holding the URL, and no tab for the empty launch.
+- Known limit: two launches within the same few ms can both become primary (no lock file).
+
 ## Phase 9.4 — Settings dialog + search engine choice
 
 - `Ctrl+,` (`KeyAction::ShowSettings`), burger "Settings" (`Icon::Gear`) open

@@ -1,6 +1,7 @@
 // 9.4 Settings dialog. One gtk::Grid of label/control rows; add future settings as rows.
 // Changes apply immediately (no Apply button, no restart). No RefCell borrow is held
 // across dialog.run(): search::* borrow the store only inside their own bodies.
+use gio::prelude::*;
 use gtk::prelude::*;
 use std::rc::Rc;
 
@@ -60,6 +61,7 @@ pub(crate) fn show_settings(app: &Rc<BrowserApp>) {
         grid.attach(*w, 1, i as i32, 1, 1);
     }
     grid.attach(&hint, 1, 2, 1, 1);
+    attach_default_browser(&grid, 3);
     area.pack_start(&grid, true, true, 0);
     let note = gtk::Label::new(Some(
         "Tab suspension and download folder: edit config.toml (restart required).",
@@ -67,4 +69,61 @@ pub(crate) fn show_settings(app: &Rc<BrowserApp>) {
     note.set_xalign(0.0);
     area.pack_start(&note, false, false, 0);
     crate::dialogs::run_dialog(&dialog);
+}
+
+const DESKTOP_ID: &str = "mmbrowser.desktop";
+const DEFAULT_TYPES: [&str; 3] = [
+    "x-scheme-handler/http",
+    "x-scheme-handler/https",
+    "text/html",
+];
+
+fn is_default() -> bool {
+    DEFAULT_TYPES.iter().all(|t| {
+        gio::AppInfo::default_for_type(t, false)
+            .and_then(|a| a.id())
+            .as_deref()
+            == Some(DESKTOP_ID)
+    })
+}
+
+/// 9.5: status label + button on grid row `row`. Needs the installed desktop file (scripts/install.sh).
+fn attach_default_browser(grid: &gtk::Grid, row: i32) {
+    let status = gtk::Label::new(None);
+    status.set_xalign(0.0);
+    let btn = gtk::Button::with_label("Make default browser");
+    let refresh = {
+        let (status, btn) = (status.clone(), btn.clone());
+        move || {
+            let on = is_default();
+            status.set_text(if on {
+                "mmbrowser is the default browser"
+            } else {
+                "mmbrowser is not the default browser"
+            });
+            btn.set_sensitive(!on);
+        }
+    };
+    refresh();
+    let status2 = status.clone();
+    btn.connect_clicked(move |_| {
+        let res = match gio::DesktopAppInfo::new(DESKTOP_ID) {
+            None => Err(format!(
+                "{DESKTOP_ID} is not installed (run scripts/install.sh)"
+            )),
+            Some(info) => DEFAULT_TYPES
+                .iter()
+                .try_for_each(|t| info.set_as_default_for_type(t))
+                .map_err(|e| e.to_string()),
+        };
+        match res {
+            Ok(()) => refresh(),
+            Err(e) => status2.set_text(&e),
+        }
+    });
+    let l = gtk::Label::new(Some("Default browser"));
+    l.set_xalign(0.0);
+    grid.attach(&l, 0, row, 1, 1);
+    grid.attach(&btn, 1, row, 1, 1);
+    grid.attach(&status, 1, row + 1, 1, 1);
 }

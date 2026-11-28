@@ -452,6 +452,12 @@ Each task needs verification output; phase exit = checkpoint (Indonesian summary
       engine choice (`search.rs`, kv `search_engine`/`search_custom`, custom `%s`
       template). Suspension/download folder remain config.toml (restart). `--lab-settings`.
 
+- [x] 9.5 Default browser: desktop entry `Exec=... %u` + `MimeType` (http/https/html/xhtml);
+      single instance per profile (`single_instance.rs`: Unix socket, a later normal
+      launch forwards its URL, primary opens a tab and presents, second exits 0);
+      Settings "Make default browser" button + status (gio `set_as_default_for_type`).
+      `--lab-single-instance`.
+
 ## Explicit non-goals (v1)
 
 Extensions/add-on system. Sync. ~~Password manager~~ (moved to Phase 8 via OS

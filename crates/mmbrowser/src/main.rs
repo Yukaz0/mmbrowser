@@ -25,6 +25,7 @@ pub mod labs_perms;
 pub mod labs_print;
 pub mod labs_race;
 pub mod labs_settings;
+pub mod labs_single;
 pub mod labs_split;
 pub mod labs_stress;
 pub mod lifecycle;
@@ -46,6 +47,7 @@ pub mod sidebar;
 pub mod sidebar_menu;
 pub mod sidebar_ws;
 pub mod signals;
+pub mod single_instance;
 pub mod snapshot;
 pub mod split;
 pub mod startup;
@@ -117,6 +119,7 @@ Options:
   --lab-downloads       Run download cancel/retry/collision test (needs fixture server, --url)
   --lab-print           Print a page to PDF via PrintOperation (no dialog) and check the file
   --lab-settings        Run search-engine setting acceptance test
+  --lab-single-instance Run second-launch URL forwarding test (spawns itself)
   --lab-perms           Run site-permission prompt acceptance test (needs MMB_MOCK_CAPTURE=1)
   -V, --version         Print version and exit
   -h, --help            Print this help message and exit"
@@ -149,6 +152,13 @@ fn main() {
         let _ = std::fs::remove_file(&temp_db);
         println!("verify: ok");
         return;
+    }
+
+    // 9.5: a later normal launch hands its URL to the running primary and exits.
+    if let Some(u) = single_instance::normal_launch_url(&args) {
+        if single_instance::forward(&u) {
+            return;
+        }
     }
 
     // WebKit's file chooser is a GtkFileChooserNative; GTK3 only routes it through
@@ -236,6 +246,7 @@ fn main() {
         return;
     }
 
+    let owns_socket = single_instance::listen(&app);
     labs::run_if_requested(&app, &adblock);
     if util::flag("--lab-idle") {
         labs_idle::run(&app);
@@ -261,6 +272,9 @@ fn main() {
     if util::flag("--lab-perms") {
         labs_perms::run(&app);
     }
+    if util::flag("--lab-single-instance") {
+        labs_single::run(&app);
+    }
 
     eprintln!(
         "[app] started: config={} suspend_after_ms={} max_live={}",
@@ -272,4 +286,7 @@ fn main() {
         cfg.max_live,
     );
     app.run();
+    if owns_socket {
+        single_instance::cleanup();
+    }
 }

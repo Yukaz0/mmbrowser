@@ -192,3 +192,12 @@ Re-run as regression probe: `cargo run --bin spike -- --tabs 3` (20s, auto).
 | `gtk::ComboBoxText::append(Option<&str> id, &str text)`, `ComboBoxExt::active_id() -> Option<GString>`, `set_active_id(Option<&str>) -> bool`, `connect_changed` | gtk-0.18.2 auto/combo_box_text.rs, combo_box.rs; gtkcomboboxtext.h | unknown id leaves nothing selected |
 | `kc::comma` (GDK_KEY_comma) for Ctrl+, | gdk keysyms | |
 | `gtk::EntryExt::{text,set_text}` need `gtk::prelude::*` in scope | gtk-0.18.2 auto/entry.rs | |
+
+
+## Phase 9.5 facts (default browser, gio-0.18.4 / glib-0.18.5 crate sources, 2026-11-28)
+
+| Fact | Location | Trap it avoids |
+|---|---|---|
+| `gio::DesktopAppInfo::new(&str) -> Option<DesktopAppInfo>` (None when the .desktop is not installed) | gio-0.18.4 auto/desktop_app_info.rs:23 | |
+| `AppInfoExt::set_as_default_for_type(&self, &str) -> Result<(), glib::Error>`; `AppInfo::default_for_type(&str, bool) -> Option<AppInfo>`; `AppInfoExt::id()` (needs `gio::prelude::*`) | auto/app_info.rs:555,61 | |
+| `glib::source::unix_fd_add_local(RawFd, IOCondition, FnMut(RawFd, IOCondition)->ControlFlow) -> SourceId` | glib-0.18.5 src/source.rs:909 | listener must outlive the closure (moved into it) |
