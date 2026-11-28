@@ -630,6 +630,26 @@ Audit fixes (10.2), most severe first:
       `enable-hyperlink-auditing` defaults TRUE and developer extras are forced TRUE;
       cookie/ITP/TLS-error-policy defaults need a runtime check, set them explicitly.
 
+Disk and process hygiene (owner 2026-11-29):
+- [ ] 10.20 Disk cache cap: measured 612 MB in `~/.cache/mmbrowser/WebKitCache`.
+      Settings "Cache size limit" (default 200 MB). Check the 4.1 headers for a disk
+      cache size API first; if none, prune the WebKitCache dir at startup (before the
+      network process starts) when it is over the limit, and/or pick a smaller
+      `CacheModel`. Lab: fill a temp cache over the cap, restart, assert under cap.
+- [ ] 10.21 SQLite WAL checkpoint: `state.db-wal` measured 4 MB vs 44 KB db. Run
+      `PRAGMA wal_checkpoint(TRUNCATE)` on clean shutdown (and maybe on idle).
+- [ ] 10.22 Recognisable web processes: btop/ps show many `WebKitWebProces`
+      (children of mmbrowser, comm = binary name). Load a tiny WebKit web extension
+      (`WebContext::set_web_extensions_directory`, cdylib in the workspace) that calls
+      `prctl(PR_SET_NAME, "mmb-web")` so btop shows `mmb-web`; the network process
+      stays `WebKitNetworkProcess` (no extension runs there). Must keep working with
+      the 10.1 sandbox. Plus an in-app "Task Manager" (burger): list the UI, network
+      and each web process (children via `/proc/*/stat` ppid) with PSS/RSS and a
+      total, reusing procstat.rs; per-tab mapping only if the extension can report
+      its page id. Optional: install.sh desktop Exec via
+      `systemd-run --user --scope --unit=mmbrowser` so `systemctl --user status`
+      shows one memory total for the whole tree.
+
 Organisation:
 - [ ] 10.11 Bookmark folders (store column + tree in the dialog); import keeps
       Firefox/Chrome folders instead of flattening.
