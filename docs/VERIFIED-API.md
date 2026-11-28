@@ -224,3 +224,13 @@ Re-run as regression probe: `cargo run --bin spike -- --tabs 3` (20s, auto).
 | `glib::TimeSpan(pub i64)` microseconds | glib-0.18.5 src/time_span.rs:9 | |
 | `WebsiteDataTypes::{COOKIES, LOCAL_STORAGE, SESSION_STORAGE, INDEXEDDB_DATABASES, WEBSQL_DATABASES, SERVICE_WORKER_REGISTRATIONS, DOM_CACHE, OFFLINE_APPLICATION_CACHE, MEMORY_CACHE, DISK_CACHE}` | auto/flags.rs:513 | |
 | `LoadEvent::{Started, Redirected, Committed}` from `connect_load_changed` (main frame only); `WebViewExt::{stop_loading, is_loading}`; `WebKitNavigationAction` has no is-main-frame accessor (only is_redirect, frame_name for new windows) | WebKitNavigationAction.h:68-86 | upgrading in decide-policy would hijack iframe navigations |
+
+
+## Phase 9.10 / 9.11 facts (gtk-0.18.2 crate sources, 2026-11-29)
+
+| Fact | Location | Trap it avoids |
+|---|---|---|
+| `NotebookExt::set_tab_reorderable(&impl IsA<Widget>, bool)`; `reorder_child(&child, Option<u32>)`; `connect_page_reordered<Fn(&Self,&Widget,u32)>` (new index). Lab-observed: `reorder_child` DOES emit `page-reordered` | auto/notebook.rs:609,971 | notebook tabs are hidden here, so GTK itself never starts a tab drag; sidebar drops drive reorder_child |
+| `WidgetExt::drag_source_set(ModifierType, &[TargetEntry], DragAction)`, `drag_dest_set(DestDefaults, &[TargetEntry], DragAction)`, `connect_drag_data_get`, `connect_drag_data_received` | auto/widget.rs:2401,2441 | |
+| `SelectionData::set(&Atom, i32, &[u8])` / `data() -> Vec<u8>` / `target()`; `set_text` is wrong for a custom target atom | selection_data.rs:10,59,102 | |
+| `ListBoxExt::insert(&child, i32)`; `remove` + `insert` of a held row keeps its children | auto/list_box.rs:429 | `Sidebar::remove_row` strips the label, `move_row` must not use it |

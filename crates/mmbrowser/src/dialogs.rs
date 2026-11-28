@@ -70,6 +70,7 @@ pub fn show_cheatsheet(parent: &gtk::Window) {
         ("Ctrl+T", "New tab"),
         ("Ctrl+W", "Close tab"),
         ("Ctrl+Shift+T", "Reopen closed tab"),
+        ("Ctrl+Shift+A", "Search tabs"),
         ("Ctrl+L", "Focus URL bar"),
         ("Ctrl+F", "Find in page"),
         ("Ctrl+D", "Toggle bookmark"),

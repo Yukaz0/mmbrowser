@@ -20,6 +20,10 @@ pub(crate) const MIGRATIONS: &[(&str, &str)] = &[
         "6.2 tabs.workspace_id",
         "ALTER TABLE tabs ADD COLUMN workspace_id INTEGER NOT NULL DEFAULT 1",
     ),
+    (
+        "9.11 tabs.sort_order",
+        "ALTER TABLE tabs ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0",
+    ),
 ];
 
 pub(crate) fn extra_migrations() -> impl Iterator<Item = &'static (&'static str, &'static str)> {
@@ -105,6 +109,19 @@ impl Store {
             "UPDATE tabs SET workspace_id = ?2 WHERE id = ?1",
             params![tab_id, ws],
         )?;
+        Ok(())
+    }
+
+    /// 9.11: persist tab order; `ids[i]` gets sort_order i. Ids not listed keep theirs.
+    pub fn set_tab_order(&mut self, ids: &[i64]) -> Result<(), StoreError> {
+        let tx = self.conn.transaction()?;
+        for (i, id) in ids.iter().enumerate() {
+            tx.execute(
+                "UPDATE tabs SET sort_order = ?2 WHERE id = ?1",
+                params![id, i as i64],
+            )?;
+        }
+        tx.commit()?;
         Ok(())
     }
 }

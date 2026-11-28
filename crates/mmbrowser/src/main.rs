@@ -33,6 +33,7 @@ pub mod labs_settings;
 pub mod labs_single;
 pub mod labs_split;
 pub mod labs_stress;
+pub mod labs_tabs;
 pub mod lifecycle;
 pub mod menu_icons;
 pub mod navigation;
@@ -64,6 +65,8 @@ pub mod store_permissions;
 pub mod store_pinned;
 pub mod store_workspace;
 pub mod suspend;
+pub mod tab_order;
+pub mod tab_search;
 pub mod tabs;
 pub mod ui;
 pub mod urlbar;
@@ -121,6 +124,7 @@ Options:
   --lab-close-suspend   Close a tab while its suspend is awaiting capture
   --lab-stress          Run 200 random lifecycle ops over the tab strip
   --lab-split           Toggle split view over live heavy pages, repeatedly
+  --lab-tabs            Run tab search + drag-reorder acceptance test (spawns itself)
   --lab-downloads       Run download cancel/retry/collision test (needs fixture server, --url)
   --lab-print           Print a page to PDF via PrintOperation (no dialog) and check the file
   --lab-settings        Run search-engine setting acceptance test
@@ -268,6 +272,9 @@ fn main() {
     }
     if util::flag("--lab-split") {
         labs_split::run(&app);
+    }
+    if util::flag("--lab-tabs") {
+        labs_tabs::run(&app);
     }
     if util::flag("--lab-downloads") {
         labs_downloads::run(&app);

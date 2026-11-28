@@ -485,6 +485,21 @@ Each task needs verification output; phase exit = checkpoint (Indonesian summary
       host for the session, in memory). Upgraded-load TLS errors show this page, not the 9.7 cert
       page. `https_only.rs`, `--lab-https-only`.
 
+- [x] 9.10 Tab search: `Ctrl+Shift+A` / burger "Search Tabs" (`KeyAction::SearchTabs`, `tab_search.rs`)
+      opens a dialog with an entry and every open tab across workspaces (title, URL, "suspended"
+      marker). Live case-insensitive substring filter on title or URL (`tab_search::filter`, pure);
+      Up/Down move the selection, Enter or row click focuses the tab through `focus_tab`, whose
+      switch-page handler follows the tab into its workspace (a split tab is un-split first).
+      Esc closes. Covered by `--lab-tabs`.
+
+- [x] 9.11 Drag to reorder tabs: sidebar rows are GTK drag sources and destinations (internal
+      target `application/x-mmb-tab`); notebook pages are `set_tab_reorderable`. Dropping a row on
+      another reorders within one workspace only (cross-workspace drops are ignored; use the row
+      menu "Move to"). `notebook.page-reordered` is the single sync point (`tab_order.rs`): it moves
+      the sidebar row, `row_ws` and `page_to_id`, and persists the order in new column
+      `tabs.sort_order` (migration "9.11 tabs.sort_order"; new tabs get MAX+1; restore orders by
+      `sort_order, id`). `--lab-tabs` (restart check via a second `--tab-list` process).
+
 ## Explicit non-goals (v1)
 
 Extensions/add-on system. Sync. ~~Password manager~~ (moved to Phase 8 via OS

@@ -25,6 +25,8 @@ pub struct Sidebar {
     on_close: Cb<i64>,
     pub(crate) on_row_menu: Cb<(u32, gtk::Widget)>,
     on_open: Cb<String>,
+    /// 9.11: (dragged tab id, drop-target tab id).
+    pub(crate) on_reorder: Cb<(i64, i64)>,
 }
 
 impl Sidebar {
@@ -80,6 +82,7 @@ impl Sidebar {
             on_close: Rc::default(),
             on_row_menu: Rc::default(),
             on_open,
+            on_reorder: Rc::default(),
         }
     }
 
@@ -106,8 +109,40 @@ impl Sidebar {
             }
             webkit2gtk::glib::Propagation::from(ev.button() == 3)
         });
+        let targets = [gtk::TargetEntry::new(
+            "application/x-mmb-tab",
+            gtk::TargetFlags::SAME_APP,
+            0,
+        )];
+        row.drag_source_set(
+            gtk::gdk::ModifierType::BUTTON1_MASK,
+            &targets,
+            gtk::gdk::DragAction::MOVE,
+        );
+        row.drag_dest_set(gtk::DestDefaults::ALL, &targets, gtk::gdk::DragAction::MOVE);
+        row.connect_drag_data_get(move |_, _, sel, _, _| {
+            sel.set(&sel.target(), 8, id.to_string().as_bytes());
+        });
+        let reorder = self.on_reorder.clone();
+        row.connect_drag_data_received(move |_, _, _, _, sel, _, _| {
+            let src = String::from_utf8(sel.data())
+                .ok()
+                .and_then(|t| t.parse::<i64>().ok());
+            if let Some(src) = src.filter(|s| *s != id) {
+                fire(&reorder, (src, id));
+            }
+        });
         row.show_all();
         self.list.add(&row);
+    }
+
+    /// 9.11: move the row at `from` to index `to` (keeps its widgets, unlike remove_row).
+    pub fn move_row(&self, from: u32, to: u32) {
+        if let Some(r) = self.list.row_at_index(from as i32) {
+            self.list.remove(&r);
+            self.list.insert(&r, to as i32);
+        }
+        self.list.invalidate_filter();
     }
 
     pub fn remove_row(&self, page: u32) {
@@ -164,6 +199,7 @@ impl Sidebar {
 /// Append a page to the notebook + a sidebar row; returns the page index.
 pub(crate) fn append_tab(app: &BrowserApp, stack: &gtk::Stack, label: &gtk::Label, id: i64) -> u32 {
     let page = app.notebook.append_page(stack, None::<&gtk::Widget>);
+    app.notebook.set_tab_reorderable(stack, true);
     app.page_to_id.borrow_mut().insert(page, id);
     let ws = app.store.borrow().tab_workspace(id);
     app.sidebar.add_row(id, label, ws);
@@ -208,6 +244,7 @@ pub fn wire(app: &Rc<BrowserApp>) {
     });
     wire_workspaces(app);
     crate::sidebar_menu::wire(app);
+    crate::tab_order::wire(app);
     let sites = app
         .store
         .borrow()

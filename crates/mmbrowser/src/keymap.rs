@@ -40,6 +40,8 @@ pub(crate) enum KeyAction {
     Print,
     /// 9.4: open the Settings dialog.
     ShowSettings,
+    /// 9.10: search open tabs across workspaces.
+    SearchTabs,
 }
 
 pub(crate) const ZOOM_STEPS: [f64; 9] = [0.25, 0.33, 0.5, 0.67, 0.75, 1.0, 1.1, 1.25, 1.5];
@@ -51,6 +53,9 @@ pub(crate) fn map_key(keyval: u32, state: u32) -> Option<KeyAction> {
         let shift = m.contains(MT::SHIFT_MASK);
         if shift && (keyval == *kc::T || keyval == *kc::t) {
             return Some(KeyAction::ReopenClosedTab);
+        }
+        if shift && (keyval == *kc::A || keyval == *kc::a) {
+            return Some(KeyAction::SearchTabs);
         }
         if shift && (keyval == *kc::I || keyval == *kc::i) {
             return Some(KeyAction::ToggleDevTools);
@@ -194,6 +199,7 @@ mod keymap_tests {
             map_key(*kc::I, ctrl_shift()),
             Some(KeyAction::ToggleDevTools)
         );
+        assert_eq!(map_key(*kc::A, ctrl_shift()), Some(KeyAction::SearchTabs));
         assert_eq!(map_key(*kc::F11, 0), Some(KeyAction::ToggleFullscreen));
         assert_eq!(map_key(*kc::F12, 0), Some(KeyAction::ToggleDevTools));
         assert_eq!(map_key(*kc::k, alt()), Some(KeyAction::ShowPasswords));

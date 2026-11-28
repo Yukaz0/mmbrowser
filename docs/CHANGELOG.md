@@ -1,5 +1,22 @@
 # CHANGELOG — mmbrowser
 
+## Phase 9.10 / 9.11 — Tab search + drag to reorder
+
+- `tab_search.rs`: `Ctrl+Shift+A` (free before; `KeyAction::SearchTabs`, also burger "Search
+  Tabs" and the shortcuts cheatsheet). Dialog lists all tabs of all workspaces with a
+  "suspended" marker; `filter()` is a pure case-insensitive substring match on title or URL.
+  Activation reuses `focus_tab` (workspace follows via the switch-page handler).
+- `tab_order.rs` + `sidebar.rs`: rows are drag source/dest (`SAME_APP` target
+  `application/x-mmb-tab`, payload = tab id); notebook pages are reorderable. The drop calls
+  `reorder_tab` (deferred to idle) which `reorder_child`s the notebook page; the
+  `page-reordered` handler keeps sidebar row, `row_ws` and `page_to_id` in step and persists.
+  Scope: within one workspace; a split tab is un-split before a reorder.
+- Store: migration "9.11 tabs.sort_order" (`INTEGER NOT NULL DEFAULT 0`), `Store::set_tab_order`,
+  `Store::all()` now `ORDER BY sort_order, id`, `insert` assigns MAX+1. Legacy rows keep id order.
+- `--lab-tabs` (`labs_tabs.rs`): filter, activation incl. workspace switch, reorder, notebook ==
+  sidebar == `page_to_id` == store order, cross-workspace rejection, restart restore via a second
+  `--tab-list` process on the same profile. A real mouse drag is not simulated.
+
 ## Phase 9.8 / 9.9 — Clear site data + HTTPS-only mode
 
 - `clear_data.rs`: Settings "Clear browsing data" (checkboxes cookies+site data / cache /

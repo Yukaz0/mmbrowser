@@ -100,7 +100,7 @@ fn row_menu(app: &Rc<BrowserApp>, page: u32, at: &gtk::Widget) {
     show(&menu, at);
 }
 
-fn move_tab(app: &Rc<BrowserApp>, page: u32, ws: i64) {
+pub(crate) fn move_tab(app: &Rc<BrowserApp>, page: u32, ws: i64) {
     let Some(id) = app.page_to_id.borrow().get(&page).copied() else {
         return;
     };

@@ -160,7 +160,8 @@ impl Store {
     /// Returns its id. `now_ms` is injected (no wall-clock in tests).
     pub fn insert(&mut self, url: &str, now_ms: i64) -> Result<i64, StoreError> {
         self.conn.execute(
-            "INSERT INTO tabs(url, live, last_focus_ms, created_ms) VALUES (?1, 1, ?2, ?2)",
+            "INSERT INTO tabs(url, live, last_focus_ms, created_ms, sort_order) \
+             VALUES (?1, 1, ?2, ?2, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM tabs))",
             params![url, now_ms],
         )?;
         Ok(self.conn.last_insert_rowid())
@@ -178,9 +179,9 @@ impl Store {
     }
 
     pub fn all(&self) -> Result<Vec<TabRow>, StoreError> {
-        let mut stmt = self
-            .conn
-            .prepare(&format!("SELECT {SELECT_TAB} FROM tabs ORDER BY id"))?;
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT {SELECT_TAB} FROM tabs ORDER BY sort_order, id"
+        ))?;
         let rows = stmt.query_map([], row_to_tab)?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
