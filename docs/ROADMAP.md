@@ -542,12 +542,103 @@ Each task needs verification output; phase exit = checkpoint (Indonesian summary
       "N imported, M skipped". The store has no folders, so folders are flattened and the count is
       reported. `--lab-bookmarks` (18 checks; the GTK chooser itself is not driven).
 
+## Phase 10 — Hardening, privacy and anonymity (owner 2026-11-29: "agar aman seperti tor browser")
+
+Honest limit: mmbrowser cannot match Tor Browser. Tor Browser is a patched Gecko
+whose whole point is that every user looks identical (same UA, window size,
+fonts, timezone, canvas output) on top of the Tor network. WebKitGTK exposes no
+canvas/font/audio fingerprint controls, so a WebKit browser over Tor is still
+distinguishable, and the Tor Project advises against using other browsers over
+Tor for anonymity. Goal here: strongest practical hardening + an opt-in Tor
+proxy mode, clearly labelled "not Tor Browser". Every API below must be checked
+in the installed headers and added to VERIFIED-API.md before use.
+
+Security baseline:
+- [ ] 10.1 Web process sandbox + PSON: `WebContext::set_sandbox_enabled(true)` before
+      the first view (bubblewrap; check video, WebRTC, file upload, downloads,
+      printing, portal file chooser still work) and process-swap-on-navigation if
+      the 4.1 API exists. Lab: `/proc/<web pid>/status` shows the sandbox namespace.
+- [x] 10.2 Security audit of the codebase at 1bc3a82 (read-only). Fixes are
+      10.12–10.19 below. Found OK: SQL (all values via `params!`), `escape_html` on
+      error/TLS/HTTPS-only/view-source/reader pages, bookmark import bounds and scheme
+      allowlist, password `js_string_escape` + secret-tool stdin, download filename
+      sanitising against traversal, permission origin re-check, intent
+      `browser_fallback_url` http(s) only. Not reviewed: adblock rule parsing,
+      snapshot.rs, suspend.rs.
+- [ ] 10.3 Secure defaults: developer extras off unless a Settings toggle is on;
+      HTTPS-only default on for new profiles; third-party cookies blocked
+      (`CookieManager` accept policy NO_THIRD_PARTY); ITP on; hyperlink auditing
+      (`<a ping>`) off; DNS prefetch off; WebRTC off by default or no local IP leak.
+
+Privacy features:
+- [ ] 10.4 Private tabs/window: separate ephemeral `WebsiteDataManager`/`WebContext`;
+      no history, session, cookies, cache, downloads list or zoom written; closing
+      the last private tab wipes it. (Was a v1 non-goal; owner asked for it.)
+- [ ] 10.5 Tab mute: speaker indicator on audible tabs (`is-playing-audio`), click to
+      toggle `set_is_muted`.
+- [ ] 10.6 Spellcheck: `WebContext` spell checking with id/en languages, Settings toggle.
+- [ ] 10.7 Clear data on exit (Settings: cookies/cache/history) and a per-site
+      JavaScript on/off toggle.
+
+Tor-like mode (opt-in, needs a local `tor` daemon on 127.0.0.1:9050):
+- [ ] 10.8 Proxy settings: none / system / custom SOCKS5 / "Tor (127.0.0.1:9050)",
+      via the WebContext network proxy API; DNS must go through the proxy (no
+      local DNS leak), check against a fixture and real `check.torproject.org`.
+- [ ] 10.9 Security levels like Tor Browser: Standard / Safer (no JIT, no WebGL,
+      no autoplay, media click-to-play) / Safest (JavaScript off, WebGL off).
+- [ ] 10.10 Fingerprint reduction: fixed common UA, letterboxing (round the web
+      view size to 200x100 steps), UTC timezone for the web process in Tor mode,
+      WebGL off. Canvas/font/audio fingerprinting cannot be fixed on WebKitGTK;
+      document that in Settings.
+
+Audit fixes (10.2), most severe first:
+- [ ] 10.12 Medium: page-initiated loads of `file:`/`data:`/any scheme. window.open,
+      `target=_blank` and `connect_create` pass page URLs to `open_tab` ->
+      `normalize_url_input` -> app-initiated `load_uri` (signals.rs:179-188, 236-244);
+      `intent:...;scheme=file;end` becomes `file://` (`resolve_intent_url`,
+      sanitize.rs:60-83). Fix: page-initiated URLs allow only http/https/about:blank;
+      intent `scheme=` only http/https; `file:`/`data:`/`view-source:` only from typed
+      input. First confirm with a lab whether WebKit already blocks it.
+- [ ] 10.13 Medium: mailto/tel handoff (signals.rs:220-228) has no user-gesture or
+      main-frame check, so any iframe can launch the mail client (some honour
+      `attach=` local paths) or spam launches; prefix match is case-sensitive.
+      Fix: require `is_user_gesture()` + main frame, case-insensitive scheme, reject
+      `attach`/`attachment` params.
+- [ ] 10.14 Medium: TLS and HTTPS-only interstitials are loaded with the failing URL as
+      base (crash_tls.rs:173, https_only.rs:127), so same-origin script can read the
+      proceed token. Tokens never expire, are not bound to a view, and the exception is
+      host-wide (all ports). Fix: opaque base or CSP `sandbox`, bind token to view +
+      short TTL, prune on insert, scope to host:port where the API allows.
+- [ ] 10.15 Low-medium: downloads start with no prompt or gesture check
+      (download.rs:104-130); bidi override (U+202E) not filtered from names;
+      `unique_path` exists()-then-write race and `/tmp` fallback dir. Fix: confirm
+      prompt (or gesture), strip bidi chars, create with O_EXCL, no `/tmp` fallback.
+- [ ] 10.16 Low: single-instance socket falls back to predictable
+      `/tmp/mmbrowser-<hash>.sock` without `XDG_RUNTIME_DIR`; chmod after bind; no peer
+      uid check; a stalled client blocks the UI 500 ms. Fix: private 0700 dir or no
+      single-instance, umask before bind, `SO_PEERCRED` uid check.
+- [ ] 10.17 Low: password capture/autofill JS runs in the page world
+      (passwords.rs:12-22, 151-215); page can disable capture via `__mmbAuthWired`,
+      fake save prompts for its own origin, or hook `querySelector`; origin checked
+      before async fill. Fix: isolated script world, re-check origin inside the script.
+- [ ] 10.18 Low: homepage.rs inserts `initials` unescaped (render_dial), `escape_attr`
+      lacks `'`, pinned `javascript:` URLs allowed. Fix: escape, add `'`, scheme
+      allowlist for pins.
+- [ ] 10.19 Info: test hooks in normal builds: `MMB_MOCK_CAPTURE`, `MM_RULES`,
+      `MM_LAB_BLOCK`, `MM_DOWNLOAD_DIR`, `--lab-*`. Fix: gate behind a `labs` cargo
+      feature (verify.sh/labs build with it). Also from the audit for 10.3:
+      `enable-hyperlink-auditing` defaults TRUE and developer extras are forced TRUE;
+      cookie/ITP/TLS-error-policy defaults need a runtime check, set them explicitly.
+
+Organisation:
+- [ ] 10.11 Bookmark folders (store column + tree in the dialog); import keeps
+      Firefox/Chrome folders instead of flattening.
+
 ## Explicit non-goals (v1)
 
 Extensions/add-on system. Sync. ~~Password manager~~ (moved to Phase 8 via OS
 Secret Service per D11). PDF viewer (open in external). Multi-window.
-Windows/macOS. JS API for tabs. Private mode (deferred: real isolation
-needs separate data dir + process model work).
+Windows/macOS. JS API for tabs. ~~Private mode~~ (moved to Phase 10.4).
 
 ## Anti-hallucination protocol (applies to every task, every agent)
 
