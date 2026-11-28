@@ -458,6 +458,19 @@ Each task needs verification output; phase exit = checkpoint (Indonesian summary
       Settings "Make default browser" button + status (gio `set_as_default_for_type`).
       `--lab-single-instance`.
 
+- [x] 9.6 Auto-reload crashed tab: `web-process-terminated` with Crashed or
+      ExceededMemoryLimit reloads the view's current `uri()` (not the creation URL);
+      a second crash within 10 s of an auto-reload stops and shows the crash page for
+      the real URL (Reload link). TerminatedByApi never reloads. `crash_tls.rs`,
+      `--lab-crash` (SIGKILLs the WebKitWebProcess found via /proc).
+
+- [x] 9.7 Certificate error page: `load-failed-with-tls-errors` shows the host, a list of
+      the TLS error flags and a secondary "Proceed anyway (unsafe)" link. The link is
+      `mmbrowser-tls://proceed/<128-bit random token>/<host>`, honored only by the
+      navigation policy handler for a live token with the matching host; then
+      `allow_tls_certificate_for_host(cert, host)` + reload (in-memory, session only).
+      `--lab-tls` (openssl self-signed cert + `fixture_server.py --tls`).
+
 ## Explicit non-goals (v1)
 
 Extensions/add-on system. Sync. ~~Password manager~~ (moved to Phase 8 via OS

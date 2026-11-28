@@ -201,3 +201,14 @@ Re-run as regression probe: `cargo run --bin spike -- --tabs 3` (20s, auto).
 | `gio::DesktopAppInfo::new(&str) -> Option<DesktopAppInfo>` (None when the .desktop is not installed) | gio-0.18.4 auto/desktop_app_info.rs:23 | |
 | `AppInfoExt::set_as_default_for_type(&self, &str) -> Result<(), glib::Error>`; `AppInfo::default_for_type(&str, bool) -> Option<AppInfo>`; `AppInfoExt::id()` (needs `gio::prelude::*`) | auto/app_info.rs:555,61 | |
 | `glib::source::unix_fd_add_local(RawFd, IOCondition, FnMut(RawFd, IOCondition)->ControlFlow) -> SourceId` | glib-0.18.5 src/source.rs:909 | listener must outlive the closure (moved into it) |
+
+
+## Phase 9.6 / 9.7 facts (webkit2gtk-2.0.2, glib-0.18.5, 2026-11-28)
+
+| Fact | Location | Trap it avoids |
+|---|---|---|
+| `WebProcessTerminationReason::{Crashed, ExceededMemoryLimit, TerminatedByApi}` | webkit2gtk auto/enums.rs:4359 | TerminatedByApi must not auto-reload |
+| `WebViewExt::connect_load_failed_with_tls_errors<Fn(&Self,&str,&gio::TlsCertificate,gio::TlsCertificateFlags)->bool>` (feature v2_6) | auto/web_view.rs:2355 | return true to suppress the default page |
+| `WebContextExt::allow_tls_certificate_for_host(&impl IsA<TlsCertificate>, &str)`; `WebViewExt::web_context() -> Option<WebContext>` | auto/web_context.rs:220 | host only, no port |
+| `glib::Uri::parse(&str, UriFlags) -> Result<Uri,_>`, `Uri::host() -> Option<GString>` | glib-0.18.5 auto/uri.rs | |
+| Observed: `view.uri()` after a web process crash still returns the current page URL; `load_uri` from the API goes through `decide_policy` (NavigationAction); web process comm is `WebKitWebProces` (15-char truncation) | --lab-crash / --lab-tls runs | |

@@ -11,6 +11,7 @@ pub mod builder;
 pub mod burger;
 pub mod capture;
 pub mod config;
+pub mod crash_tls;
 pub mod dialogs;
 pub mod download;
 pub mod findbar;
@@ -19,6 +20,7 @@ pub mod homepage;
 pub mod keymap;
 pub mod labs;
 pub mod labs_cap;
+pub mod labs_crash;
 pub mod labs_downloads;
 pub mod labs_idle;
 pub mod labs_perms;
@@ -120,6 +122,8 @@ Options:
   --lab-print           Print a page to PDF via PrintOperation (no dialog) and check the file
   --lab-settings        Run search-engine setting acceptance test
   --lab-single-instance Run second-launch URL forwarding test (spawns itself)
+  --lab-crash           Kill the web process; check auto-reload of the current URL and loop guard
+  --lab-tls             Run certificate error page + proceed-token test (spawns openssl and the fixture server)
   --lab-perms           Run site-permission prompt acceptance test (needs MMB_MOCK_CAPTURE=1)
   -V, --version         Print version and exit
   -h, --help            Print this help message and exit"
@@ -271,6 +275,9 @@ fn main() {
     }
     if util::flag("--lab-perms") {
         labs_perms::run(&app);
+    }
+    if util::flag("--lab-crash") || util::flag("--lab-tls") {
+        labs_crash::run(&app);
     }
     if util::flag("--lab-single-instance") {
         labs_single::run(&app);

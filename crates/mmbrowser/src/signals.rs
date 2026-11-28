@@ -198,6 +198,10 @@ pub fn wire_policy_decision(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
                     if let Some(req) = action.request() {
                         if let Some(uri) = req.uri() {
                             let uri_str = uri.as_str();
+                            if crate::crash_tls::try_proceed(&v_clone, uri_str) {
+                                decision.ignore();
+                                return true;
+                            }
                             let is_middle = action.mouse_button() == 2;
                             let is_ctrl = (action.modifiers()
                                 & gtk::gdk::ModifierType::CONTROL_MASK.bits())

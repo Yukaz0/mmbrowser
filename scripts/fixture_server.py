@@ -10,9 +10,12 @@ Provides:
 - /perms.html: getUserMedia/getDisplayMedia/geolocation/Notification buttons (9.1)
 - /download/<name>: Attachment download endpoint with Content-Disposition
 - /slow/<name>: 20MB attachment streamed slowly (~6s) for cancel/retry labs (9.2)
+
+Usage: fixture_server.py [PORT] [--tls CERT KEY]   (--tls serves HTTPS, 9.7 lab)
 """
 import http.server
 import socket
+import ssl
 import sys
 import time
 
@@ -162,13 +165,22 @@ class FixtureHandler(http.server.BaseHTTPRequestHandler):
         sys.stderr.write("%s - %s\n" % (self.address_string(), format % args))
 
 
-def run_server(port: int):
+def run_server(port: int, tls=None):
     server = http.server.HTTPServer(("127.0.0.1", port), FixtureHandler)
+    if tls:
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(*tls)
+        server.socket = ctx.wrap_socket(server.socket, server_side=True)
     actual_port = server.server_port
     print(f"READY port={actual_port}", flush=True)
     server.serve_forever()
 
 
 if __name__ == "__main__":
-    port_arg = int(sys.argv[1]) if len(sys.argv) > 1 else 8099
-    run_server(port_arg)
+    args = sys.argv[1:]
+    tls = None
+    if "--tls" in args:
+        i = args.index("--tls")
+        tls = (args[i + 1], args[i + 2])
+        del args[i:i + 3]
+    run_server(int(args[0]) if args else 8099, tls)

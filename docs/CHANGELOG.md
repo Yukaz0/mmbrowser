@@ -1,5 +1,25 @@
 # CHANGELOG — mmbrowser
 
+## Phase 9.6 / 9.7 — Crash auto-reload + certificate error page
+
+- `crash_tls.rs`: `web-process-terminated` (Crashed, ExceededMemoryLimit) reloads `view.uri()`,
+  fixing the stale creation-URL bug. Internal URIs and TerminatedByApi are not reloaded (nothing
+  in the app calls terminate_web_process/try_close; suspension destroys the widget and clears
+  `alive`). Crash again within 10 s of an auto-reload: no retry, crash page for the real URL.
+  `error_page_html` Reload is now a link to the URL (was `location.reload()`, unreliable on
+  `load_html` pages). Log lines: `[crash] ... auto-reloading <uri>` / `... not reloading`.
+- TLS: `load-failed-with-tls-errors` paints a dark page (host, readable flags, "Proceed anyway
+  (unsafe)"). Proceed token: 16 bytes from /dev/urandom (hex), stored in a thread-local map
+  token -> (host, uri, cert), present only in the error page HTML as
+  `mmbrowser-tls://proceed/<token>/<host>`. `signals.rs` policy handler consumes it: token must
+  exist and host must match, else it is ignored (always `decision.ignore()`). One use. No token
+  (urandom failure) -> no proceed link. Exception is WebKit's in-memory per-context list; nothing
+  stored in the DB.
+- `scripts/fixture_server.py [PORT] [--tls CERT KEY]`.
+- `--lab-crash`, `--lab-tls` (`labs_crash.rs`), temp XDG dirs required.
+- Known limits: pending tokens are not purged until used (a few bytes + a cert ref per TLS
+  failure); the crash lab shells out to `kill`.
+
 ## Phase 9.5 — Default browser + single instance
 
 - `packaging/mmbrowser.desktop.in`: `Exec=@EXEC@ %u`, `MimeType=text/html;application/xhtml+xml;

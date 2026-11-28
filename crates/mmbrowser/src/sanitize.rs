@@ -164,7 +164,7 @@ display:grid;place-items:center;height:100vh;margin:0\">\
 <div style=\"text-align:center\">\
 <p style=\"font-size:15px\">{escaped_reason}</p>\
 <p style=\"color:#777;font-size:12px\">{escaped_url}</p>\
-<a href=\"#\" onclick=\"location.reload();return false\" style=\"color:#7aa2f7\">Reload</a>\
+<a href=\"{escaped_url}\" style=\"color:#7aa2f7\">Reload</a>\
 </div></body>"
     )
 }
@@ -239,15 +239,13 @@ pub(crate) fn attach_error_handlers(
 ) {
     let crash_url = url.to_string();
     let alive_clone = Rc::clone(alive);
+    let last_reload = std::cell::Cell::new(None);
     view.connect_web_process_terminated(move |v, reason| {
-        if !alive_clone.get() {
-            return;
+        if alive_clone.get() {
+            crate::crash_tls::on_terminated(v, reason, &crash_url, &last_reload);
         }
-        let reason_str = format!("{reason:?}");
-        eprintln!("[crash] web process terminated (reason {reason_str}) for {crash_url}");
-        let page = error_page_html("Tab crash — the page process died", &crash_url);
-        v.load_html(&page, Some(load_base_uri(&crash_url)));
     });
+    crate::crash_tls::attach_tls(view, alive);
 
     view.connect_load_failed(move |v, _ev, failing_uri, err| {
         match classify_load_failure(
