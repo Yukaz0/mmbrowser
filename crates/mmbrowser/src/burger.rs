@@ -153,6 +153,17 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
     add_item(
         &vbox,
         &popover,
+        Icon::Search,
+        "View Source",
+        "Ctrl+U",
+        move || {
+            a.handle_key_action(KeyAction::ViewSource);
+        },
+    );
+    let a = Rc::clone(app);
+    add_item(
+        &vbox,
+        &popover,
         Icon::Print,
         "Print…",
         "Ctrl+P",

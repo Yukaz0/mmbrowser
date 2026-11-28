@@ -31,6 +31,7 @@ pub mod labs_privacy;
 pub mod labs_race;
 pub mod labs_settings;
 pub mod labs_single;
+pub mod labs_site;
 pub mod labs_split;
 pub mod labs_stress;
 pub mod labs_tabs;
@@ -54,6 +55,7 @@ pub mod sidebar_menu;
 pub mod sidebar_ws;
 pub mod signals;
 pub mod single_instance;
+pub mod site_zoom;
 pub mod snapshot;
 pub mod split;
 pub mod startup;
@@ -64,12 +66,14 @@ pub mod store_passwords;
 pub mod store_permissions;
 pub mod store_pinned;
 pub mod store_workspace;
+pub mod store_zoom;
 pub mod suspend;
 pub mod tab_order;
 pub mod tab_search;
 pub mod tabs;
 pub mod ui;
 pub mod urlbar;
+pub mod view_source;
 
 pub(crate) mod util {
     /// Read a CLI arg that has a value (`--key value`), or a default.
@@ -133,6 +137,8 @@ Options:
   --lab-tls             Run certificate error page + proceed-token test (spawns openssl and the fixture server)
   --lab-clear-data      Run clear-site-data acceptance test (spawns the fixture server)
   --lab-https-only      Run HTTPS-only upgrade + interstitial test (spawns the fixture server)
+  --lab-site-zoom       Run per-site zoom acceptance test (spawns the fixture server)
+  --lab-view-source     Run view-source acceptance test (spawns the fixture server)
   --lab-perms           Run site-permission prompt acceptance test (needs MMB_MOCK_CAPTURE=1)
   -V, --version         Print version and exit
   -h, --help            Print this help message and exit"
@@ -293,6 +299,9 @@ fn main() {
     }
     if util::flag("--lab-clear-data") || util::flag("--lab-https-only") {
         labs_privacy::run(&app);
+    }
+    if util::flag("--lab-site-zoom") || util::flag("--lab-view-source") {
+        labs_site::run(&app);
     }
     if util::flag("--lab-single-instance") {
         labs_single::run(&app);

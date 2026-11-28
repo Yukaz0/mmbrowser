@@ -53,6 +53,13 @@ pub fn build_ui() -> UiWidgets {
     header.pack_start(&btn_fwd);
     header.pack_start(&btn_reload);
 
+    // 9.12: zoom indicator beside the URL entry; shown only when zoom != 100%.
+    let btn_zoom = gtk::Button::new();
+    btn_zoom.set_tooltip_text(Some("Zoom level, click to reset (Ctrl+0)"));
+    btn_zoom.set_focus_on_click(false);
+    btn_zoom.set_no_show_all(true);
+    header.pack_start(&btn_zoom);
+
     let url_entry = gtk::Entry::new();
     url_entry.set_hexpand(true);
     url_entry.set_width_chars(42);
@@ -144,6 +151,7 @@ pub fn build_ui() -> UiWidgets {
         btn_sidebar,
         btn_bookmark,
         btn_passwords,
+        btn_zoom,
         find_bar,
         pw_bar,
         perm_bar,

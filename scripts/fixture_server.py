@@ -8,6 +8,7 @@ Provides:
 - /t1.html, /t2.html, /t3.html, /blocked.js: Adblock test fixtures
 - /busy.html: Main-thread spin page (7.6 close-during-suspend lab)
 - /perms.html: getUserMedia/getDisplayMedia/geolocation/Notification buttons (9.1)
+- /source.html: inline script + unique marker for the 9.13 view-source lab
 - /data.html: sets a cookie and localStorage (9.8 clear-data lab)
 - /download/<name>: Attachment download endpoint with Content-Disposition
 - /slow/<name>: 20MB attachment streamed slowly (~6s) for cancel/retry labs (9.2)
@@ -84,6 +85,12 @@ PAGES = {
     "/t3.html": make("three", EXTRA3),
 }
 
+# 9.13: --lab-view-source asserts the script is shown as text and never runs in the source tab.
+SOURCE_HTML = b"""<!doctype html><meta charset=utf-8><title>src fixture</title>
+<script>document.title='pwned'</script>
+<p>MMB-SRC-MARKER-7f3a91</p>
+"""
+
 BLOCKED_JS = b"window.__loaded = 'loaded';\n"
 
 # 7.6: blocks the renderer main thread so evaluate_javascript() cannot resolve
@@ -133,6 +140,8 @@ class FixtureHandler(http.server.BaseHTTPRequestHandler):
             self.send_content(PERMS_HTML, "text/html; charset=utf-8")
         elif path == "/data.html":
             self.send_content(DATA_HTML, "text/html; charset=utf-8")
+        elif path == "/source.html":
+            self.send_content(SOURCE_HTML, "text/html; charset=utf-8")
         elif path == "/busy.html":
             self.send_content(BUSY_HTML, "text/html; charset=utf-8")
         elif path in PAGES:

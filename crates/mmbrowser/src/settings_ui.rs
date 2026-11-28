@@ -68,6 +68,10 @@ pub(crate) fn show_settings(app: &Rc<BrowserApp>) {
     let a = Rc::clone(app);
     https.connect_toggled(move |c| crate::https_only::set_enabled(&a, c.is_active()));
     area.pack_start(&https, false, false, 0);
+    let zoom = gtk::Button::with_label("Zoom levels\u{2026}");
+    let a = Rc::clone(app);
+    zoom.connect_clicked(move |_| crate::site_zoom::show_dialog(&a));
+    area.pack_start(&zoom, false, false, 0);
     crate::clear_data::attach(app, &area);
     let note = gtk::Label::new(Some(
         "Tab suspension and download folder: edit config.toml (restart required).",

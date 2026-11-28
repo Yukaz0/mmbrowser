@@ -1,5 +1,16 @@
 # CHANGELOG — mmbrowser
 
+## Phase 9.12 / 9.13 — Per-site zoom + view source
+
+- Zoom keyed by host: table `site_zoom` (migration "9.12 site_zoom"), `store_zoom.rs`,
+  `site_zoom.rs`. Same-host tabs follow live; load-committed applies stored or 1.0.
+  `tabs.zoom` still written, no longer read. Header zoom indicator (hidden at 100%, click
+  resets), Settings "Zoom levels..." dialog. `--lab-site-zoom` (17 checks).
+- View source: Ctrl+U + burger entry, `view_source.rs`; escaped `<pre>`, CSP blocks scripts,
+  5 MB cap. Typed `view-source:` routed to the viewer (WebKitGTK shows "The URL can't be
+  shown" natively). `--lab-view-source` (10 checks).
+- Fixture server: `/source.html`.
+
 ## Phase 9.10 / 9.11 — Tab search + drag to reorder
 
 - `tab_search.rs`: `Ctrl+Shift+A` (free before; `KeyAction::SearchTabs`, also burger "Search

@@ -42,6 +42,8 @@ pub(crate) enum KeyAction {
     ShowSettings,
     /// 9.10: search open tabs across workspaces.
     SearchTabs,
+    /// 9.13: show the page source of the focused tab in a new tab.
+    ViewSource,
 }
 
 pub(crate) const ZOOM_STEPS: [f64; 9] = [0.25, 0.33, 0.5, 0.67, 0.75, 1.0, 1.1, 1.25, 1.5];
@@ -89,6 +91,9 @@ pub(crate) fn map_key(keyval: u32, state: u32) -> Option<KeyAction> {
         }
         if keyval == *kc::p {
             return Some(KeyAction::Print);
+        }
+        if keyval == *kc::u {
+            return Some(KeyAction::ViewSource);
         }
         if keyval == *kc::comma {
             return Some(KeyAction::ShowSettings);

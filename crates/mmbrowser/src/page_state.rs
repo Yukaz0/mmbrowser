@@ -18,6 +18,7 @@ pub struct BrowserExtras {
     pub btn_sidebar: gtk::ToggleButton,
     pub btn_bookmark: gtk::Button,
     pub btn_passwords: gtk::Button,
+    pub btn_zoom: gtk::Button,
     pub find_bar: FindBar,
     pub pw_bar: PasswordBar,
     pub perm_bar: PermBar,
@@ -88,6 +89,7 @@ pub fn sync_nav_chrome(app: &BrowserApp, view: &webkit2gtk::WebView) {
     app.url_entry
         .set_progress_fraction(if p > 0.0 && p < 1.0 { p } else { 0.0 });
     sync_bookmark_btn(app);
+    crate::site_zoom::sync_indicator(app);
 }
 
 pub fn sync_active_chrome(app: &BrowserApp) {
@@ -99,6 +101,7 @@ pub fn sync_active_chrome(app: &BrowserApp) {
         set_reload_stop(app, false);
         app.url_entry.set_progress_fraction(0.0);
         sync_bookmark_btn(app);
+        crate::site_zoom::sync_indicator(app);
     }
 }
 
@@ -184,6 +187,7 @@ pub fn wire_extras(app: &Rc<BrowserApp>) {
     crate::findbar::wire(app);
     crate::passwords::wire_bar(app);
     crate::permissions::wire_bar(app);
+    crate::site_zoom::wire_indicator(app);
     sync_active_chrome(app);
 }
 
@@ -263,6 +267,7 @@ pub(crate) fn handle_key_action(app: &Rc<BrowserApp>, action: KeyAction) -> bool
         KeyAction::Print => crate::printing::print_active(app),
         KeyAction::ShowSettings => crate::settings_ui::show_settings(app),
         KeyAction::SearchTabs => crate::tab_search::show(app),
+        KeyAction::ViewSource => crate::view_source::open(app),
         KeyAction::ToggleDevTools => {
             if let Some(insp) = active_view(app).and_then(|v| v.inspector()) {
                 insp.show();

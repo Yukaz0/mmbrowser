@@ -133,6 +133,7 @@ pub(crate) fn normalize_url_input(text: &str, search_tmpl: &str) -> String {
         || t.starts_with("https://")
         || t.starts_with("file://")
         || t.starts_with("data:")
+        || t.starts_with("view-source:")
     {
         return t.to_string();
     }

@@ -234,3 +234,12 @@ Re-run as regression probe: `cargo run --bin spike -- --tabs 3` (20s, auto).
 | `WidgetExt::drag_source_set(ModifierType, &[TargetEntry], DragAction)`, `drag_dest_set(DestDefaults, &[TargetEntry], DragAction)`, `connect_drag_data_get`, `connect_drag_data_received` | auto/widget.rs:2401,2441 | |
 | `SelectionData::set(&Atom, i32, &[u8])` / `data() -> Vec<u8>` / `target()`; `set_text` is wrong for a custom target atom | selection_data.rs:10,59,102 | |
 | `ListBoxExt::insert(&child, i32)`; `remove` + `insert` of a held row keeps its children | auto/list_box.rs:429 | `Sidebar::remove_row` strips the label, `move_row` must not use it |
+
+## Phase 9.12 / 9.13 facts (2026-11-29, lab-observed)
+
+| Fact | Trap it avoids |
+|---|---|
+| `WebViewExt::main_resource() -> Option<WebResource>`; `WebResourceExt::data_future().await -> Result<Vec<u8>, Error>` | works for http pages; fall back to JS `document.documentElement.outerHTML` (live DOM, not original bytes) |
+| `load_uri("view-source:http://...")` on WebKitGTK shows "The URL can't be shown" | do not rely on native view-source; route typed `view-source:` to `view_source::open_url` |
+| `WebView::zoom_level()` / `set_zoom_level(f64)`; `LoadEvent::Committed` is the point to apply per-host zoom | zoom resets on navigation otherwise |
+| `Settings::set_enable_javascript(false)` on a throwaway view for fetching source | page scripts never run while fetching |

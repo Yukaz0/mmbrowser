@@ -500,6 +500,22 @@ Each task needs verification output; phase exit = checkpoint (Indonesian summary
       `tabs.sort_order` (migration "9.11 tabs.sort_order"; new tabs get MAX+1; restore orders by
       `sort_order, id`). `--lab-tabs` (restart check via a second `--tab-list` process).
 
+- [x] 9.12 Per-site zoom: zoom is keyed by host (no scheme/port, so `127.0.0.1` and `localhost`
+      differ) in new table `site_zoom(host PRIMARY KEY, zoom REAL)` (migration "9.12 site_zoom",
+      `store_zoom.rs`). `Ctrl+=` / `Ctrl+-` / `Ctrl+0` set it for the active host and every live tab
+      on that host follows; `Ctrl+0` deletes the row. `site_zoom::wire` applies the stored zoom (or
+      1.0) on `LoadEvent::Committed`. `tabs.zoom` is kept and still written for the acting tab but no
+      longer read (resume uses the site zoom). A header button beside the URL entry shows "NNN%"
+      only when zoom is not 100%; click resets. Settings "Zoom levels..." lists hosts with Remove.
+      `--lab-site-zoom`.
+
+- [x] 9.13 View source: `Ctrl+U` / burger "View Source" opens a new tab with the main resource
+      (`main_resource().data_future()`, falling back to live `outerHTML` if unavailable) as an
+      escaped `<pre>` via `load_html`, title "Source of <url>", `script-src 'none'` CSP, capped at
+      5 MB with a notice. Typed `view-source:<url>` is NOT handled by WebKitGTK ("The URL can't be
+      shown"), so the URL bar routes it to the same viewer (`view_source::open_url`).
+      `view_source.rs`, `--lab-view-source` (asserts the page script does not run).
+
 ## Explicit non-goals (v1)
 
 Extensions/add-on system. Sync. ~~Password manager~~ (moved to Phase 8 via OS

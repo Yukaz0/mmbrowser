@@ -75,6 +75,7 @@ pub fn show_cheatsheet(parent: &gtk::Window) {
         ("Ctrl+F", "Find in page"),
         ("Ctrl+D", "Toggle bookmark"),
         ("Ctrl+P", "Print / Save as PDF"),
+        ("Ctrl+U", "View page source"),
         ("Ctrl+,", "Settings"),
         ("Ctrl+H", "History"),
         ("Ctrl+J", "Downloads"),

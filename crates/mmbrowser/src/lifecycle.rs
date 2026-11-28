@@ -94,9 +94,9 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
     let row = app.store.borrow().get(id).ok();
     // take()n on the first Finished so values never replay on later navigations.
     let saved_form = std::cell::RefCell::new(row.as_ref().and_then(|r| r.form_data.clone()));
-    let (raw_url, scroll_y, zoom) =
-        row.map(|r| (r.url, r.scroll_y, r.zoom))
-            .unwrap_or((fallback_url, 0, 1.0));
+    let (raw_url, scroll_y) = row
+        .map(|r| (r.url, r.scroll_y))
+        .unwrap_or((fallback_url, 0));
     let url = crate::sanitize::normalize_url_input(&raw_url, &crate::search::current_template(app));
 
     let view = webkit2gtk::WebView::new();
@@ -106,7 +106,7 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
     }
     crate::signals::configure_web_view(app, &view);
     crate::page_state::wire_view_chrome(app, &view, id);
-    view.set_zoom_level(zoom);
+    view.set_zoom_level(crate::site_zoom::zoom_for_url(app, &raw_url));
     let alive = Rc::new(std::cell::Cell::new(true));
     wire_history(&view, Rc::clone(&app.store), app, id);
     {

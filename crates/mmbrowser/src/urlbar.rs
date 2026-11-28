@@ -63,6 +63,10 @@ pub fn navigate_focused(app: &Rc<BrowserApp>, text: &str) {
     if target.is_empty() {
         return;
     }
+    if let Some(u) = target.strip_prefix("view-source:") {
+        crate::view_source::open_url(app, u);
+        return;
+    }
     let id = match crate::split::target(app) {
         Some(id) if app.tabs.borrow().contains_key(&id) => id,
         _ => {

@@ -249,7 +249,7 @@ pub fn zoom_step(app: &BrowserApp, dir: i32) -> bool {
         let next = (pos as i32 + dir).clamp(0, ZOOM_STEPS.len() as i32 - 1) as usize;
         ZOOM_STEPS[next]
     };
-    view.set_zoom_level(target);
+    crate::site_zoom::set_zoom(app, &view, target);
     app.store.borrow_mut().set_zoom(id, target).ok();
     true
 }
