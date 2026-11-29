@@ -84,7 +84,7 @@ pub(crate) fn resolve_intent_url(url: &str) -> Option<String> {
             }
             for part in frag.split(';').map(str::trim) {
                 if let Some(scheme) = part.strip_prefix("scheme=") {
-                    if !scheme.is_empty() && !hp.is_empty() {
+                    if matches!(scheme, "http" | "https") && !hp.is_empty() {
                         return Some(format!("{scheme}://{hp}"));
                     }
                 }
@@ -178,6 +178,10 @@ display:grid;place-items:center;height:100vh;margin:0\">\
 /// identity distinct from a user-navigated about:blank.
 pub(crate) const HOME_BASE_URI: &str = "about:blank#mmbrowser-home";
 
+/// Opaque (non-web) base for the TLS / HTTPS-only interstitials (10.14): no site's origin,
+/// so page script of the failing site cannot reach the proceed token in the DOM.
+pub(crate) const INTERSTITIAL_BASE_URI: &str = "about:blank#mmbrowser-interstitial";
+
 /// True for the logical homepage identity (stored URL / omnibox input) and for
 /// the base URI actually handed to WebKit.
 pub(crate) fn is_home_uri(uri: &str) -> bool {
@@ -187,7 +191,7 @@ pub(crate) fn is_home_uri(uri: &str) -> bool {
 /// True for URIs backing in-app synthetic pages, which are never failed
 /// network resources and must not be painted as errors.
 pub(crate) fn is_internal_page_uri(uri: &str) -> bool {
-    is_home_uri(uri) || uri == "about:blank"
+    is_home_uri(uri) || uri == "about:blank" || uri == INTERSTITIAL_BASE_URI
 }
 
 /// Pick a `load_html()` base URI that WebKit will accept for `url`.

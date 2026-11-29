@@ -93,6 +93,7 @@ fn upgrade(app: &BrowserApp, view: &WebView, url: &str) -> Option<String> {
 
 /// `view.load_uri` with the upgrade applied.
 pub(crate) fn load(app: &BrowserApp, view: &WebView, url: &str) {
+    crate::scheme_guard::mark_app_nav(url);
     view.load_uri(&upgrade(app, view, url).unwrap_or_else(|| url.to_string()));
 }
 
@@ -122,9 +123,9 @@ pub(crate) fn on_failed(v: &WebView, failing_uri: &str) -> bool {
         return false;
     };
     let host = crate::crash_tls::host_of(&http).unwrap_or_default();
-    let link = crate::crash_tls::register_proceed(&host, &http, None);
+    let link = crate::crash_tls::register_proceed(v, &host, &http, None);
     eprintln!("[https-only] no secure connection to {host}");
-    v.load_html(&page_html(&host, link.as_deref()), Some(failing_uri));
+    crate::crash_tls::show_interstitial(v, &page_html(&host, link.as_deref()), failing_uri);
     true
 }
 

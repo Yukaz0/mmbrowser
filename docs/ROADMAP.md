@@ -605,19 +605,41 @@ Tor-like mode (opt-in, needs a local `tor` daemon on 127.0.0.1:9050):
       document that in Settings.
 
 Audit fixes (10.2), most severe first:
-- [ ] 10.12 Medium: page-initiated loads of `file:`/`data:`/any scheme. window.open,
+- [x] 10.12 Medium: page-initiated loads of `file:`/`data:`/any scheme. DONE: new
+      `scheme_guard.rs`. window.open, `target=_blank`, ctrl/middle click and `connect_create`
+      go through `open_from_page`: only http/https/`about:blank` open (case-insensitive,
+      whitespace/tab-stripped scheme); `file:`/`data:`/`javascript:`/`view-source:`/`intent:`
+      leftovers are dropped. `resolve_intent_url` honours `scheme=` only for http/https.
+      Typed input (URL bar, bookmarks, restore) is unchanged. A main-frame
+      `load-changed` backstop stops a page-started `file:`/`data:`/`javascript:` load from an
+      http(s) page (app loads mark themselves via `https_only::load`). WebKit 2.54.3 already
+      refuses the top-level `data:`/`file:` navigations itself (lab: page stays put, backstop
+      never fired), so the real hole was the `open_tab` path. `--lab-scheme-guard`.
+      Original finding: window.open,
       `target=_blank` and `connect_create` pass page URLs to `open_tab` ->
       `normalize_url_input` -> app-initiated `load_uri` (signals.rs:179-188, 236-244);
       `intent:...;scheme=file;end` becomes `file://` (`resolve_intent_url`,
       sanitize.rs:60-83). Fix: page-initiated URLs allow only http/https/about:blank;
       intent `scheme=` only http/https; `file:`/`data:`/`view-source:` only from typed
       input. First confirm with a lab whether WebKit already blocks it.
-- [ ] 10.13 Medium: mailto/tel handoff (signals.rs:220-228) has no user-gesture or
+- [x] 10.13 Medium: mailto/tel handoff. DONE: `scheme_guard::handoff` (NavigationAction,
+      NewWindowAction and `connect_create`): case-insensitive scheme, needs
+      `is_user_gesture()` (WebKitNavigationAction has no main-frame flag, so the click
+      is the frame check), rejects `attach=`/`attachment=` in the URL, max one launch per
+      3 s per view. Script `location='mailto:'` without a gesture is ignored. Lab mode
+      stubs the launch. Unit-tested decision table. Original finding: (signals.rs:220-228) has no user-gesture or
       main-frame check, so any iframe can launch the mail client (some honour
       `attach=` local paths) or spam launches; prefix match is case-sensitive.
       Fix: require `is_user_gesture()` + main frame, case-insensitive scheme, reject
       `attach`/`attachment` params.
-- [ ] 10.14 Medium: TLS and HTTPS-only interstitials are loaded with the failing URL as
+- [x] 10.14 Medium: TLS and HTTPS-only interstitials. DONE: loaded with the opaque base
+      `about:blank#mmbrowser-interstitial` (`sanitize::INTERSTITIAL_BASE_URI`, counted as an
+      internal page) via `crash_tls::show_interstitial`; the URL bar keeps the typed URL and
+      Reload re-requests the failing URI (`interstitial_target`). Tokens are single-use,
+      expire after 5 min, are pruned on insert and bound to the issuing view's
+      `page_id`; a wrong-view or wrong-host attempt is refused without burning the token.
+      Not done: exception scope stays host-wide (`allow_tls_certificate_for_host` takes
+      only a host). Labs lab-tls/lab-https-only extended. Original finding: TLS and HTTPS-only interstitials are loaded with the failing URL as
       base (crash_tls.rs:173, https_only.rs:127), so same-origin script can read the
       proceed token. Tokens never expire, are not bound to a view, and the exception is
       host-wide (all ports). Fix: opaque base or CSP `sandbox`, bind token to view +

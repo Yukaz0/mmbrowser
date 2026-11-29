@@ -146,6 +146,21 @@ DATA_HTML = b"""<!doctype html><meta charset=utf-8><title>data</title>
 """
 
 
+# 10.12/10.13: --lab-scheme-guard. Links and helpers a hostile page would use; the lab clicks them.
+SCHEME_HTML = b"""<!doctype html><meta charset=utf-8><title>scheme</title>
+<a id=a_file target=_blank href="file:///etc/passwd">file blank</a>
+<a id=a_mail href="mailto:x@y.test">mail</a>
+<a id=a_attach href="mailto:x@y.test?attach=/etc/passwd">attach</a>
+<a id=a_tel href="TEL:+15550100">tel</a>
+<script>
+function openFile(){ window.open('file:///etc/passwd'); }
+function gotoData(){ location = 'data:text/html,<title>pwned</title>'; }
+function gotoFile(){ location = 'file:///etc/hostname'; }
+function mailLater(ms){ setTimeout(function(){ location = 'mailto:x@y.test'; }, ms); }
+</script>
+"""
+
+
 class FixtureHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?")[0]
@@ -187,6 +202,8 @@ class FixtureHandler(http.server.BaseHTTPRequestHandler):
             self.send_content(NOARTICLE_HTML, "text/html; charset=utf-8")
         elif path == "/light.html":
             self.send_content(LIGHT_HTML, "text/html; charset=utf-8")
+        elif path == "/scheme.html":
+            self.send_content(SCHEME_HTML, "text/html; charset=utf-8")
         elif path == "/busy.html":
             self.send_content(BUSY_HTML, "text/html; charset=utf-8")
         elif path in PAGES:

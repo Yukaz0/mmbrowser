@@ -154,7 +154,9 @@ async fn sandbox(app: Rc<BrowserApp>, v: WebView) {
     let file = dir.join("f.html");
     let wrote = std::fs::create_dir_all(&dir).is_ok()
         && std::fs::write(&file, "<title>filepage</title><p>local</p>").is_ok();
-    v.load_uri(&format!("file://{}", file.display()));
+    let furl = format!("file://{}", file.display());
+    crate::scheme_guard::mark_app_nav(&furl); // lab load stands in for a typed URL
+    v.load_uri(&furl);
     c.push((
         "file-url-loads",
         wrote && wait(|| title_is(&v, "filepage")).await,

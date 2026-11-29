@@ -7,7 +7,9 @@ use std::time::{Duration, Instant};
 
 use webkit2gtk::{WebContextExt, WebProcessTerminationReason as Reason, WebView, WebViewExt};
 
-use crate::sanitize::{error_page_html, escape_html, is_internal_page_uri, load_base_uri};
+use crate::sanitize::{
+    error_page_html, escape_html, is_internal_page_uri, load_base_uri, INTERSTITIAL_BASE_URI,
+};
 
 /// A second crash inside this window after an auto-reload stops the retries.
 const LOOP_WINDOW: Duration = Duration::from_secs(10);
@@ -56,17 +58,69 @@ pub(crate) fn on_terminated(
 
 const SCHEME_PREFIX: &str = "mmbrowser-tls://proceed/";
 
+/// A proceed token stops working after this long (10.14).
+const TOKEN_TTL: Duration = Duration::from_secs(300);
+
 struct Pending {
     host: String,
     uri: String,
+    /// `page_id` of the view that showed the interstitial; only that view may redeem it.
+    view: u64,
+    created: Instant,
     /// Some: 9.7 certificate exception. None: 9.9 allow plain http for the host.
     cert: Option<gio::TlsCertificate>,
 }
 
 thread_local! {
-    // token -> failed load. Tokens are 128 random bits embedded only in the error
-    // page HTML; other page content cannot read that DOM, so it cannot guess one.
+    // token -> failed load. Tokens are 128 random bits embedded only in the interstitial
+    // HTML, which is loaded with an opaque base (never the failing origin), single-use,
+    // bound to one view and short-lived.
     static PENDING: RefCell<HashMap<String, Pending>> = RefCell::new(HashMap::new());
+    // view page_id -> uri the interstitial stands in for (reload and lab use).
+    // shortcut: entries of closed views stay (one short string each) until overwritten.
+    static FAILED: RefCell<HashMap<u64, String>> = RefCell::new(HashMap::new());
+}
+
+/// Drops expired tokens, then removes and returns `token` only if `host` and `view` match.
+/// A mismatch leaves the token alone so a stray request cannot burn it.
+fn take_pending(
+    p: &mut HashMap<String, Pending>,
+    token: &str,
+    host: &str,
+    view: u64,
+    now: Instant,
+) -> Option<Pending> {
+    p.retain(|_, e| now.duration_since(e.created) <= TOKEN_TTL);
+    if p.get(token)
+        .is_some_and(|e| e.host == host && e.view == view)
+    {
+        p.remove(token)
+    } else {
+        None
+    }
+}
+
+/// Shows an interstitial with a non-web base URI so the failing site's origin has no access.
+pub(crate) fn show_interstitial(v: &WebView, html: &str, failing_uri: &str) {
+    FAILED.with(|f| f.borrow_mut().insert(v.page_id(), failing_uri.to_string()));
+    v.load_html(html, Some(INTERSTITIAL_BASE_URI));
+}
+
+/// The URI the interstitial currently shown in `v` stands in for.
+pub(crate) fn interstitial_target(v: &WebView) -> Option<String> {
+    if v.uri().is_none_or(|u| u != INTERSTITIAL_BASE_URI) {
+        return None;
+    }
+    FAILED.with(|f| f.borrow().get(&v.page_id()).cloned())
+}
+
+/// Lab only: makes every outstanding token look older than the TTL.
+pub(crate) fn lab_age_tokens() {
+    PENDING.with(|p| {
+        p.borrow_mut().values_mut().for_each(|e| {
+            e.created = e.created.checked_sub(TOKEN_TTL * 2).unwrap_or(e.created);
+        })
+    });
 }
 
 fn random_token() -> Option<String> {
@@ -88,6 +142,7 @@ pub(crate) fn host_of(uri: &str) -> Option<String> {
 /// Stores a single-use token for `host` and returns the `mmbrowser-tls://proceed/...` link.
 /// None when no random token could be made (no link is offered then).
 pub(crate) fn register_proceed(
+    view: &WebView,
     host: &str,
     uri: &str,
     cert: Option<gio::TlsCertificate>,
@@ -95,7 +150,21 @@ pub(crate) fn register_proceed(
     let t = random_token()?;
     let link = format!("{SCHEME_PREFIX}{t}/{host}");
     let (host, uri) = (host.to_string(), uri.to_string());
-    PENDING.with(|p| p.borrow_mut().insert(t, Pending { host, uri, cert }));
+    let (view, now) = (view.page_id(), Instant::now());
+    PENDING.with(|p| {
+        let mut p = p.borrow_mut();
+        p.retain(|_, e| now.duration_since(e.created) <= TOKEN_TTL);
+        p.insert(
+            t,
+            Pending {
+                host,
+                uri,
+                view,
+                created: now,
+                cert,
+            },
+        )
+    });
     Some(link)
 }
 
@@ -168,16 +237,16 @@ pub(crate) fn attach_tls(view: &WebView, alive: &Rc<std::cell::Cell<bool>>) {
             return true;
         }
         eprintln!("[tls] certificate error for {host}: {flags:?}");
-        let proceed = register_proceed(&host, uri, Some(cert.clone()));
+        let proceed = register_proceed(v, &host, uri, Some(cert.clone()));
         let page = tls_page_html(&host, &flag_texts(flags), proceed.as_deref());
-        v.load_html(&page, Some(uri));
+        show_interstitial(v, &page, uri);
         true
     });
 }
 
 /// Called from the navigation policy handler. True when `uri` is a proceed URL:
 /// the navigation must be ignored either way. The exception is granted only for
-/// a live token whose host matches, and is kept in memory by WebKit (not persisted).
+/// a live (unexpired, unused) token that this view issued and whose host matches, and is kept in memory by WebKit (not persisted).
 pub(crate) fn try_proceed(v: &WebView, uri: &str) -> bool {
     if !uri.starts_with(SCHEME_PREFIX) {
         return false;
@@ -186,18 +255,20 @@ pub(crate) fn try_proceed(v: &WebView, uri: &str) -> bool {
         return true;
     };
     let hit = PENDING.with(|p| {
-        let mut p = p.borrow_mut();
-        if p.get(token).is_some_and(|e| e.host == host) {
-            p.remove(token)
-        } else {
-            None
-        }
+        take_pending(
+            &mut p.borrow_mut(),
+            token,
+            &host,
+            v.page_id(),
+            Instant::now(),
+        )
     });
     match hit {
         Some(Pending {
             cert: Some(cert),
             host,
             uri,
+            ..
         }) => match v.web_context() {
             Some(ctx) => {
                 eprintln!("[tls] proceeding anyway for {host}");
@@ -210,6 +281,7 @@ pub(crate) fn try_proceed(v: &WebView, uri: &str) -> bool {
             cert: None,
             host,
             uri,
+            ..
         }) => {
             eprintln!("[https-only] allowing http for {host} this session");
             crate::https_only::allow_host(&host);
@@ -243,6 +315,41 @@ mod tests {
             Some(t0),
             t0 + Duration::from_secs(11)
         ));
+    }
+
+    fn pending(host: &str, view: u64, created: Instant) -> Pending {
+        Pending {
+            host: host.into(),
+            uri: "https://h/".into(),
+            view,
+            created,
+            cert: None,
+        }
+    }
+
+    #[test]
+    fn token_expiry_view_binding_and_single_use() {
+        let t0 = Instant::now();
+        let mut p = HashMap::new();
+        p.insert("t".to_string(), pending("h", 7, t0));
+        // wrong view or host: refused and the token survives
+        assert!(take_pending(&mut p, "t", "h", 8, t0).is_none());
+        assert!(take_pending(&mut p, "t", "other", 7, t0).is_none());
+        assert!(take_pending(&mut p, "nope", "h", 7, t0).is_none());
+        assert_eq!(p.len(), 1);
+        // still valid just inside the TTL, redeemable exactly once
+        let late = t0 + TOKEN_TTL;
+        assert!(take_pending(&mut p, "t", "h", 7, late).is_some());
+        assert!(take_pending(&mut p, "t", "h", 7, late).is_none());
+        // expired: refused and pruned
+        p.insert("u".to_string(), pending("h", 7, t0));
+        p.insert(
+            "v".to_string(),
+            pending("h", 7, t0 + Duration::from_secs(400)),
+        );
+        let now = t0 + TOKEN_TTL + Duration::from_secs(1);
+        assert!(take_pending(&mut p, "u", "h", 7, now).is_none());
+        assert_eq!(p.len(), 1);
     }
 
     #[test]

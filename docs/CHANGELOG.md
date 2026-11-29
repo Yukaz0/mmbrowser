@@ -1,5 +1,17 @@
 # CHANGELOG — mmbrowser
 
+## Phase 10.12 / 10.13 / 10.14 — Scheme guard, handoff gate, interstitial isolation
+
+- `scheme_guard.rs`: pages can only open http/https/about:blank in new tabs; intent `scheme=`
+  only http/https; main-frame backstop against page-started file:/data:/javascript: loads;
+  typed URLs unchanged. WebKit already blocked the top-level navigations itself.
+- mailto:/tel: need a user gesture, no `attach=`, one launch per 3 s per view.
+- TLS / HTTPS-only interstitials use base `about:blank#mmbrowser-interstitial`; proceed tokens
+  are single-use, 5 min TTL, bound to the view's `page_id`. Reload on an interstitial retries
+  the failing URL.
+- New `--lab-scheme-guard` (14 checks, launch stubbed); lab-tls and lab-https-only gained
+  opaque-base, wrong-view, expiry and fresh-token checks. Fixture `/scheme.html`.
+
 ## Phase 10.1 / 10.3 / 10.23 — Sandbox, PSON, secure defaults, memory limit
 
 - `web_ctx.rs`: one shared custom `WebContext` for every view, download, permission and

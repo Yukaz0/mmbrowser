@@ -209,6 +209,19 @@ async fn tls(v: WebView) {
         "has-token-link",
         href.starts_with("mmbrowser-tls://proceed/"),
     ));
+    // 10.14: the interstitial has an opaque base, not the failing origin, so same-origin
+    // script cannot read its DOM; the URL it stands in for is kept for reload.
+    c.push((
+        "opaque-base-uri",
+        v.uri()
+            .is_some_and(|u| u == crate::sanitize::INTERSTITIAL_BASE_URI)
+            && !js(&v, "location.origin").await.contains("127.0.0.1"),
+    ));
+    let failing = format!("https://127.0.0.1:{}/", srv.1);
+    c.push((
+        "reload-target-is-failing-uri",
+        crate::crash_tls::interstitial_target(&v).as_deref() == Some(failing.as_str()),
+    ));
     // Forged: unknown token, and a real token with another host.
     v.load_uri("mmbrowser-tls://proceed/00000000000000000000000000000000/127.0.0.1");
     ms(1000).await;
@@ -225,6 +238,33 @@ async fn tls(v: WebView) {
         v.title().is_some_and(|t| t == "mmb-tls-error"),
     ));
     c.push(("content-not-loaded", !body.contains("fixture root")));
+    // 10.14: a token only works in the view that showed it, and a refusal keeps it alive.
+    let other = crate::web_ctx::new_view();
+    let refused = crate::crash_tls::try_proceed(&other, &href);
+    ms(800).await;
+    c.push((
+        "wrong-view-ignored",
+        refused && other.uri().is_none_or(|u| !u.contains("127.0.0.1")),
+    ));
+    // 10.14: an expired token is ignored; a fresh interstitial gets a fresh token.
+    crate::crash_tls::lab_age_tokens();
+    v.load_uri(&href);
+    ms(1000).await;
+    c.push((
+        "expired-token-ignored",
+        v.title().is_some_and(|t| t == "mmb-tls-error"),
+    ));
+    v.load_uri("about:blank");
+    ms(500).await;
+    v.load_uri(&failing);
+    c.push((
+        "fresh-interstitial",
+        wait(|| v.title().is_some_and(|t| t == "mmb-tls-error")).await,
+    ));
+    ms(500).await;
+    let old = href;
+    let href = js(&v, "document.getElementById('proceed').href").await;
+    c.push(("fresh-token-differs", href != old && !href.is_empty()));
     // Same path as the button: a navigation to the link target hits the policy handler.
     v.load_uri(&href);
     c.push((

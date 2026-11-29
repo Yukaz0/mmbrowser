@@ -39,6 +39,8 @@ pub(crate) fn reload_tab(app: &Rc<BrowserApp>, id: i64) {
         .unwrap_or_default();
     if crate::sanitize::is_home_uri(&current) {
         crate::navigation::load_homepage(app, &view);
+    } else if let Some(failed) = crate::crash_tls::interstitial_target(&view) {
+        crate::https_only::load(app, &view, &failed);
     } else if !current.is_empty() {
         view.load_uri(&current);
     }

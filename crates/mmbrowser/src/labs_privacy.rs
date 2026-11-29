@@ -165,10 +165,39 @@ async fn https_only(app: Rc<BrowserApp>, v: WebView) {
         "has-token-link",
         href.starts_with("mmbrowser-tls://proceed/"),
     ));
+    // 10.14: opaque base URI, not the failing origin.
+    c.push((
+        "opaque-base-uri",
+        uri(&v) == crate::sanitize::INTERSTITIAL_BASE_URI
+            && !js(&v, "location.origin").await.contains("127.0.0.1"),
+    ));
     v.load_uri("mmbrowser-tls://proceed/00000000000000000000000000000000/127.0.0.1");
     ms(1000).await;
     c.push(("forged-token-ignored", title_is(&v, "mmb-https-only")));
     c.push(("content-not-loaded", !body.contains("Section 1")));
+    // 10.14: bound to the view that showed it; expires; a new interstitial gets a new token.
+    let other = crate::web_ctx::new_view();
+    let refused = crate::crash_tls::try_proceed(&other, &href);
+    ms(500).await;
+    c.push(("wrong-view-ignored", refused && other.uri().is_none()));
+    crate::crash_tls::lab_age_tokens();
+    v.load_uri(&href);
+    ms(1000).await;
+    c.push(("expired-token-ignored", title_is(&v, "mmb-https-only")));
+    v.load_uri("about:blank");
+    ms(300).await;
+    go("/long.html");
+    c.push((
+        "fresh-interstitial",
+        wait(|| {
+            title_is(&v, "mmb-https-only") && uri(&v) == crate::sanitize::INTERSTITIAL_BASE_URI
+        })
+        .await,
+    ));
+    ms(500).await;
+    let old = href;
+    let href = js(&v, "document.getElementById('proceed').href").await;
+    c.push(("fresh-token-differs", href != old && !href.is_empty()));
     v.load_uri(&href);
     c.push((
         "continue-loads-http",

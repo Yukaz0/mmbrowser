@@ -33,6 +33,7 @@ pub mod labs_print;
 pub mod labs_privacy;
 pub mod labs_race;
 pub mod labs_sandbox;
+pub mod labs_scheme;
 pub mod labs_settings;
 pub mod labs_single;
 pub mod labs_site;
@@ -53,6 +54,7 @@ pub mod reader;
 pub mod reload;
 pub mod sanitize;
 pub mod scheduler;
+pub mod scheme_guard;
 pub mod search;
 pub mod settings_ui;
 pub mod sidebar;
@@ -144,6 +146,7 @@ Options:
   --lab-tls             Run certificate error page + proceed-token test (spawns openssl and the fixture server)
   --lab-clear-data      Run clear-site-data acceptance test (spawns the fixture server)
   --lab-https-only      Run HTTPS-only upgrade + interstitial test (spawns the fixture server)
+  --lab-scheme-guard    Run page-initiated file:/data: block + mailto/tel handoff gate test (spawns the fixture server)
   --lab-site-zoom       Run per-site zoom acceptance test (spawns the fixture server)
   --lab-view-source     Run view-source acceptance test (spawns the fixture server)
   --lab-reader          Run reader-mode acceptance test (spawns the fixture server)
@@ -319,6 +322,9 @@ fn main() {
         || util::flag("--lab-dark")
     {
         labs_site::run(&app);
+    }
+    if util::flag("--lab-scheme-guard") {
+        labs_scheme::run(&app);
     }
     if util::flag("--lab-sandbox") || util::flag("--lab-memlimit") {
         labs_sandbox::run(&app);

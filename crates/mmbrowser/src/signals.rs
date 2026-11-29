@@ -191,17 +191,26 @@ pub fn wire_policy_decision(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
 
     let app_rc = Rc::clone(app);
     let v_clone = view.clone();
+    // Time of this view's last mailto:/tel: launch (10.13 rate limit).
+    let last_handoff = Rc::new(std::cell::Cell::new(None));
+    crate::scheme_guard::wire(view);
+    let last = Rc::clone(&last_handoff);
     view.connect_decide_policy(move |_, decision, decision_type| match decision_type {
         webkit2gtk::PolicyDecisionType::NewWindowAction => {
             if let Some(nd) = decision.downcast_ref::<webkit2gtk::NavigationPolicyDecision>() {
-                let uri = nd
-                    .navigation_action()
-                    .and_then(|a| a.request())
-                    .and_then(|r| r.uri());
-                if let Some(uri) = uri {
-                    let target = crate::sanitize::resolve_intent_url(uri.as_str())
-                        .unwrap_or_else(|| uri.to_string());
-                    app_rc.open_tab(&target);
+                if let Some(action) = nd.navigation_action() {
+                    let uri = action.request().and_then(|r| r.uri());
+                    if let Some(uri) = uri {
+                        if crate::scheme_guard::is_handoff(uri.as_str()) {
+                            crate::scheme_guard::handoff(
+                                &last,
+                                action.is_user_gesture(),
+                                uri.as_str(),
+                            );
+                        } else {
+                            crate::scheme_guard::open_from_page(&app_rc, uri.as_str());
+                        }
+                    }
                 }
             }
             decision.ignore();
@@ -221,10 +230,8 @@ pub fn wire_policy_decision(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
                             let is_ctrl = (action.modifiers()
                                 & gtk::gdk::ModifierType::CONTROL_MASK.bits())
                                 != 0;
-                            if is_middle || is_ctrl {
-                                let target = crate::sanitize::resolve_intent_url(uri_str)
-                                    .unwrap_or_else(|| uri_str.to_string());
-                                app_rc.open_tab(&target);
+                            if (is_middle || is_ctrl) && !crate::scheme_guard::is_handoff(uri_str) {
+                                crate::scheme_guard::open_from_page(&app_rc, uri_str);
                                 decision.ignore();
                                 return true;
                             }
@@ -233,12 +240,12 @@ pub fn wire_policy_decision(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
                                 decision.ignore();
                                 return true;
                             }
-                            if uri_str.starts_with("mailto:") || uri_str.starts_with("tel:") {
-                                gio::AppInfo::launch_default_for_uri(
+                            if crate::scheme_guard::is_handoff(uri_str) {
+                                crate::scheme_guard::handoff(
+                                    &last,
+                                    action.is_user_gesture(),
                                     uri_str,
-                                    None::<&gio::AppLaunchContext>,
-                                )
-                                .ok();
+                                );
                                 decision.ignore();
                                 return true;
                             }
@@ -255,9 +262,15 @@ pub fn wire_policy_decision(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
     view.connect_create(move |_, nav_action| {
         if let Some(req) = nav_action.request() {
             if let Some(uri) = req.uri() {
-                let target = crate::sanitize::resolve_intent_url(uri.as_str())
-                    .unwrap_or_else(|| uri.to_string());
-                app_rc2.open_tab(&target);
+                if crate::scheme_guard::is_handoff(uri.as_str()) {
+                    crate::scheme_guard::handoff(
+                        &last_handoff,
+                        nav_action.is_user_gesture(),
+                        uri.as_str(),
+                    );
+                } else {
+                    crate::scheme_guard::open_from_page(&app_rc2, uri.as_str());
+                }
             }
         }
         None
