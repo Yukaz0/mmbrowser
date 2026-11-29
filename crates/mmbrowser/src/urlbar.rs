@@ -19,7 +19,11 @@ pub fn refresh_url_completion(app: &BrowserApp) {
     let Ok(rows) = app.store.borrow().recent_history(50) else {
         return;
     };
+    let mut seen = std::collections::HashSet::new();
     for (url, title) in rows {
+        if !seen.insert(url.clone()) {
+            continue;
+        }
         let shown = match &title {
             Some(t) if !t.is_empty() => format!("{t} — {url}"),
             _ => url.clone(),

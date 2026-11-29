@@ -146,6 +146,12 @@ pub fn build_ui() -> UiWidgets {
     header_completion.set_minimum_key_length(1);
     header_completion.set_popup_completion(true);
     url_entry.set_completion(Some(&header_completion));
+    // History URLs can be 2000 chars (search redirects): one line per row, cut at the end.
+    for comp in [&url_completion, &header_completion] {
+        for cell in comp.cells() {
+            cell.set_property("ellipsize", gtk::pango::EllipsizeMode::End);
+        }
+    }
 
     let extras = BrowserExtras {
         btn_sidebar,
