@@ -1,5 +1,20 @@
 # CHANGELOG — mmbrowser
 
+## Phase 10.1 / 10.3 / 10.23 — Sandbox, PSON, secure defaults, memory limit
+
+- `web_ctx.rs`: one shared custom `WebContext` for every view, download, permission and
+  data call (replaces `WebContext::default()` reads). It reuses the default context's
+  `WebsiteDataManager`, so data/cache dirs are unchanged. Sandbox on (`MMB_NO_SANDBOX=1`
+  turns it off), PSON on, TLS errors `fail`, ITP on.
+- Settings: "Developer tools" (default off), "Block third-party cookies" (default on, live),
+  "Web page memory limit (MB)" (default clamp(MemTotal/8, 512, 2048), next start).
+- Memory pressure kill at the limit -> `ExceededMemoryLimit` -> 9.6 auto-reload.
+- HTTPS-only starts on for new profiles only (state.db created in that run).
+- Cookies now persist in `<data dir>/cookies.sqlite` (they were session-only before).
+- `<a ping>` blocked by a click-capture user script (the 2.54 setting does nothing).
+- Labs `--lab-sandbox` (12 checks), `--lab-memlimit` (4). Fixture server is now threaded and
+  has `/3p.html`, `/3p-set`, `/echo-cookie`.
+
 ## Phase 9.16 — Bookmark import/export
 
 - `bookmarks_io.rs`: Netscape bookmark HTML export/import via Import.../Export... buttons in the

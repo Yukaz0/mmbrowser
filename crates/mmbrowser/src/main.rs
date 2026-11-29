@@ -32,6 +32,7 @@ pub mod labs_perms;
 pub mod labs_print;
 pub mod labs_privacy;
 pub mod labs_race;
+pub mod labs_sandbox;
 pub mod labs_settings;
 pub mod labs_single;
 pub mod labs_site;
@@ -79,6 +80,7 @@ pub mod tabs;
 pub mod ui;
 pub mod urlbar;
 pub mod view_source;
+pub mod web_ctx;
 
 pub(crate) mod util {
     /// Read a CLI arg that has a value (`--key value`), or a default.
@@ -148,6 +150,8 @@ Options:
   --lab-dark            Run page dark-mode acceptance test (spawns the fixture server)
   --lab-bookmarks       Run bookmark import/export acceptance test (use temp XDG_* dirs)
   --lab-perms           Run site-permission prompt acceptance test (needs MMB_MOCK_CAPTURE=1)
+  --lab-sandbox         Run web-process sandbox, process-swap and secure-defaults test (spawns the fixture server)
+  --lab-memlimit        Run per-web-process memory kill test (128 MB limit; spawns the fixture server)
   -V, --version         Print version and exit
   -h, --help            Print this help message and exit"
     );
@@ -166,7 +170,7 @@ fn main() {
 
     if args.iter().any(|a| a == "--verify") {
         gtk::init().expect("gtk init");
-        let v = webkit2gtk::WebView::new();
+        let v = crate::web_ctx::new_view();
         let _ = v.uri();
         println!(
             "link-ok: gtk {}.{}.{} / webkit2gtk-4.1",
@@ -194,8 +198,9 @@ fn main() {
         std::env::set_var("GTK_USE_PORTAL", "1");
     }
     gtk::init().expect("gtk init");
+    web_ctx::boot();
     {
-        let v = webkit2gtk::WebView::new();
+        let v = crate::web_ctx::new_view();
         let _ = v.uri();
         eprintln!(
             "link-ok: gtk {}.{}.{} / webkit2gtk-4.1",
@@ -314,6 +319,9 @@ fn main() {
         || util::flag("--lab-dark")
     {
         labs_site::run(&app);
+    }
+    if util::flag("--lab-sandbox") || util::flag("--lab-memlimit") {
+        labs_sandbox::run(&app);
     }
     if util::flag("--lab-bookmarks") {
         labs_bookmarks::run(&app);

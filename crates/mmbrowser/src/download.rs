@@ -87,8 +87,7 @@ pub struct DownloadItem {
 
 pub(crate) fn connect_downloads(app: &Rc<BrowserApp>) {
     let me = Rc::clone(app);
-    let ctx =
-        webkit2gtk::WebContext::default().expect("WebKit always provides a default web context");
+    let ctx = crate::web_ctx::get();
     ctx.connect_download_started(move |_ctx, download| {
         let dir = me.download_dir.clone();
         let list = Rc::clone(&me.extras.downloads);
@@ -292,9 +291,7 @@ fn build_rows(list: &gtk::ListBox, items: &[DownloadItem]) -> Vec<(usize, gtk::L
 /// Retry = fresh download from the original URI; goes through the normal
 /// `download-started` wiring (new list entry). WebKitGTK cannot resume.
 pub(crate) fn retry_download(uri: &str) {
-    if let Some(ctx) = webkit2gtk::WebContext::default() {
-        let _ = ctx.download_uri(uri);
-    }
+    let _ = crate::web_ctx::get().download_uri(uri);
 }
 
 #[cfg(test)]

@@ -99,7 +99,7 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
         .unwrap_or((fallback_url, 0));
     let url = crate::sanitize::normalize_url_input(&raw_url, &crate::search::current_template(app));
 
-    let view = webkit2gtk::WebView::new();
+    let view = crate::web_ctx::new_view();
     let started_ms = now_ms();
     if let Some(mgr) = view.user_content_manager() {
         app.adblock.attach(&mgr);

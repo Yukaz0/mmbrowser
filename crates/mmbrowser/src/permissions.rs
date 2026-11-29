@@ -269,9 +269,7 @@ pub fn wire_bar(app: &Rc<BrowserApp>) {
 
 /// Feed stored notification decisions to WebKit whenever a web process starts.
 pub fn wire_context(app: &Rc<BrowserApp>) {
-    let Some(ctx) = webkit2gtk::WebContext::default() else {
-        return;
-    };
+    let ctx = crate::web_ctx::get();
     let me = Rc::clone(app);
     ctx.connect_initialize_notification_permissions(move |ctx| {
         let rows = me.store.borrow().perm_list().unwrap_or_default();

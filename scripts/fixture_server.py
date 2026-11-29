@@ -155,6 +155,24 @@ class FixtureHandler(http.server.BaseHTTPRequestHandler):
             self.send_content(LONG_HTML, "text/html; charset=utf-8")
         elif path == "/long2.html":
             self.send_content(LONG2_HTML, "text/html; charset=utf-8")
+        elif path == "/3p.html":
+            # Third-party cookie probe (10.3): the localhost image sets cookie tp=1.
+            self.send_content(
+                b"<title>3p</title><script>document.write('<img src=\"http://localhost:'"
+                b"+location.port+'/3p-set\">')</script>",
+                "text/html; charset=utf-8",
+            )
+        elif path == "/3p-set":
+            body = b"GIF89a\x01\x00\x01\x00\x00\x00\x00;"
+            self.send_response(200)
+            self.send_header("Set-Cookie", "tp=1; Path=/; Max-Age=3600")
+            self.send_header("Content-Type", "image/gif")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        elif path == "/echo-cookie":
+            c = self.headers.get("Cookie", "").encode()
+            self.send_content(b"<title>cookie[" + c + b"]</title>", "text/html; charset=utf-8")
         elif path == "/blocked.js":
             self.send_content(BLOCKED_JS, "application/javascript")
         elif path == "/perms.html":
@@ -211,7 +229,7 @@ class FixtureHandler(http.server.BaseHTTPRequestHandler):
 
 
 def run_server(port: int, tls=None):
-    server = http.server.HTTPServer(("127.0.0.1", port), FixtureHandler)
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", port), FixtureHandler)
     if tls:
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.load_cert_chain(*tls)

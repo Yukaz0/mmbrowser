@@ -65,7 +65,7 @@ pub(crate) fn spawn_fixture(tls: Option<(&str, &str)>) -> Option<Server> {
 }
 
 /// WebKitWebProcess pids that are descendants of this process.
-fn web_pids() -> Vec<u32> {
+pub(crate) fn web_pids() -> Vec<u32> {
     let me = std::process::id();
     let ppid = |p: u32| -> Option<u32> {
         let s = std::fs::read_to_string(format!("/proc/{p}/stat")).ok()?;

@@ -1,0 +1,162 @@
+// 10.1 / 10.3 / 10.23: the one shared WebContext every view, download and data call uses.
+// PSON and the memory-pressure settings are construct-only, so the default context cannot
+// carry them. The context reuses the default context's WebsiteDataManager object, which is
+// how the data dir (~/.local/share/mmbrowser) and cache dir (~/.cache/mmbrowser) stay
+// identical to the pre-10.1 profile by construction. Escape hatch: MMB_NO_SANDBOX=1.
+use std::cell::{Cell, OnceCell};
+
+use webkit2gtk::{
+    CookieAcceptPolicy, CookieManagerExt, CookiePersistentStorage, MemoryPressureSettings,
+    TLSErrorsPolicy, WebContext, WebContextExt, WebView, WebsiteDataManager, WebsiteDataManagerExt,
+};
+
+use crate::app::BrowserApp;
+
+pub(crate) const KEY_DEV: &str = "dev_tools";
+pub(crate) const KEY_3P: &str = "block_3p";
+pub(crate) const KEY_MEM: &str = "web_mem_mb";
+pub(crate) const MEM_RANGE: std::ops::RangeInclusive<u32> = 128..=16384;
+/// Used only by `--lab-memlimit`.
+const LAB_LIMIT_MB: u32 = 128;
+
+thread_local! {
+    static CTX: OnceCell<WebContext> = const { OnceCell::new() };
+    static DEV: Cell<bool> = const { Cell::new(false) };
+    static BLOCK_3P: Cell<bool> = const { Cell::new(true) };
+    // 0 = use the computed default.
+    static LIMIT_MB: Cell<u32> = const { Cell::new(0) };
+}
+
+/// Default per-web-process cap: MemTotal / 8, clamped to 512..2048 MB.
+pub(crate) fn default_limit_mb(mem_total_kb: u64) -> u32 {
+    (mem_total_kb / 1024 / 8).clamp(512, 2048) as u32
+}
+
+pub(crate) fn limit_mb() -> u32 {
+    match LIMIT_MB.get() {
+        0 => default_limit_mb(crate::procstat::mem_total_kb()),
+        n => n,
+    }
+}
+
+pub(crate) fn dev_tools() -> bool {
+    DEV.get()
+}
+
+pub(crate) fn block_3p() -> bool {
+    BLOCK_3P.get()
+}
+
+/// Reads the saved options before the context exists. A profile whose state.db is created
+/// in this run is new: HTTPS-only is switched on for it. Existing profiles keep whatever
+/// they have (a missing key stays off), so an upgrade never changes browsing behaviour.
+pub(crate) fn boot() {
+    let db = crate::ui::resolve_data_dir().join("state.db");
+    let fresh = !db.exists();
+    let Ok(mut s) = crate::store::Store::open(&db) else {
+        return;
+    };
+    if fresh {
+        s.kv_set(crate::https_only::KEY, "1").ok();
+    }
+    DEV.set(s.kv_get(KEY_DEV).as_deref() == Some("1"));
+    BLOCK_3P.set(s.kv_get(KEY_3P).as_deref() != Some("0"));
+    let saved = s
+        .kv_get(KEY_MEM)
+        .and_then(|v| v.trim().parse().ok())
+        .filter(|m| MEM_RANGE.contains(m))
+        .unwrap_or(0);
+    LIMIT_MB.set(if crate::util::flag("--lab-memlimit") {
+        LAB_LIMIT_MB
+    } else {
+        saved
+    });
+}
+
+fn apply_cookie_policy(mgr: &WebsiteDataManager) {
+    if let Some(cm) = mgr.cookie_manager() {
+        cm.set_accept_policy(if block_3p() {
+            CookieAcceptPolicy::NoThirdParty
+        } else {
+            CookieAcceptPolicy::Always
+        });
+    }
+}
+
+fn build() -> WebContext {
+    let mgr = WebContext::default()
+        .and_then(|c| c.website_data_manager())
+        .expect("WebKit always provides a default web context and data manager");
+    let mut mem = MemoryPressureSettings::new();
+    mem.set_memory_limit(limit_mb());
+    // Default kill threshold is 0 (never kill); 1.0 kills at the limit -> ExceededMemoryLimit.
+    mem.set_kill_threshold(1.0);
+    mem.set_poll_interval(5.0);
+    let ctx = WebContext::builder()
+        .website_data_manager(&mgr)
+        .process_swap_on_cross_site_navigation_enabled(true)
+        .memory_pressure_settings(&mem)
+        .build();
+    if std::env::var("MMB_NO_SANDBOX").as_deref() != Ok("1") {
+        ctx.set_sandbox_enabled(true);
+    }
+    mgr.set_tls_errors_policy(TLSErrorsPolicy::Fail);
+    mgr.set_itp_enabled(true);
+    // HEAD never persisted cookies (no cookie store in the profile): sessions died at exit.
+    if let Some(cm) = mgr.cookie_manager() {
+        let file = crate::ui::resolve_data_dir().join("cookies.sqlite");
+        cm.set_persistent_storage(&file.to_string_lossy(), CookiePersistentStorage::Sqlite);
+    }
+    apply_cookie_policy(&mgr);
+    ctx
+}
+
+pub(crate) fn get() -> WebContext {
+    CTX.with(|c| c.get_or_init(build).clone())
+}
+
+pub(crate) fn new_view() -> WebView {
+    let ctx = get();
+    // The policy is lost if it is set before the network process exists; set it per view.
+    if let Some(m) = ctx.website_data_manager() {
+        apply_cookie_policy(&m);
+    }
+    WebView::builder().web_context(&ctx).build()
+}
+
+fn save(app: &BrowserApp, key: &str, val: &str) {
+    app.store.borrow_mut().kv_set(key, val).ok();
+}
+
+pub(crate) fn set_dev_tools(app: &BrowserApp, on: bool) {
+    DEV.set(on);
+    save(app, KEY_DEV, if on { "1" } else { "0" });
+}
+
+pub(crate) fn set_block_3p(app: &BrowserApp, on: bool) {
+    BLOCK_3P.set(on);
+    save(app, KEY_3P, if on { "1" } else { "0" });
+    if let Some(m) = get().website_data_manager() {
+        apply_cookie_policy(&m);
+    }
+}
+
+/// Takes effect at the next start (the setting is construct-only).
+pub(crate) fn set_limit_mb(app: &BrowserApp, mb: u32) {
+    save(app, KEY_MEM, &mb.to_string());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::default_limit_mb;
+
+    #[test]
+    fn default_limit_is_an_eighth_of_ram_clamped() {
+        let gb = 1024 * 1024;
+        assert_eq!(default_limit_mb(0), 512);
+        assert_eq!(default_limit_mb(2 * gb), 512);
+        assert_eq!(default_limit_mb(8 * gb), 1024);
+        assert_eq!(default_limit_mb(16 * gb), 2048);
+        assert_eq!(default_limit_mb(64 * gb), 2048);
+    }
+}

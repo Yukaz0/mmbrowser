@@ -73,6 +73,31 @@ pub(crate) fn show_settings(app: &Rc<BrowserApp>) {
     let a = Rc::clone(app);
     dark.connect_toggled(move |c| crate::dark_mode::set_enabled(&a, c.is_active()));
     area.pack_start(&dark, false, false, 0);
+    let dev =
+        gtk::CheckButton::with_label("Developer tools (right-click Inspect; applies to new tabs)");
+    dev.set_active(crate::web_ctx::dev_tools());
+    let a = Rc::clone(app);
+    dev.connect_toggled(move |c| crate::web_ctx::set_dev_tools(&a, c.is_active()));
+    area.pack_start(&dev, false, false, 0);
+    let tp = gtk::CheckButton::with_label("Block third-party cookies");
+    tp.set_active(crate::web_ctx::block_3p());
+    let a = Rc::clone(app);
+    tp.connect_toggled(move |c| crate::web_ctx::set_block_3p(&a, c.is_active()));
+    area.pack_start(&tp, false, false, 0);
+    let mem_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    mem_row.pack_start(
+        &gtk::Label::new(Some("Web page memory limit (MB, applies at next start)")),
+        false,
+        false,
+        0,
+    );
+    let (lo, hi) = crate::web_ctx::MEM_RANGE.into_inner();
+    let mem = gtk::SpinButton::with_range(f64::from(lo), f64::from(hi), 64.0);
+    mem.set_value(f64::from(crate::web_ctx::limit_mb()));
+    let a = Rc::clone(app);
+    mem.connect_value_changed(move |m| crate::web_ctx::set_limit_mb(&a, m.value() as u32));
+    mem_row.pack_start(&mem, false, false, 0);
+    area.pack_start(&mem_row, false, false, 0);
     let zoom = gtk::Button::with_label("Zoom levels\u{2026}");
     let a = Rc::clone(app);
     zoom.connect_clicked(move |_| crate::site_zoom::show_dialog(&a));

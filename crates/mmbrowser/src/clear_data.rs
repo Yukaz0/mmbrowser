@@ -8,7 +8,7 @@ use std::time::Duration;
 use gtk::prelude::*;
 use std::rc::Rc;
 use webkit2gtk::{
-    glib, WebContext, WebContextExt, WebsiteData, WebsiteDataManager, WebsiteDataManagerExt,
+    glib, WebContextExt, WebsiteData, WebsiteDataManager, WebsiteDataManagerExt,
     WebsiteDataManagerExtManual, WebsiteDataTypes as T,
 };
 
@@ -65,7 +65,7 @@ impl Range {
 }
 
 pub(crate) fn manager() -> Option<WebsiteDataManager> {
-    WebContext::default()?.website_data_manager()
+    crate::web_ctx::get().website_data_manager()
 }
 
 /// Waits for a Send callback result; the manual `clear`/`remove` bindings have no future form.

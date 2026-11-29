@@ -554,10 +554,16 @@ proxy mode, clearly labelled "not Tor Browser". Every API below must be checked
 in the installed headers and added to VERIFIED-API.md before use.
 
 Security baseline:
-- [ ] 10.1 Web process sandbox + PSON: `WebContext::set_sandbox_enabled(true)` before
-      the first view (bubblewrap; check video, WebRTC, file upload, downloads,
-      printing, portal file chooser still work) and process-swap-on-navigation if
-      the 4.1 API exists. Lab: `/proc/<web pid>/status` shows the sandbox namespace.
+- [x] 10.1 Web process sandbox + PSON: one shared custom `WebContext` (`web_ctx.rs`,
+      built by `web_ctx::get()`, every view via `new_view()`) with
+      `set_sandbox_enabled(true)` before the first web process and
+      `process_swap_on_cross_site_navigation_enabled(true)`. It reuses the default
+      context's `WebsiteDataManager` object, so the data dir and cache dir are identical
+      to before. No `add_path_to_sandbox` was needed (file://, downloads and the lab
+      pages work). Escape hatch: `MMB_NO_SANDBOX=1`. `--lab-sandbox` (12 checks): web
+      process in its own mnt+user namespace, new web process on 127.0.0.1 -> localhost,
+      file:// loads, cookie + localStorage survive a restart. Not verified: portal
+      file chooser upload, real video sites.
 - [x] 10.2 Security audit of the codebase at 1bc3a82 (read-only). Fixes are
       10.12–10.19 below. Found OK: SQL (all values via `params!`), `escape_html` on
       error/TLS/HTTPS-only/view-source/reader pages, bookmark import bounds and scheme
@@ -565,10 +571,17 @@ Security baseline:
       sanitising against traversal, permission origin re-check, intent
       `browser_fallback_url` http(s) only. Not reviewed: adblock rule parsing,
       snapshot.rs, suspend.rs.
-- [ ] 10.3 Secure defaults: developer extras off unless a Settings toggle is on;
-      HTTPS-only default on for new profiles; third-party cookies blocked
-      (`CookieManager` accept policy NO_THIRD_PARTY); ITP on; hyperlink auditing
-      (`<a ping>`) off; DNS prefetch off; WebRTC off by default or no local IP leak.
+- [x] 10.3 Secure defaults: developer extras off unless Settings "Developer tools"
+      (kv `dev_tools`) is on; Settings "Block third-party cookies" (kv `block_3p`,
+      default on, applied live) = `NoThirdParty` else `Always`, plus ITP on; TLS errors
+      policy explicitly `fail` (9.7 cert page unchanged); DNS prefetch off; WebRTC stays
+      off (9.1 camera/mic use `media-stream`, unaffected); clipboard JS access off.
+      Hyperlink auditing: the 2.54 setter is a no-op (the ping still went out), so a
+      capture-phase user script strips `ping` from clicked links (lab checks it).
+      HTTPS-only rule: on only when `state.db` is created in this run (new profile);
+      existing profiles keep their stored value, a missing key stays off. Cookies are now
+      persisted in `cookies.sqlite` in the data dir (before, they died at exit). Lab
+      `--lab-sandbox` covers these.
 
 Privacy features:
 - [ ] 10.4 Private tabs/window: separate ephemeral `WebsiteDataManager`/`WebContext`;
@@ -649,6 +662,13 @@ Disk and process hygiene (owner 2026-11-29):
       its page id. Optional: install.sh desktop Exec via
       `systemd-run --user --scope --unit=mmbrowser` so `systemctl --user status`
       shows one memory total for the whole tree.
+
+- [x] 10.23 Per web process memory limit: `MemoryPressureSettings` on the shared
+      WebContext (`set_memory_limit`, `set_kill_threshold(1.0)` because the default 0 never
+      kills, poll 5 s). Default `clamp(MemTotal/8, 512, 2048)` MB (unit-tested), Settings
+      "Web page memory limit (MB)" (kv `web_mem_mb`, 128..16384, applied at next start).
+      A killed process reports `ExceededMemoryLimit` and takes the 9.6 auto-reload path.
+      `--lab-memlimit` (limit forced to 128 MB, page allocates until killed, reloaded).
 
 Organisation:
 - [ ] 10.11 Bookmark folders (store column + tree in the dialog); import keeps

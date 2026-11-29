@@ -75,7 +75,7 @@ pub fn open_url(app: &Rc<BrowserApp>, url: &str) {
     }
     let (app, url) = (Rc::clone(app), url.to_string());
     glib::MainContext::default().spawn_local(async move {
-        let v = WebView::new();
+        let v = crate::web_ctx::new_view();
         if let Some(s) = WebViewExt::settings(&v) {
             s.set_enable_javascript(false);
         }

@@ -282,3 +282,15 @@ Source: `/usr/share/gir-1.0/WebKit2-4.1.gir` and `~/.cargo/registry/src/*/webkit
 | Web extensions: `set_web_extensions_directory`, `set_web_extensions_initialization_user_data`, `send_message_to_all_extensions`; `webkit2gtk-web-extension-4.1.pc` and `webkit2/webkit-web-extension.h` installed | 10.22 process rename via a cdylib extension |
 | Settings: `set_enable_hyperlink_auditing`, `set_enable_dns_prefetching`, `set_enable_webgl`, `set_enable_webrtc`, `set_webrtc_udp_ports_range`, `set_enable_javascript`, `set_javascript_can_access_clipboard`, `set_enable_page_cache`, `set_enable_site_specific_quirks`, `set_user_agent`; `WebsitePolicies` autoplay `allow` / `allow_without_sound` / `deny` and per-site custom UA | 10.3, 10.9 |
 | No API for: disk cache size, `prefers-color-scheme`, DNS-over-HTTPS, canvas/font/audio fingerprint, JIT toggle (only the unverified `JSC_useJIT` env var), web process PID | do not plan features on these without a workaround |
+
+### Verified by running 10.1 / 10.3 / 10.23 (2026-11-29, `--lab-sandbox`, `--lab-memlimit`)
+
+| Fact | Consequence |
+|---|---|
+| `WebContext::builder().website_data_manager(&WebContext::default().website_data_manager())` keeps the same data/cache dirs (same object) | custom context without moving the profile |
+| `MemoryPressureSettings` default kill threshold is 0 = never kill; with `set_kill_threshold(1.0)` a page past `memory_limit` MB dies with `WebProcessTerminationReason::ExceededMemoryLimit` (poll 5 s) | 9.6 auto-reload path handles it |
+| `set_sandbox_enabled(true)` (bwrap, xdg-dbus-proxy installed): web process has its own mnt+user namespace; file://, downloads and fixture pages work without `add_path_to_sandbox` | no extra sandbox paths |
+| PSON on: 127.0.0.1 -> localhost brings a new web process pid | |
+| `CookieManager::accept_policy` getter reports `Always` after `set_accept_policy(NoThirdParty)`, but the policy works (3rd-party Set-Cookie not returned) | test behaviour, not the getter |
+| `SettingsExt::set_enable_hyperlink_auditing(false)` has no effect (getter stays true, `<a ping>` still fires; deprecated since 2.50) | strip `ping` with a user script |
+| Default `CookieManager` has no persistent store: cookies were session-only until `set_persistent_storage(path, Sqlite)` | persistence needs an explicit path (data dir `cookies.sqlite`) |

@@ -162,7 +162,22 @@ pub fn setup_web_view_settings(view: &webkit2gtk::WebView) {
         if std::env::var("MMB_MOCK_CAPTURE").as_deref() == Ok("1") {
             s.set_enable_mock_capture_devices(true);
         }
-        s.set_enable_developer_extras(true);
+        s.set_enable_developer_extras(crate::web_ctx::dev_tools());
+        // WebKitGTK 2.54 ignores this setter (deprecated since 2.50, the ping still goes out),
+        // so a capture-phase script also drops `ping` from the clicked link.
+        s.set_enable_hyperlink_auditing(false);
+        if let Some(mgr) = webkit2gtk::WebViewExt::user_content_manager(view) {
+            webkit2gtk::UserContentManagerExt::add_script(&mgr, &webkit2gtk::UserScript::new(
+                "document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[ping],area[ping]');if(a)a.removeAttribute('ping');},true);",
+                webkit2gtk::UserContentInjectedFrames::AllFrames,
+                webkit2gtk::UserScriptInjectionTime::Start,
+                &[],
+                &[],
+            ));
+        }
+        s.set_enable_dns_prefetching(false);
+        s.set_enable_webrtc(false);
+        s.set_javascript_can_access_clipboard(false);
         s.set_hardware_acceleration_policy(webkit2gtk::HardwareAccelerationPolicy::OnDemand);
         s.set_user_agent(Some(
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",

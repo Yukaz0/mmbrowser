@@ -44,7 +44,7 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
     let ws = app.sidebar.ws.state.current.get();
     app.store.borrow_mut().set_tab_workspace(id, ws).ok();
 
-    let view = webkit2gtk::WebView::new();
+    let view = crate::web_ctx::new_view();
     if let Some(mgr) = view.user_content_manager() {
         app.adblock.attach(&mgr);
     }
