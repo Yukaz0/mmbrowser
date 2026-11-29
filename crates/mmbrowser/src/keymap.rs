@@ -46,6 +46,8 @@ pub(crate) enum KeyAction {
     ViewSource,
     /// 9.14: toggle reader mode on the focused tab (Ctrl+Alt+R).
     Reader,
+    /// 10.22: open the Task Manager (Shift+Esc).
+    TaskManager,
 }
 
 pub(crate) const ZOOM_STEPS: [f64; 9] = [0.25, 0.33, 0.5, 0.67, 0.75, 1.0, 1.1, 1.25, 1.5];
@@ -163,7 +165,11 @@ pub(crate) fn map_key(keyval: u32, state: u32) -> Option<KeyAction> {
         return Some(KeyAction::ToggleDevTools);
     }
     if keyval == *kc::Escape {
-        return Some(KeyAction::HideUrlBar);
+        return Some(if m.contains(MT::SHIFT_MASK) {
+            KeyAction::TaskManager
+        } else {
+            KeyAction::HideUrlBar
+        });
     }
     None
 }
@@ -239,6 +245,14 @@ mod keymap_tests {
     #[test]
     fn escape_hides_url_bar_without_modifiers() {
         assert_eq!(map_key(*kc::Escape, 0), Some(KeyAction::HideUrlBar));
+    }
+
+    #[test]
+    fn shift_escape_opens_task_manager() {
+        assert_eq!(
+            map_key(*kc::Escape, MT::SHIFT_MASK.bits()),
+            Some(KeyAction::TaskManager)
+        );
     }
 
     #[test]

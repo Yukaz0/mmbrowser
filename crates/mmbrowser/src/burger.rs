@@ -243,6 +243,17 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
             a.handle_key_action(KeyAction::ShowSettings);
         },
     );
+    let a = Rc::clone(app);
+    add_item(
+        &vbox,
+        &popover,
+        Icon::Gear,
+        "Task Manager",
+        "Shift+Esc",
+        move || {
+            crate::task_manager::show(&a);
+        },
+    );
     let win = app.window.clone();
     add_item(
         &vbox,

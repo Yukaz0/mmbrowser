@@ -22,13 +22,13 @@ echo "=== 2. Cargo Build (release) ==="
 cargo build --manifest-path "$CRATE_DIR/Cargo.toml" --release
 
 echo "=== 3. Cargo Tests ==="
-cargo test --manifest-path "$CRATE_DIR/Cargo.toml" --all-targets
+cargo test --manifest-path "$CRATE_DIR/Cargo.toml" --workspace --all-targets
 
 echo "=== 4. Cargo Formatting Check ==="
-cargo fmt --manifest-path "$CRATE_DIR/Cargo.toml" --check
+cargo fmt --manifest-path "$CRATE_DIR/Cargo.toml" --all --check
 
 echo "=== 5. Cargo Clippy ==="
-cargo clippy --manifest-path "$CRATE_DIR/Cargo.toml" --all-targets --all-features -- -D warnings
+cargo clippy --manifest-path "$CRATE_DIR/Cargo.toml" --workspace --all-targets --all-features -- -D warnings
 
 echo "=== 6. Python Scripts Unittests ==="
 python3 -m unittest discover -s "$ROOT_DIR/scripts" -p "*test*.py"
@@ -50,5 +50,11 @@ echo "- Checking --tab-list"
 
 echo "- Checking --run-for 1"
 "$TARGET_BIN" --run-for 1 --tabs 1
+
+echo "- Checking the web extension library was built next to the binary (10.22)"
+test -f "$CRATE_DIR/target/debug/libmmb_webext.so"
+
+echo "- Checking clean shutdown leaves no WAL data behind (10.21)"
+test ! -s "$XDG_DATA_HOME/mmbrowser/state.db-wal"
 
 echo "=== ALL VERIFICATIONS PASSED CLEANLY ==="

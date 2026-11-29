@@ -558,6 +558,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "mmb-webext"
+version = "0.1.0"
+
+[[package]]
 name = "mmbrowser"
 version = "0.1.0"
 dependencies = [

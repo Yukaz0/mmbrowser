@@ -1,5 +1,20 @@
 # CHANGELOG — mmbrowser
 
+## Phase 10.20 / 10.21 / 10.22 — Cache cap, WAL checkpoint, mmb-web processes, Task Manager
+
+- `cache_cap.rs`: at startup the WebKit disk cache (`$XDG_CACHE_HOME/mmbrowser/WebKitCache`) is
+  measured with std::fs and cleared through the data manager when over the limit (default
+  200 MB, Settings "Disk cache limit (MB)", kv `disk_cache_mb`, next start).
+- `Store::checkpoint` (`PRAGMA wal_checkpoint(TRUNCATE)`) runs when the main loop ends.
+  Closing the window now quits the loop (it did not before).
+- New workspace crate `crates/mmb-webext`: a web extension that renames each web process to
+  `mmb-web`. `crates/mmbrowser` is the workspace root, so `target/` stays where it was.
+  `install.sh` installs it to `<prefix>/lib/mmbrowser/webext/`, `uninstall.sh` removes it.
+- Task Manager (Shift+Esc, burger menu): UI, network and web processes with PID, PSS, RSS and
+  total PSS, refreshed every 2 s. Shift+Esc no longer behaves like Esc.
+- `verify.sh` builds, tests, formats and lints the whole workspace and checks the WAL is empty
+  after a clean run. Labs `--lab-cache-cap` (5 checks), `--lab-procnames` (7).
+
 ## Phase 10.12 / 10.13 / 10.14 — Scheme guard, handoff gate, interstitial isolation
 
 - `scheme_guard.rs`: pages can only open http/https/about:blank in new tabs; intent `scheme=`

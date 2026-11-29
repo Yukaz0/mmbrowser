@@ -91,6 +91,7 @@ pub fn show_cheatsheet(parent: &gtk::Window) {
         ("Alt+P", "Pin tab (keep alive)"),
         ("F11", "Toggle fullscreen"),
         ("F12 / Ctrl+Shift+I", "Developer Tools"),
+        ("Shift+Esc", "Task Manager"),
         ("Alt+M", "Menu"),
     ];
     for (i, (key, action)) in shortcuts.iter().enumerate() {

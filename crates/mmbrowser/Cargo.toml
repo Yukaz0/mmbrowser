@@ -5,6 +5,12 @@ edition = "2021"
 description = "Minimal-memory browser: tabs you are not reading cost zero RAM"
 license = "MIT"
 
+# 10.22: mmbrowser is the workspace root so target/ and Cargo.lock stay where the scripts expect
+# them. default-members makes a plain `cargo build --manifest-path` build the web extension too.
+[workspace]
+members = ["../mmb-webext"]
+default-members = [".", "../mmb-webext"]
+
 [dependencies]
 gtk = { version = "0.18", features = ["v3_24"] }
 webkit2gtk = { version = "2.0", features = ["v2_40"] }

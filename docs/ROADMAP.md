@@ -666,24 +666,29 @@ Audit fixes (10.2), most severe first:
       cookie/ITP/TLS-error-policy defaults need a runtime check, set them explicitly.
 
 Disk and process hygiene (owner 2026-11-29):
-- [ ] 10.20 Disk cache cap: measured 612 MB in `~/.cache/mmbrowser/WebKitCache`.
-      Settings "Cache size limit" (default 200 MB). Check the 4.1 headers for a disk
-      cache size API first; if none, prune the WebKitCache dir at startup (before the
-      network process starts) when it is over the limit, and/or pick a smaller
-      `CacheModel`. Lab: fill a temp cache over the cap, restart, assert under cap.
-- [ ] 10.21 SQLite WAL checkpoint: `state.db-wal` measured 4 MB vs 44 KB db. Run
-      `PRAGMA wal_checkpoint(TRUNCATE)` on clean shutdown (and maybe on idle).
-- [ ] 10.22 Recognisable web processes: btop/ps show many `WebKitWebProces`
-      (children of mmbrowser, comm = binary name). Load a tiny WebKit web extension
-      (`WebContext::set_web_extensions_directory`, cdylib in the workspace) that calls
-      `prctl(PR_SET_NAME, "mmb-web")` so btop shows `mmb-web`; the network process
-      stays `WebKitNetworkProcess` (no extension runs there). Must keep working with
-      the 10.1 sandbox. Plus an in-app "Task Manager" (burger): list the UI, network
-      and each web process (children via `/proc/*/stat` ppid) with PSS/RSS and a
-      total, reusing procstat.rs; per-tab mapping only if the extension can report
-      its page id. Optional: install.sh desktop Exec via
-      `systemd-run --user --scope --unit=mmbrowser` so `systemctl --user status`
-      shows one memory total for the whole tree.
+- [x] 10.20 Disk cache cap: measured 612 MB in `~/.cache/mmbrowser/WebKitCache`.
+      No size API exists in 4.1, so `cache_cap.rs` prunes at startup: if the dir
+      (`$XDG_CACHE_HOME/mmbrowser/WebKitCache`, measured with std::fs) is over the limit it
+      calls `website_data_manager.clear(DISK_CACHE)`. Settings "Disk cache limit (MB)"
+      (kv `disk_cache_mb`, 16..10240, default 200, takes effect at next start). Unit tests for
+      size and the strict over-limit decision. `--lab-cache-cap` (1 MB lab limit, 3 MB
+      pre-filled cache, child launch): cleared to 8 bytes (the salt file) and a page loads.
+- [x] 10.21 SQLite WAL checkpoint: `state.db-wal` measured 4 MB vs 44 KB db.
+      `Store::checkpoint` runs `PRAGMA wal_checkpoint(TRUNCATE)` after the main loop ends
+      (`BrowserApp::run`, which now also quits the loop when the window is destroyed; before,
+      closing the window left the process running). Unit test: WAL > 0 before, 0 after.
+      `verify.sh` asserts `state.db-wal` is empty after `--run-for 1`. Not done: idle checkpoint.
+- [x] 10.22 Recognisable web processes: (a) `crates/mmb-webext` (cdylib, no deps) exports
+      `webkit_web_extension_initialize` and calls `prctl(PR_SET_NAME, "mmb-web")`;
+      `web_ctx::build` points `set_web_extensions_directory` at it (MMB_WEBEXT_DIR, next to
+      the exe for dev builds, `<exe>/../lib/mmbrowser/webext` for `install.sh`). Works with the
+      sandbox; a missing library only logs and keeps `WebKitWebProces`. The network process
+      stays `WebKitNetworkProcess`. (b) Task Manager: Shift+Esc or burger menu, lists UI,
+      network and web processes with PID, PSS and RSS in MB plus total PSS, refresh every 2 s
+      (`task_manager.rs`, data in `procstat::task_rows`). No per-tab column (no pid API).
+      `--lab-procnames`. Shift+Esc used to be HideUrlBar (same as Esc).
+  - [ ] (c) Optional `systemd-run --user --scope --unit=mmbrowser` desktop Exec: not done
+        (changes how the app is launched; needs a decision on single-instance and cgroup limits).
 
 - [x] 10.23 Per web process memory limit: `MemoryPressureSettings` on the shared
       WebContext (`set_memory_limit`, `set_kill_threshold(1.0)` because the default 0 never

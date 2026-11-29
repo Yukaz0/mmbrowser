@@ -38,12 +38,15 @@ BIN="$PREFIX/bin/mmbrowser"
 ICON="$PREFIX/share/icons/hicolor/scalable/apps/mmbrowser.svg"
 DESKTOP="$PREFIX/share/applications/mmbrowser.desktop"
 
-for f in "$BIN" "$ICON" "$DESKTOP"; do
+WEBEXT="$PREFIX/lib/mmbrowser/webext/libmmb_webext.so"
+
+for f in "$BIN" "$ICON" "$DESKTOP" "$WEBEXT"; do
   if [ -e "$f" ]; then
     rm -f "$f"
     echo "removed $f"
   fi
 done
+rmdir "$PREFIX/lib/mmbrowser/webext" "$PREFIX/lib/mmbrowser" 2>/dev/null || true
 
 if command -v update-desktop-database >/dev/null 2>&1; then
   update-desktop-database "$PREFIX/share/applications" >/dev/null 2>&1 || true

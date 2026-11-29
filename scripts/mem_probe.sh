@@ -2,11 +2,11 @@
 # mem_probe.sh — total RSS and PSS (KB) of a browser's UI + web processes.
 # Usage:
 #   mem_probe.sh --root-pid <pid>
-#   mem_probe.sh [pattern]   (default: mmbrowser|WebKitWebProces|WebKitNetworkPr)
+#   mem_probe.sh [pattern]   (default: mmbrowser|mmb-web|WebKitWebProces|WebKitNetworkPr)
 set -euo pipefail
 
 ROOT_PID=""
-PAT="mmbrowser|WebKitWebProces|WebKitNetworkPr"
+PAT="mmbrowser|mmb-web|WebKitWebProces|WebKitNetworkPr"
 
 if [ "${1:-}" = "--root-pid" ]; then
   ROOT_PID="${2:-}"

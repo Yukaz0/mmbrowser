@@ -215,7 +215,13 @@ impl BrowserApp {
         self.window.show_all();
         let armed = Rc::clone(&self.resume_armed);
         glib::idle_add_local_once(move || armed.set(true));
+        // Nothing quit the main loop when the window was closed: do it, so shutdown is clean.
+        self.window.connect_destroy(|_| gtk::main_quit());
         gtk::main();
+        // 10.21: clean shutdown (window closed, --run-for, labs): truncate the WAL.
+        if let Err(e) = self.store.borrow().checkpoint() {
+            eprintln!("[store] wal checkpoint failed: {e}");
+        }
     }
 }
 

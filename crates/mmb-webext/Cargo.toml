@@ -1,0 +1,13 @@
+[package]
+name = "mmb-webext"
+version = "0.1.0"
+edition = "2021"
+description = "WebKit web extension: renames each web process to mmb-web (10.22)"
+license = "MIT"
+# The workspace root is the mmbrowser package (its target dir stays crates/mmbrowser/target).
+workspace = "../mmbrowser"
+
+[lib]
+crate-type = ["cdylib"]
+
+# No dependencies on purpose: prctl is declared by hand, WebKit only needs the C symbol.

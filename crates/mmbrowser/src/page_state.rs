@@ -269,6 +269,7 @@ pub(crate) fn handle_key_action(app: &Rc<BrowserApp>, action: KeyAction) -> bool
         KeyAction::SearchTabs => crate::tab_search::show(app),
         KeyAction::ViewSource => crate::view_source::open(app),
         KeyAction::Reader => crate::reader::toggle(app),
+        KeyAction::TaskManager => crate::task_manager::show(app),
         KeyAction::ToggleDevTools => {
             if let Some(insp) = active_view(app).and_then(|v| v.inspector()) {
                 insp.show();

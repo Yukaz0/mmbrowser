@@ -98,6 +98,20 @@ pub(crate) fn show_settings(app: &Rc<BrowserApp>) {
     mem.connect_value_changed(move |m| crate::web_ctx::set_limit_mb(&a, m.value() as u32));
     mem_row.pack_start(&mem, false, false, 0);
     area.pack_start(&mem_row, false, false, 0);
+    let cache_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    cache_row.pack_start(
+        &gtk::Label::new(Some("Disk cache limit (MB, pruned at next start)")),
+        false,
+        false,
+        0,
+    );
+    let (lo, hi) = crate::cache_cap::RANGE.into_inner();
+    let cache = gtk::SpinButton::with_range(f64::from(lo), f64::from(hi), 50.0);
+    cache.set_value(f64::from(crate::cache_cap::limit_mb()));
+    let a = Rc::clone(app);
+    cache.connect_value_changed(move |c| crate::cache_cap::set_limit_mb(&a, c.value() as u32));
+    cache_row.pack_start(&cache, false, false, 0);
+    area.pack_start(&cache_row, false, false, 0);
     let zoom = gtk::Button::with_label("Zoom levels\u{2026}");
     let a = Rc::clone(app);
     zoom.connect_clicked(move |_| crate::site_zoom::show_dialog(&a));

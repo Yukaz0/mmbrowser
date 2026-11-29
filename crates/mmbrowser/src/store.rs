@@ -131,6 +131,14 @@ impl Store {
         Self::init(Connection::open_in_memory()?)
     }
 
+    /// 10.21: fold the WAL into the db and truncate it to 0 bytes. Run on clean shutdown so
+    /// state.db-wal does not sit at MBs next to a tiny db.
+    pub fn checkpoint(&self) -> Result<(), StoreError> {
+        self.conn
+            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
+        Ok(())
+    }
+
     fn init(conn: Connection) -> Result<Self, StoreError> {
         // busy_timeout: scheduler tick and UI writes may collide on WAL
         // checkpoint moments. 5s matches "never lose a tab row" priority.
@@ -495,6 +503,24 @@ mod tests {
         assert!(!row.live);
         assert_eq!(row.scroll_y, 55);
         drop(row);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn checkpoint_truncates_the_wal() {
+        let dir = std::env::temp_dir().join(format!("mmb-wal-test-{}", std::process::id()));
+        let wal = dir.join("state.db-wal");
+        let mut s = Store::open(&dir.join("state.db")).unwrap();
+        for i in 0..50 {
+            s.insert(&format!("https://wal.test/{i}"), i).unwrap();
+        }
+        let before = std::fs::metadata(&wal).map(|m| m.len()).unwrap_or(0);
+        assert!(before > 0, "writes must land in the WAL first");
+        s.checkpoint().unwrap();
+        let after = std::fs::metadata(&wal).map(|m| m.len()).unwrap_or(0);
+        assert_eq!(after, 0, "WAL was {before} bytes before the checkpoint");
+        assert_eq!(s.all().unwrap().len(), 50);
+        drop(s);
         std::fs::remove_dir_all(&dir).ok();
     }
 

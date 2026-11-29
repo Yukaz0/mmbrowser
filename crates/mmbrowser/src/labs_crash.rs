@@ -82,7 +82,7 @@ pub(crate) fn web_pids() -> Vec<u32> {
             continue;
         };
         let comm = std::fs::read_to_string(format!("/proc/{pid}/comm")).unwrap_or_default();
-        if !comm.starts_with("WebKitWebProces") {
+        if !crate::procstat::is_web_comm(&comm) {
             continue;
         }
         let mut cur = pid;

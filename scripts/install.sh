@@ -10,6 +10,7 @@
 #
 # What it writes:
 #   <prefix>/bin/mmbrowser
+#   <prefix>/lib/mmbrowser/webext/libmmb_webext.so
 #   <prefix>/share/icons/hicolor/scalable/apps/mmbrowser.svg
 #   <prefix>/share/applications/mmbrowser.desktop
 #
@@ -67,6 +68,14 @@ fi
 
 echo "[2/5] installing binary -> $BIN_DIR/mmbrowser"
 install -Dm755 "$BIN_SRC" "$BIN_DIR/mmbrowser"
+# 10.22: the web extension that names web processes mmb-web. The browser looks for it in
+# <exe dir>/../lib/mmbrowser/webext; without it everything works, processes keep WebKit's name.
+WEBEXT_SRC="$CRATE_DIR/target/release/libmmb_webext.so"
+if [ -f "$WEBEXT_SRC" ]; then
+  install -Dm755 "$WEBEXT_SRC" "$PREFIX/lib/mmbrowser/webext/libmmb_webext.so"
+else
+  echo "install: $WEBEXT_SRC missing; web processes keep WebKit's name" >&2
+fi
 
 echo "[3/5] installing icon -> $ICON_DIR/mmbrowser.svg"
 install -Dm644 "$ROOT_DIR/packaging/mmbrowser.svg" "$ICON_DIR/mmbrowser.svg"

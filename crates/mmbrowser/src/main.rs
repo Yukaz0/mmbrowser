@@ -10,6 +10,7 @@ pub mod app;
 pub mod bookmarks_io;
 pub mod builder;
 pub mod burger;
+pub mod cache_cap;
 pub mod capture;
 pub mod clear_data;
 pub mod config;
@@ -27,6 +28,7 @@ pub mod labs_bookmarks;
 pub mod labs_cap;
 pub mod labs_crash;
 pub mod labs_downloads;
+pub mod labs_hygiene;
 pub mod labs_idle;
 pub mod labs_perms;
 pub mod labs_print;
@@ -79,6 +81,7 @@ pub mod suspend;
 pub mod tab_order;
 pub mod tab_search;
 pub mod tabs;
+pub mod task_manager;
 pub mod ui;
 pub mod urlbar;
 pub mod view_source;
@@ -155,6 +158,8 @@ Options:
   --lab-perms           Run site-permission prompt acceptance test (needs MMB_MOCK_CAPTURE=1)
   --lab-sandbox         Run web-process sandbox, process-swap and secure-defaults test (spawns the fixture server)
   --lab-memlimit        Run per-web-process memory kill test (128 MB limit; spawns the fixture server)
+  --lab-cache-cap       Run the disk cache cap test (pre-filled cache, 1 MB lab limit; spawns the fixture server)
+  --lab-procnames       Run the web process naming + Task Manager data test (spawns the fixture server)
   -V, --version         Print version and exit
   -h, --help            Print this help message and exit"
     );
@@ -329,6 +334,9 @@ fn main() {
     if util::flag("--lab-sandbox") || util::flag("--lab-memlimit") {
         labs_sandbox::run(&app);
     }
+    if util::flag("--lab-cache-cap") || util::flag("--lab-procnames") {
+        labs_hygiene::run(&app);
+    }
     if util::flag("--lab-bookmarks") {
         labs_bookmarks::run(&app);
     }
@@ -345,6 +353,10 @@ fn main() {
         cfg.suspend_after_ms,
         cfg.max_live,
     );
+    // 10.20: trim an over-limit disk cache once the main loop runs.
+    glib::MainContext::default().spawn_local(async {
+        cache_cap::prune_at_startup().await;
+    });
     app.run();
     if owns_socket {
         single_instance::cleanup();

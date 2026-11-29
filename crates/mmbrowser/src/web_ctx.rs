@@ -59,6 +59,7 @@ pub(crate) fn boot() {
     if fresh {
         s.kv_set(crate::https_only::KEY, "1").ok();
     }
+    crate::cache_cap::load(&s);
     DEV.set(s.kv_get(KEY_DEV).as_deref() == Some("1"));
     BLOCK_3P.set(s.kv_get(KEY_3P).as_deref() != Some("0"));
     let saved = s
@@ -80,6 +81,48 @@ fn apply_cookie_policy(mgr: &WebsiteDataManager) {
         } else {
             CookieAcceptPolicy::Always
         });
+    }
+}
+
+/// File name cargo gives the mmb-webext cdylib (10.22).
+const WEBEXT_LIB: &str = "libmmb_webext.so";
+
+/// First directory in `candidates` that holds the web extension library.
+fn pick_webext_dir(candidates: &[std::path::PathBuf]) -> Option<std::path::PathBuf> {
+    candidates
+        .iter()
+        .find(|d| d.join(WEBEXT_LIB).is_file())
+        .cloned()
+}
+
+/// Where the web extension lives: MMB_WEBEXT_DIR, next to the executable (dev builds: the
+/// cargo target dir), then `<exe>/../lib/mmbrowser/webext` (scripts/install.sh).
+fn webext_dir() -> Option<std::path::PathBuf> {
+    let mut c = Vec::new();
+    if let Some(d) = std::env::var_os("MMB_WEBEXT_DIR") {
+        c.push(std::path::PathBuf::from(d));
+    }
+    if let Some(dir) = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(|p| p.to_path_buf()))
+    {
+        c.push(dir.join("../lib/mmbrowser/webext"));
+        c.push(dir);
+    }
+    pick_webext_dir(&c).and_then(|d| d.canonicalize().ok())
+}
+
+/// 10.22: point the context at the extension that renames web processes to `mmb-web`. A missing
+/// extension only costs the nicer name: processes stay `WebKitWebProces` and everything works.
+fn setup_web_extension(ctx: &WebContext) {
+    match webext_dir() {
+        Some(d) => {
+            let s = d.to_string_lossy();
+            // The sandbox may not expose the directory to the web process otherwise.
+            ctx.add_path_to_sandbox(&*s, true);
+            ctx.set_web_extensions_directory(&s);
+        }
+        None => eprintln!("[webext] {WEBEXT_LIB} not found; web processes keep WebKit's name"),
     }
 }
 
@@ -108,6 +151,7 @@ fn build() -> WebContext {
         cm.set_persistent_storage(&file.to_string_lossy(), CookiePersistentStorage::Sqlite);
     }
     apply_cookie_policy(&mgr);
+    setup_web_extension(&ctx);
     ctx
 }
 

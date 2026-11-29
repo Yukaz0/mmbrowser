@@ -294,3 +294,16 @@ Source: `/usr/share/gir-1.0/WebKit2-4.1.gir` and `~/.cargo/registry/src/*/webkit
 | `CookieManager::accept_policy` getter reports `Always` after `set_accept_policy(NoThirdParty)`, but the policy works (3rd-party Set-Cookie not returned) | test behaviour, not the getter |
 | `SettingsExt::set_enable_hyperlink_auditing(false)` has no effect (getter stays true, `<a ping>` still fires; deprecated since 2.50) | strip `ping` with a user script |
 | Default `CookieManager` has no persistent store: cookies were session-only until `set_persistent_storage(path, Sqlite)` | persistence needs an explicit path (data dir `cookies.sqlite`) |
+
+### Verified by running 10.20 / 10.21 / 10.22 (2026-11-29, `--lab-cache-cap`, `--lab-procnames`)
+
+| Fact | Consequence |
+|---|---|
+| Cache dir is `$XDG_CACHE_HOME/mmbrowser/WebKitCache/Version 17/{salt,Blobs/<40 uppercase hex>}` (`~/.cache/mmbrowser/WebKitCache` for the real profile). `WebsiteDataManager::disk_cache_directory()` (deprecated since 2.40) returns None for the default manager | derive the path from `dirs::cache_dir()` when the property is unset |
+| `clear(DISK_CACHE, 0)` removes every blob in `Blobs/` and keeps only `salt` (8 bytes): 3 MB pre-filled -> 8 bytes, a page still loads afterwards | prune = one clear call, no file deletion by hand |
+| Blobs whose name is not 40 uppercase hex digits are deleted by WebKit itself at startup (lowercase names vanished with no prune) | a lab pre-fill must use WebKit-style names or it proves nothing |
+| A cdylib exporting `webkit_web_extension_initialize(void*)` found in `set_web_extensions_directory(dir)` is loaded into each web process; `prctl(PR_SET_NAME, "mmb-web")` there changes `/proc/<pid>/comm` and `ps -o comm` to `mmb-web` | recognisable processes without a libc crate (`prctl` declared by hand) |
+| Under `set_sandbox_enabled(true)` the extension loaded with `add_path_to_sandbox(dir, true)` set (tested only with it): `bwrap > bwrap > mmb-web`, so web processes are grandchildren of the UI process | find web processes by walking ppid up to the UI pid, not by direct children |
+| The network process keeps `WebKitNetworkPr` (no extension runs there); comm is cut at 15 chars | match by prefix |
+| `/proc/<pid>/smaps_rollup` Pss is readable for sandboxed web processes (PSS > 0 in the lab) | Task Manager PSS works with the sandbox |
+| `PRAGMA wal_checkpoint(TRUNCATE)` through `query_row` (it returns one row) empties `state.db-wal` to 0 bytes | unit test + `verify.sh` check |
