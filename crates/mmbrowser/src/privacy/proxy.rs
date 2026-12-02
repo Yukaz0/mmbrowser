@@ -14,6 +14,7 @@ use crate::store::Store;
 pub(crate) const KEY_MODE: &str = "proxy_mode";
 pub(crate) const KEY_CUSTOM: &str = "proxy_custom";
 pub(crate) const TOR_PROXY_URI: &str = "socks5://127.0.0.1:9050";
+pub(crate) const FAIL_CLOSED_URI: &str = "socks5://127.0.0.1:0";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ProxyMode {
@@ -104,6 +105,14 @@ pub(crate) fn boot(s: &Store) {
     CUSTOM.with(|slot| *slot.borrow_mut() = c);
 }
 
+pub(crate) fn effective_custom_uri(saved: &str) -> &str {
+    if saved.is_empty() {
+        FAIL_CLOSED_URI
+    } else {
+        saved
+    }
+}
+
 pub(crate) fn apply_to_manager(mgr: &WebsiteDataManager) {
     match MODE.get() {
         ProxyMode::System => mgr.set_network_proxy_settings(NetworkProxyMode::Default, None),
@@ -114,12 +123,14 @@ pub(crate) fn apply_to_manager(mgr: &WebsiteDataManager) {
         }
         ProxyMode::Custom => {
             let uri = custom_uri();
+            let target = effective_custom_uri(&uri);
             if uri.is_empty() {
-                mgr.set_network_proxy_settings(NetworkProxyMode::Default, None);
-            } else {
-                let mut ps = NetworkProxySettings::new(Some(&uri), &[]);
-                mgr.set_network_proxy_settings(NetworkProxyMode::Custom, Some(&mut ps));
+                eprintln!(
+                    "[proxy] custom proxy URI missing or invalid; failing closed via {target}"
+                );
             }
+            let mut ps = NetworkProxySettings::new(Some(target), &[]);
+            mgr.set_network_proxy_settings(NetworkProxyMode::Custom, Some(&mut ps));
         }
     }
 }
@@ -171,5 +182,10 @@ mod tests {
         assert!(normalize_proxy_uri("ftp://127.0.0.1:21").is_err());
         assert!(normalize_proxy_uri("socks5://").is_err());
         assert!(normalize_proxy_uri("socks5://a.test\n").is_err());
+        assert_eq!(effective_custom_uri(""), FAIL_CLOSED_URI);
+        assert_eq!(
+            effective_custom_uri("socks5://127.0.0.1:1080"),
+            "socks5://127.0.0.1:1080"
+        );
     }
 }

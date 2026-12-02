@@ -60,6 +60,18 @@ fn render_uses_configured_search_engine() {
     assert!(custom.contains("placeholder=\"Search example.com...\""));
     let path_tmpl = render(&[], 0, 0, 0, 0, "kagi.com", "https://kagi.com/search/%s");
     assert!(path_tmpl.contains("data-tmpl=\"https://kagi.com/search/%s\""));
+    let encoded = render(
+        &[],
+        0,
+        0,
+        0,
+        0,
+        "DuckDuckGo",
+        "https://duckduckgo.com/?t=h%5F&ia=web+search&q=%s",
+    );
+    assert!(encoded.contains("<input type=hidden name=\"t\" value=\"h_\">"));
+    assert!(encoded.contains("<input type=hidden name=\"ia\" value=\"web search\">"));
+    assert!(!encoded.contains("h%5F"));
 }
 
 #[test]

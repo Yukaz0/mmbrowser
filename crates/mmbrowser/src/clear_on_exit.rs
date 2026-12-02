@@ -84,6 +84,7 @@ pub(crate) fn run(app: &BrowserApp) {
         if let Err(e) = app.store.borrow_mut().clear_history() {
             eprintln!("[clear-on-exit] history clear failed: {e}");
         }
+        crate::clear_data::clear_favicon_db();
     }
     let types = cfg.web_types();
     if !types.is_empty() {

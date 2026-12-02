@@ -56,6 +56,19 @@ pub fn run(app: &Rc<BrowserApp>) {
         let elapsed_ms = t0.elapsed().as_millis();
         drop(stalled_stream);
 
+        // L7: oversized URL payload without '\n' (> MAX_URL) must be rejected, not dispatched truncated.
+        let before_big = app.tab_ids().len();
+        if let Some(mut s) = crate::single_instance::sock_path()
+            .and_then(|p| std::os::unix::net::UnixStream::connect(p).ok())
+        {
+            use std::io::Write;
+            let mut payload = b"http://127.0.0.1:9/".to_vec();
+            payload.resize(5000, b'a');
+            let _ = s.write_all(&payload);
+        }
+        glib::timeout_future(Duration::from_millis(300)).await;
+        let after_big = app.tab_ids().len();
+
         let checks = [
             ("second-exit-0", code == Some(0)),
             ("tab-added", ids.len() == before + 1),
@@ -66,6 +79,7 @@ pub fn run(app: &Rc<BrowserApp>) {
                 "stalled-client-nonblocking",
                 code3 == Some(0) && elapsed_ms < 450,
             ),
+            ("oversized-url-rejected", after_big == before_big),
         ];
         let ok = checks.iter().all(|(_, p)| *p);
         for (n, p) in &checks {

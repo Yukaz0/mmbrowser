@@ -170,7 +170,34 @@ pub fn run(app: &Rc<BrowserApp>) {
                 && !s.enables_webgl()
                 && s.is_media_playback_requires_user_gesture(),
         ));
+        crate::site_js::toggle_site(&app);
+        c.push((
+            "safest-beats-site-js",
+            !s.enables_javascript() && crate::site_js::active_state_label(&app) == "Off (Safest)",
+        ));
+        v.load_uri(
+            "data:text/html,<title>data-no-js</title><script>document.title='js-ran'</script>",
+        );
+        let _ = wait(|| title_is(&v, "data-no-js") || title_is(&v, "js-ran")).await;
+        ms(200).await;
+        c.push((
+            "safest-blocks-data-uri-js",
+            !s.enables_javascript() && v.title().as_deref() == Some("data-no-js"),
+        ));
         security_level::set_level(&app, SecurityLevel::Standard);
+
+        // H1: subframe navigation to an unblocked host must not re-enable JS on a blocked main host.
+        app.store.borrow_mut().js_block_set("127.0.0.1", true).ok();
+        let iframe_url = format!("http://127.0.0.1:{}/iframe-js.html", srv.1);
+        v.load_uri(&iframe_url);
+        let _ = wait(|| title_is(&v, "iframe-host") || title_is(&v, "js-ran")).await;
+        ms(400).await;
+        c.push((
+            "subframe-no-js-bypass",
+            !s.enables_javascript() && v.title().as_deref() == Some("iframe-host"),
+        ));
+        app.store.borrow_mut().js_block_set("127.0.0.1", false).ok();
+        crate::site_js::apply_for_url(&app, &v, &iframe_url);
 
         // 10.10: Fingerprint reduction (UA, WebGL off, 200x100 letterboxing, UTC WebContext).
         fingerprint::set_enabled(&app, true);

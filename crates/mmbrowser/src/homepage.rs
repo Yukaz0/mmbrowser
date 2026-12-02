@@ -86,6 +86,27 @@ h1{{font-size:20px;font-weight:500;color:{MUTED};letter-spacing:0.04em}}
     )
 }
 
+fn percent_decode(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            let hex = std::str::from_utf8(&bytes[i + 1..i + 3])
+                .ok()
+                .and_then(|h| u8::from_str_radix(h, 16).ok());
+            if let Some(b) = hex {
+                out.push(b);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(if bytes[i] == b'+' { b' ' } else { bytes[i] });
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 fn render_search_form(engine_name: &str, tmpl: &str) -> String {
     let placeholder = escape_attr(&format!("Search {engine_name}..."));
     if let Some((action, query)) = tmpl.split_once('?') {
@@ -98,8 +119,8 @@ fn render_search_form(engine_name: &str, tmpl: &str) -> String {
                 } else if !v.contains("%s") {
                     hidden.push_str(&format!(
                         r#"<input type=hidden name="{}" value="{}">"#,
-                        escape_attr(k),
-                        escape_attr(v)
+                        escape_attr(&percent_decode(k)),
+                        escape_attr(&percent_decode(v))
                     ));
                 }
             }
@@ -108,7 +129,7 @@ fn render_search_form(engine_name: &str, tmpl: &str) -> String {
             return format!(
                 r#"<form action="{}" method=GET>{hidden}<input name="{}" placeholder="{placeholder}" autofocus autocomplete=off><button type=submit>&#x2192;</button></form>"#,
                 escape_attr(action),
-                escape_attr(p)
+                escape_attr(&percent_decode(p))
             );
         }
     }

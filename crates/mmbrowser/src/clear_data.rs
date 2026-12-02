@@ -107,6 +107,12 @@ pub(crate) async fn remove_site(d: &WebsiteData) -> Result<(), String> {
     await_slot(slot).await
 }
 
+pub(crate) fn clear_favicon_db() {
+    if let Some(db) = crate::web_ctx::get().favicon_database() {
+        webkit2gtk::FaviconDatabaseExt::clear(&db);
+    }
+}
+
 pub(crate) async fn clear_picked(
     app: &BrowserApp,
     site: bool,
@@ -131,7 +137,9 @@ pub(crate) async fn clear_picked(
         } else {
             s.clear_history_since(range.since_ms(crate::ui::now_ms()))
         };
+        drop(s);
         r.map_err(|e| e.to_string())?;
+        clear_favicon_db();
     }
     Ok(())
 }

@@ -21,6 +21,7 @@ pub(crate) struct Tab {
     pub(crate) pending_scroll: Rc<Cell<i64>>,
     /// 5.2: True when active audio or video element is playing in this tab.
     pub(crate) media_playing: Rc<Cell<bool>>,
+    pub(crate) muted: Cell<bool>,
 }
 
 /// Sidebar tab label (6.0): left-aligned, ellipsized so the vertical strip stays slim.
@@ -120,6 +121,7 @@ pub(crate) fn restore_tabs(app: &crate::app::BrowserApp) -> usize {
                 alive: Rc::new(Cell::new(false)),
                 pending_scroll: Rc::new(Cell::new(0)),
                 media_playing: Rc::new(Cell::new(false)),
+                muted: Cell::new(false),
             },
         );
         if row.live {

@@ -64,16 +64,20 @@ pub(crate) fn boot(s: &Store) {
     LEVEL.set(lvl);
 }
 
+fn is_js_exempt_internal(url: &str) -> bool {
+    url == "about:home" || url == crate::sanitize::HOME_BASE_URI
+}
+
 pub(crate) fn apply_to_view(app: &BrowserApp, view: &WebView, url: Option<&str>) {
     let lvl = LEVEL.get();
     let webgl = lvl.allows_webgl() && !super::fingerprint::active();
     let gesture = lvl.requires_media_gesture();
     let js = match url {
+        Some(u) if is_js_exempt_internal(u) => true,
         Some(u) if crate::store_zoom::host_of(u).is_some() => {
-            lvl.allows_web_js() && crate::site_js::allowed_for_url(app, u)
+            lvl.allows_web_js() && crate::site_js::allowed_for_view_url(app, view, u)
         }
-        Some(_) => true,
-        None => lvl.allows_web_js(),
+        _ => lvl.allows_web_js(),
     };
     if let Some(s) = WebViewExt::settings(view) {
         if s.enables_webgl() != webgl {

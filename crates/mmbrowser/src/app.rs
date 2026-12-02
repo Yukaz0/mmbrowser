@@ -222,6 +222,8 @@ impl BrowserApp {
         // Nothing quit the main loop when the window was closed: do it, so shutdown is clean.
         self.window.connect_destroy(|_| gtk::main_quit());
         gtk::main();
+        // M5: close & unlink single-instance socket before clear-on-exit pumps MainContext.
+        crate::single_instance::cleanup();
         // 10.7: clear configured browsing data on clean exit before WAL checkpoint.
         crate::clear_on_exit::run(self);
         // 10.21: clean shutdown (window closed, --run-for, labs): truncate the WAL.

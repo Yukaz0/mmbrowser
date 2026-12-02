@@ -18,10 +18,10 @@ use crate::app::BrowserApp;
 const MAX_URL: usize = 4096;
 const TIMEOUT: Duration = Duration::from_millis(500);
 
-#[cfg(target_os = "linux")]
-const SOL_SOCKET: i32 = 1;
-#[cfg(target_os = "linux")]
-const SO_PEERCRED: i32 = 17;
+thread_local! {
+    static LISTENER_SRC: Cell<Option<glib::SourceId>> = const { Cell::new(None) };
+    static OWNS_SOCKET: Cell<bool> = const { Cell::new(false) };
+}
 
 #[cfg(target_os = "linux")]
 #[repr(C)]
@@ -35,13 +35,7 @@ extern "C" {
     fn getuid() -> u32;
     fn umask(mask: u32) -> u32;
     #[cfg(target_os = "linux")]
-    fn getsockopt(
-        sockfd: i32,
-        level: i32,
-        optname: i32,
-        optval: *mut std::ffi::c_void,
-        optlen: *mut u32,
-    ) -> i32;
+    fn getsockopt(fd: i32, lvl: i32, opt: i32, val: *mut std::ffi::c_void, len: *mut u32) -> i32;
 }
 
 fn my_uid() -> u32 {
@@ -49,13 +43,11 @@ fn my_uid() -> u32 {
 }
 
 struct UmaskGuard(u32);
-
 impl UmaskGuard {
     fn set(mask: u32) -> Self {
         Self(unsafe { umask(mask) })
     }
 }
-
 impl Drop for UmaskGuard {
     fn drop(&mut self) {
         unsafe {
@@ -75,8 +67,8 @@ pub(crate) fn peer_uid(stream: &UnixStream) -> Option<u32> {
     let rc = unsafe {
         getsockopt(
             stream.as_raw_fd(),
-            SOL_SOCKET,
-            SO_PEERCRED,
+            1,
+            17,
             (&mut cred as *mut Ucred).cast(),
             &mut len,
         )
@@ -93,13 +85,13 @@ fn ensure_private_dir(dir: &Path) -> bool {
     if std::fs::create_dir_all(dir).is_err() {
         return false;
     }
-    let Ok(meta) = std::fs::symlink_metadata(dir) else {
+    let Ok(m) = std::fs::symlink_metadata(dir) else {
         return false;
     };
-    if meta.file_type().is_symlink() || !meta.is_dir() || meta.uid() != my_uid() {
+    if m.file_type().is_symlink() || !m.is_dir() || m.uid() != my_uid() {
         return false;
     }
-    if (meta.mode() & 0o777) != 0o700
+    if (m.mode() & 0o777) != 0o700
         && std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).is_err()
     {
         return false;
@@ -193,12 +185,15 @@ fn handle(app: &Rc<BrowserApp>, mut s: UnixStream) {
                         return glib::ControlFlow::Break;
                     }
                     Ok(n) => {
-                        let rem = MAX_URL.saturating_sub(buf.len());
-                        let take = n.min(rem);
-                        buf.extend_from_slice(&chunk[..take]);
-                        if buf.contains(&b'\n') || buf.len() >= MAX_URL {
+                        buf.extend_from_slice(&chunk[..n.min(MAX_URL.saturating_sub(buf.len()))]);
+                        if buf.contains(&b'\n') {
                             sid_cb.set(None);
                             dispatch_line(&app, &buf, &mut s);
+                            return glib::ControlFlow::Break;
+                        }
+                        if buf.len() >= MAX_URL {
+                            sid_cb.set(None);
+                            eprintln!("[single] rejected oversized URL (> {MAX_URL} bytes)");
                             return glib::ControlFlow::Break;
                         }
                     }
@@ -231,33 +226,44 @@ pub fn listen(app: &Rc<BrowserApp>) -> bool {
         return false;
     }
     let _ = std::fs::remove_file(&path);
-    let listener = {
+    let bound = {
         let _guard = UmaskGuard::set(0o077);
         UnixListener::bind(&path)
     };
-    let listener = match listener {
-        Ok(l) => l,
-        Err(e) => {
-            eprintln!("[single] bind {}: {e}", path.display());
-            return false;
-        }
+    let Ok(listener) = bound else {
+        eprintln!("[single] bind failed: {}", path.display());
+        return false;
     };
     let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
     let _ = listener.set_nonblocking(true);
     let app = Rc::clone(app);
     let fd = listener.as_raw_fd();
-    glib::source::unix_fd_add_local(fd, glib::IOCondition::IN, move |_, _| {
-        while let Ok((s, _)) = listener.accept() {
-            handle(&app, s);
+    let src_id = glib::source::unix_fd_add_local(fd, glib::IOCondition::IN, move |_, _| loop {
+        match listener.accept() {
+            Ok((s, _)) => handle(&app, s),
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                return glib::ControlFlow::Continue;
+            }
+            Err(e) => {
+                eprintln!("[single] accept error (stopping listener): {e}");
+                LISTENER_SRC.with(|c| c.set(None));
+                return glib::ControlFlow::Break;
+            }
         }
-        glib::ControlFlow::Continue
     });
+    LISTENER_SRC.with(|c| c.set(Some(src_id)));
+    OWNS_SOCKET.with(|c| c.set(true));
     true
 }
 
 pub fn cleanup() {
-    if let Some(path) = sock_path() {
-        let _ = std::fs::remove_file(path);
+    if let Some(id) = LISTENER_SRC.with(|c| c.take()) {
+        id.remove();
+    }
+    if OWNS_SOCKET.with(|c| c.replace(false)) {
+        if let Some(path) = sock_path() {
+            let _ = std::fs::remove_file(path);
+        }
     }
 }
 

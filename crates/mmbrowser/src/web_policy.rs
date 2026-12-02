@@ -1,8 +1,9 @@
 use std::rc::Rc;
 use webkit2gtk::{
     HardwareAccelerationPolicy, NavigationPolicyDecision, NavigationPolicyDecisionExt,
-    PolicyDecisionExt, PolicyDecisionType, SettingsExt, URIRequestExt, UserContentInjectedFrames,
-    UserContentManagerExt, UserScript, UserScriptInjectionTime, WebView, WebViewExt,
+    PolicyDecisionExt, PolicyDecisionType, ResponsePolicyDecision, ResponsePolicyDecisionExt,
+    SettingsExt, URIRequestExt, UserContentInjectedFrames, UserContentManagerExt, UserScript,
+    UserScriptInjectionTime, WebView, WebViewExt,
 };
 
 use crate::app::BrowserApp;
@@ -34,9 +35,7 @@ pub fn setup_web_view_settings(view: &WebView) {
         s.set_enable_webrtc(false);
         s.set_javascript_can_access_clipboard(false);
         s.set_hardware_acceleration_policy(HardwareAccelerationPolicy::OnDemand);
-        s.set_user_agent(Some(
-            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15",
-        ));
+        s.set_user_agent(Some(crate::privacy::fingerprint::BASE_UA));
     }
 }
 
@@ -109,8 +108,17 @@ pub fn wire_policy_decision(app: &Rc<BrowserApp>, view: &WebView) {
                                 decision.ignore();
                                 return true;
                             }
-                            crate::site_js::apply_for_url(&app_rc, &v_clone, uri_str);
                         }
+                    }
+                }
+            }
+            false
+        }
+        PolicyDecisionType::Response => {
+            if let Some(rd) = decision.downcast_ref::<ResponsePolicyDecision>() {
+                if rd.is_main_frame_main_resource() {
+                    if let Some(uri) = rd.request().and_then(|r| r.uri()) {
+                        crate::site_js::apply_for_url(&app_rc, &v_clone, uri.as_str());
                     }
                 }
             }

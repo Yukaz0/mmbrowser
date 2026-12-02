@@ -72,6 +72,7 @@ pub(crate) fn maybe_wipe(app: &BrowserApp) {
     if count_private_tabs(app) > 0 {
         return;
     }
+    crate::site_js::clear_private();
     let ctx = EPHEMERAL_CTX.with(|slot| slot.borrow_mut().take());
     if let Some(ctx) = ctx {
         if let Some(mgr) = ctx.website_data_manager() {

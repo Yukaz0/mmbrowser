@@ -10,8 +10,10 @@ use crate::app::BrowserApp;
 use crate::store::Store;
 
 pub(crate) const KEY: &str = "fingerprint_reduce";
-pub(crate) const FIXED_UA: &str =
+pub(crate) const BASE_UA: &str =
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15";
+pub(crate) const FIXED_UA: &str =
+    "Mozilla/5.0 (Windows NT 10.0; rv:128.0) Gecko/20100101 Firefox/128.0";
 const STEP_W: i32 = 200;
 const STEP_H: i32 = 100;
 
@@ -78,7 +80,7 @@ pub(crate) fn apply_to_view(view: &WebView) {
             s.set_user_agent(Some(FIXED_UA));
             s.set_enable_webgl(false);
         } else {
-            s.set_user_agent(None);
+            s.set_user_agent(Some(BASE_UA));
         }
     }
 }
@@ -122,6 +124,7 @@ mod tests {
 
     #[test]
     fn letterbox_rounds_to_200x100_steps() {
+        assert_ne!(super::BASE_UA, super::FIXED_UA);
         assert_eq!(letterbox_margins(1000, 700), (0, 0, 0, 0));
         assert_eq!(letterbox_margins(1135, 745), (67, 68, 22, 23));
         let (l, r, t, b) = letterbox_margins(1135, 745);

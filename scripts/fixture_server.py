@@ -206,6 +206,14 @@ class FixtureHandler(http.server.BaseHTTPRequestHandler):
             self.send_content(SCHEME_HTML, "text/html; charset=utf-8")
         elif path == "/busy.html":
             self.send_content(BUSY_HTML, "text/html; charset=utf-8")
+        elif path == "/iframe-js.html":
+            port = self.server.server_port
+            body = (
+                f"<!doctype html><meta charset=utf-8><title>iframe-host</title>"
+                f'<iframe src="http://localhost:{port}/"></iframe>'
+                f"<script>document.title='js-ran'</script>"
+            ).encode("utf-8")
+            self.send_content(body, "text/html; charset=utf-8")
         elif path in PAGES:
             self.send_content(PAGES[path], "text/html; charset=utf-8")
         elif path.startswith("/download/"):

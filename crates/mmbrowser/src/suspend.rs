@@ -194,6 +194,7 @@ pub async fn suspend(app: &Rc<BrowserApp>, id: i64) {
     stack.add_named(&sus, "sus");
     stack.set_visible_child_name("sus");
 
+    let was_muted = view.is_muted();
     alive.set(false);
     if let Some(mgr) = view.user_content_manager() {
         app.adblock.detach(&mgr);
@@ -202,6 +203,7 @@ pub async fn suspend(app: &Rc<BrowserApp>, id: i64) {
     if let Some(t) = app.tabs.borrow_mut().get_mut(&id) {
         t.view = None;
         t.state = scheduler::TabState::Sus;
+        t.muted.set(was_muted);
         crate::tab_mute::clear(&t.mute_btn);
     }
 

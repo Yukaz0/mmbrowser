@@ -1,5 +1,24 @@
 # CHANGELOG — mmbrowser
 
+## Phase 10 Review Fixes (H1, M1–M5, L1–L8)
+
+- **JS / Safest enforcement (`web_policy.rs`, `privacy/security_level.rs`, `site_js.rs`, `private.rs`)**:
+  removed per-site JS toggle from `connect_decide_policy` so cross-origin subframes cannot bypass a
+  blocked main host; restricted no-host JS exemption strictly to `about:home`/`HOME_BASE_URI` so
+  `Safest` blocks `data:`/`blob:`/`file:` JS; ensured `Safest` overrides per-site JS allow; kept
+  ephemeral private-tab JS toggles in thread-local memory (zero SQLite writes, wiped on last close).
+- **Favicon & download hygiene (`clear_data.rs`, `clear_on_exit.rs`, `dialogs.rs`, `download_ui.rs`)**:
+  clear WebKit `FaviconDatabase` whenever history is cleared; unlink failed/cancelled ephemeral
+  download placeholders and handle confirm-dialog destruction safely.
+- **Single-instance & proxy hardening (`single_instance.rs`, `app.rs`, `privacy/proxy.rs`)**:
+  stop listener and unlink socket before exit cleanup, stop spinning on non-`WouldBlock` `accept`
+  errors, reject oversized (>4096 B) IPC URLs without `\n`, and fail closed on empty/invalid custom
+  proxy URI (`socks5://127.0.0.1:0`).
+- **Fingerprint, homepage, and mute polish (`privacy/fingerprint.rs`, `privacy/ui.rs`, `homepage.rs`, `tabs.rs`, `suspend.rs`, `lifecycle.rs`)**:
+  distinct `BASE_UA` vs `FIXED_UA` with explicit restore; clarified Settings restart note;
+  percent-decoded static search-form params; preserved tab muted state across suspend/resume.
+- Added regression checks to `--lab-tor`, `--lab-private`, `--lab-single-instance`, and unit tests.
+
 ## Phase 10.11 — Bookmark folders (store, tree dialog, nested import/export)
 
 - `store_bookmarks.rs`: added migration `10.11 bookmarks.folder` (`TEXT NOT NULL DEFAULT ''`),

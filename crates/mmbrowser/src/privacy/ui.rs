@@ -111,7 +111,7 @@ pub(crate) fn attach(app: &Rc<BrowserApp>, area: &gtk::Box) {
 
     let note = gtk::Label::new(Some(
         "Not Tor Browser: WebKitGTK cannot hide canvas, font, or audio fingerprints. \
-         UTC timezone and no-JIT take effect at next start.",
+         Restart required for UTC timezone (main window) and no-JIT.",
     ));
     note.set_xalign(0.0);
     note.set_line_wrap(true);

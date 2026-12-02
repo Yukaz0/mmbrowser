@@ -127,6 +127,7 @@ pub fn open_tab_ex(app: &Rc<BrowserApp>, raw_url: &str, private: bool) -> i64 {
             alive,
             pending_scroll: Rc::new(std::cell::Cell::new(0)),
             media_playing: Rc::new(std::cell::Cell::new(false)),
+            muted: std::cell::Cell::new(false),
         },
     );
     app.notebook.set_current_page(Some(page_num));

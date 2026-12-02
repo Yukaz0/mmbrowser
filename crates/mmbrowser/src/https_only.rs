@@ -98,7 +98,9 @@ fn upgrade(app: &BrowserApp, view: &WebView, url: &str) -> Option<String> {
 /// `view.load_uri` with the upgrade applied.
 pub(crate) fn load(app: &BrowserApp, view: &WebView, url: &str) {
     crate::scheme_guard::mark_app_nav(url);
-    view.load_uri(&upgrade(app, view, url).unwrap_or_else(|| url.to_string()));
+    let target = upgrade(app, view, url).unwrap_or_else(|| url.to_string());
+    crate::site_js::apply_for_url(app, view, &target);
+    view.load_uri(&target);
 }
 
 pub(crate) fn wire(app: &Rc<BrowserApp>, view: &WebView) {

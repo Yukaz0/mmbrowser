@@ -159,6 +159,7 @@ pub fn show_history(app: &Rc<BrowserApp>) {
     let (a, sl) = (Rc::clone(app), Rc::clone(&slot));
     btn_clear.connect_clicked(move |_| {
         a.store.borrow_mut().clear_history().ok();
+        crate::clear_data::clear_favicon_db();
         if let Some(f) = sl.borrow().clone() {
             f();
         }

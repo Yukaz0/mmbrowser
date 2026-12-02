@@ -3,7 +3,7 @@
 // when the last private tab closes.
 use std::rc::Rc;
 
-use webkit2gtk::{glib, WebContextExt, WebView, WebViewExt, WebsiteDataManagerExt};
+use webkit2gtk::{glib, SettingsExt, WebContextExt, WebView, WebViewExt, WebsiteDataManagerExt};
 
 use crate::app::BrowserApp;
 use crate::labs_crash::{js, ms, report, spawn_fixture, wait};
@@ -67,6 +67,12 @@ pub fn run(app: &Rc<BrowserApp>) {
             "zoom-in-mem-not-db",
             v.zoom_level() > 1.0 && app.store.borrow().site_zoom_get("127.0.0.1").is_none(),
         ));
+        crate::site_js::toggle_site(&app);
+        c.push((
+            "js-toggle-in-mem-not-db",
+            WebViewExt::settings(&v).is_some_and(|s| !s.enables_javascript())
+                && !app.store.borrow().js_blocked("127.0.0.1"),
+        ));
 
         let root_url = format!("http://127.0.0.1:{}/", srv.1);
         let pid2 = private::open_private_tab(&app, &root_url);
@@ -78,20 +84,23 @@ pub fn run(app: &Rc<BrowserApp>) {
 
         let pid3 = private::open_private_tab(&app, &root_url);
         let v3 = app.tabs.borrow().get(&pid3).and_then(|t| t.view.clone());
-        let clean = if let Some(v3) = v3 {
+        let (clean, js_reset) = if let Some(v3) = v3 {
             let _ = wait(|| v3.uri().is_some_and(|u| u.contains("127.0.0.1")) && !v3.is_loading())
                 .await;
             ms(300).await;
-            js(
+            let data_ok = js(
                 &v3,
                 "String(localStorage.getItem('mmb')) + '|' + document.cookie",
             )
             .await
-                == "null|"
+                == "null|";
+            let js_ok = WebViewExt::settings(&v3).is_some_and(|s| s.enables_javascript());
+            (data_ok, js_ok)
         } else {
-            false
+            (false, false)
         };
         c.push(("new-private-session-clean", clean));
+        c.push(("private-js-cleared-on-wipe", js_reset));
         app.close_tab(pid3);
         c.push(("final-ctx-wiped", !private::has_active_context()));
 
