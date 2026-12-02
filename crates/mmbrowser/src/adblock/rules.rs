@@ -5,6 +5,7 @@ pub fn filter_dir() -> PathBuf {
 }
 
 pub fn rules_json_path() -> PathBuf {
+    #[cfg(feature = "labs")]
     if let Ok(p) = std::env::var("MM_RULES") {
         return PathBuf::from(p);
     }

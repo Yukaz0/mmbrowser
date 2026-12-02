@@ -685,11 +685,16 @@ Audit fixes (10.2), most severe first:
       without control chars (enforced in `render_dial`, `Store::pin_add`, and
       `burger::pin_current_site`). Unit tests in `homepage_tests.rs` and
       `store.rs` PASS.
-- [ ] 10.19 Info: test hooks in normal builds: `MMB_MOCK_CAPTURE`, `MM_RULES`,
-      `MM_LAB_BLOCK`, `MM_DOWNLOAD_DIR`, `--lab-*`. Fix: gate behind a `labs` cargo
-      feature (verify.sh/labs build with it). Also from the audit for 10.3:
-      `enable-hyperlink-auditing` defaults TRUE and developer extras are forced TRUE;
-      cookie/ITP/TLS-error-policy defaults need a runtime check, set them explicitly.
+- [x] 10.19 Info: test hooks in normal builds: `MMB_MOCK_CAPTURE`, `MM_RULES`,
+      `MM_LAB_BLOCK`, `MM_DOWNLOAD_DIR`, `--lab-*`. DONE: Cargo feature `labs`
+      (off by default in `Cargo.toml`) gates all 19 `labs*` modules, `--lab-*`
+      CLI flags/help lines, `MMB_MOCK_CAPTURE`, `MM_RULES`, `MM_LAB_BLOCK`,
+      `MM_DOWNLOAD_DIR`, `MM_SIMULATE_MEM_AVAILABLE_KB` (`any(test, feature = "labs")`),
+      `lab_age_tokens`, `lab_loopback_is_remote`, and lab cache/mem overrides.
+      `scripts/verify.sh` builds/tests/lints both default and `--features labs`
+      and asserts release `--help` omits `--lab-*`; `scripts/runlabs.sh`
+      checks the binary was built with `--features labs`. (10.3 defaults already
+      done and verified in 10.3.)
 
 Disk and process hygiene (owner 2026-11-29):
 - [x] 10.20 Disk cache cap: measured 612 MB in `~/.cache/mmbrowser/WebKitCache`.

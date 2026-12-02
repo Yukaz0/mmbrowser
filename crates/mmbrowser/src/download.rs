@@ -47,21 +47,19 @@ pub(crate) fn sanitize_download_filename(name: &str) -> String {
 
 pub(crate) fn resolve_download_dir(cfg_dir: Option<&str>) -> PathBuf {
     let fallback = resolve_data_dir().join("downloads");
-    let candidates: Vec<PathBuf> = [
+    let candidates = [
         cfg_dir.map(PathBuf::from),
+        #[cfg(feature = "labs")]
         std::env::var_os("MM_DOWNLOAD_DIR").map(PathBuf::from),
         dirs::download_dir(),
         Some(fallback.clone()),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
-    for dir in &candidates {
-        if std::fs::create_dir_all(dir).is_ok() {
-            if dir == &fallback {
-                let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
+    ];
+    for dir in candidates.into_iter().flatten() {
+        if std::fs::create_dir_all(&dir).is_ok() {
+            if dir == fallback {
+                let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700));
             }
-            return dir.clone();
+            return dir;
         }
     }
     fallback

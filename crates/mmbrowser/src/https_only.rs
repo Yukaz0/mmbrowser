@@ -8,6 +8,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
 use std::rc::Rc;
+#[cfg(feature = "labs")]
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
@@ -20,7 +21,7 @@ use crate::sanitize::escape_html;
 pub(crate) const KEY: &str = "https_only";
 const TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Lab-only: treat loopback addresses as remote so the fixture server can stand in for one.
+#[cfg(feature = "labs")]
 static LAB_LOOPBACK_REMOTE: AtomicBool = AtomicBool::new(false);
 
 thread_local! {
@@ -30,7 +31,7 @@ thread_local! {
     static UPGRADED: RefCell<HashMap<String, String>> = RefCell::new(HashMap::new());
 }
 
-/// Only honoured under `--lab-https-only`; a no-op in a normal run.
+#[cfg(feature = "labs")]
 pub(crate) fn lab_loopback_is_remote() {
     if crate::util::flag("--lab-https-only") {
         LAB_LOOPBACK_REMOTE.store(true, Ordering::Relaxed);
@@ -74,7 +75,10 @@ fn upgrade(app: &BrowserApp, view: &WebView, url: &str) -> Option<String> {
     if !enabled(app) {
         return None;
     }
+    #[cfg(feature = "labs")]
     let lab = LAB_LOOPBACK_REMOTE.load(Ordering::Relaxed);
+    #[cfg(not(feature = "labs"))]
+    let lab = false;
     let target = ALLOWED.with(|a| upgrade_target(url, &a.borrow(), lab))?;
     UPGRADED.with(|u| u.borrow_mut().insert(target.clone(), url.to_string()));
     let (weak, t) = (view.downgrade(), target.clone());

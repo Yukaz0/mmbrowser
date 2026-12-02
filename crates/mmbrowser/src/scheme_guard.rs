@@ -4,6 +4,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
+#[cfg(feature = "labs")]
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
@@ -11,9 +12,11 @@ use webkit2gtk::{WebView, WebViewExt};
 
 use crate::app::BrowserApp;
 
-/// Counters for --lab-scheme-guard (nothing else reads them).
+#[cfg(feature = "labs")]
 pub(crate) static BLOCKED: AtomicUsize = AtomicUsize::new(0);
+#[cfg(feature = "labs")]
 pub(crate) static HANDOFFS: AtomicUsize = AtomicUsize::new(0);
+#[cfg(feature = "labs")]
 pub(crate) static IGNORED: AtomicUsize = AtomicUsize::new(0);
 
 /// Minimum gap between two OS handoffs from one view.
@@ -88,13 +91,18 @@ pub(crate) fn handoff(last: &Cell<Option<Instant>>, gesture: bool, url: &str) {
     let d = handoff_decision(url, gesture, last.get(), now);
     eprintln!("[scheme-guard] handoff {d:?} gesture={gesture}: {url}");
     if d != Handoff::Launch {
+        #[cfg(feature = "labs")]
         IGNORED.fetch_add(1, Ordering::Relaxed);
         return;
     }
     last.set(Some(now));
+    #[cfg(feature = "labs")]
     HANDOFFS.fetch_add(1, Ordering::Relaxed);
-    // Lab mode counts the decision but never starts a real mail/phone client.
-    if !crate::util::flag("--lab-scheme-guard") {
+    #[cfg(feature = "labs")]
+    let skip_launch = crate::util::flag("--lab-scheme-guard");
+    #[cfg(not(feature = "labs"))]
+    let skip_launch = false;
+    if !skip_launch {
         gio::AppInfo::launch_default_for_uri(url, None::<&gio::AppLaunchContext>).ok();
     }
 }
@@ -105,6 +113,7 @@ pub(crate) fn open_from_page(app: &Rc<BrowserApp>, uri: &str) {
     if page_may_load(&target) {
         app.open_tab(&target);
     } else {
+        #[cfg(feature = "labs")]
         BLOCKED.fetch_add(1, Ordering::Relaxed);
         eprintln!("[scheme-guard] blocked page-initiated open of {target}");
     }
@@ -135,6 +144,7 @@ pub(crate) fn wire(view: &WebView) {
                     scheme_of(&prev.borrow()).is_some_and(|s| s == "http" || s == "https");
                 let typed = ev == Started && APP_NAV.with(|a| a.borrow_mut().remove(&uri));
                 if from_web && !typed {
+                    #[cfg(feature = "labs")]
                     BLOCKED.fetch_add(1, Ordering::Relaxed);
                     eprintln!("[scheme-guard] blocked page navigation to {uri}");
                     v.stop_loading();

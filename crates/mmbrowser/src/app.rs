@@ -9,7 +9,9 @@ use javascriptcore::ValueExt;
 use webkit2gtk::{glib, WebViewExt};
 
 use crate::capture::with_timeout;
-pub(crate) use crate::keymap::{map_key, KeyAction};
+#[cfg(feature = "labs")]
+pub(crate) use crate::keymap::map_key;
+pub(crate) use crate::keymap::KeyAction;
 use crate::scheduler;
 use crate::store::{Store, StoreError};
 use crate::tabs::Tab;
@@ -154,6 +156,7 @@ impl BrowserApp {
         crate::tabs::tab_list_json(self)
     }
 
+    #[cfg(feature = "labs")]
     pub(crate) fn current_page_num(&self) -> Option<u32> {
         self.notebook.current_page()
     }

@@ -13,11 +13,12 @@ use crate::clear_data::{clear_web, manager, Range};
 pub(crate) const KEY: &str = "disk_cache_mb";
 pub(crate) const DEFAULT_MB: u32 = 200;
 pub(crate) const RANGE: std::ops::RangeInclusive<u32> = 16..=10240;
-/// Used only by `--lab-cache-cap`, so a few MB of dummy data is already over the limit.
+#[cfg(feature = "labs")]
 const LAB_LIMIT_MB: u32 = 1;
 
 thread_local! {
     static LIMIT_MB: Cell<u32> = const { Cell::new(DEFAULT_MB) };
+    #[cfg(feature = "labs")]
     static LAST: Cell<Option<(u64, u64)>> = const { Cell::new(None) };
 }
 
@@ -32,11 +33,15 @@ pub(crate) fn load(s: &crate::store::Store) {
         .and_then(|v| v.trim().parse().ok())
         .filter(|m| RANGE.contains(m))
         .unwrap_or(DEFAULT_MB);
-    LIMIT_MB.set(if crate::util::flag("--lab-cache-cap") {
+    #[cfg(feature = "labs")]
+    let limit = if crate::util::flag("--lab-cache-cap") {
         LAB_LIMIT_MB
     } else {
         saved
-    });
+    };
+    #[cfg(not(feature = "labs"))]
+    let limit = saved;
+    LIMIT_MB.set(limit);
 }
 
 /// Takes effect at the next start (the prune runs once, at startup).
@@ -65,6 +70,7 @@ pub(crate) fn over_limit(size_bytes: u64, limit_mb: u32) -> bool {
 }
 
 /// (size before, size after) of the last startup prune; None until it has run.
+#[cfg(feature = "labs")]
 pub(crate) fn last_prune() -> Option<(u64, u64)> {
     LAST.get()
 }
@@ -81,6 +87,7 @@ pub(crate) async fn prune_at_startup() -> bool {
         .or_else(|| dirs::cache_dir().map(|c| c.join("mmbrowser").join("WebKitCache")))
     else {
         eprintln!("[cache-cap] no disk cache directory; skipped");
+        #[cfg(feature = "labs")]
         LAST.set(Some((0, 0)));
         return false;
     };
@@ -99,6 +106,7 @@ pub(crate) async fn prune_at_startup() -> bool {
         "[cache-cap] dir={} before={before} limit_mb={limit} over={over} cleared={cleared} after={after}",
         dir.display()
     );
+    #[cfg(feature = "labs")]
     LAST.set(Some((before, after)));
     cleared
 }

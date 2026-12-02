@@ -16,7 +16,7 @@ pub(crate) const KEY_DEV: &str = "dev_tools";
 pub(crate) const KEY_3P: &str = "block_3p";
 pub(crate) const KEY_MEM: &str = "web_mem_mb";
 pub(crate) const MEM_RANGE: std::ops::RangeInclusive<u32> = 128..=16384;
-/// Used only by `--lab-memlimit`.
+#[cfg(feature = "labs")]
 const LAB_LIMIT_MB: u32 = 128;
 
 thread_local! {
@@ -67,11 +67,15 @@ pub(crate) fn boot() {
         .and_then(|v| v.trim().parse().ok())
         .filter(|m| MEM_RANGE.contains(m))
         .unwrap_or(0);
-    LIMIT_MB.set(if crate::util::flag("--lab-memlimit") {
+    #[cfg(feature = "labs")]
+    let limit = if crate::util::flag("--lab-memlimit") {
         LAB_LIMIT_MB
     } else {
         saved
-    });
+    };
+    #[cfg(not(feature = "labs"))]
+    let limit = saved;
+    LIMIT_MB.set(limit);
 }
 
 fn apply_cookie_policy(mgr: &WebsiteDataManager) {

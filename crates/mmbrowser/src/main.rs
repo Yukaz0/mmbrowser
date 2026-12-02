@@ -1,6 +1,5 @@
 // webkit2gtk 2.0 has no `prelude` module; traits re-export at crate root
 // (verified against vendored source, lib.rs:39).
-use std::path::PathBuf;
 use std::rc::Rc;
 
 use webkit2gtk::{glib, WebViewExt};
@@ -27,24 +26,43 @@ pub mod gesture;
 pub mod homepage;
 pub mod https_only;
 pub mod keymap;
+#[cfg(feature = "labs")]
 pub mod labs;
+#[cfg(feature = "labs")]
 pub mod labs_bookmarks;
+#[cfg(feature = "labs")]
 pub mod labs_cap;
+#[cfg(feature = "labs")]
 pub mod labs_crash;
+#[cfg(feature = "labs")]
 pub mod labs_downloads;
+#[cfg(feature = "labs")]
 pub mod labs_hygiene;
+#[cfg(feature = "labs")]
 pub mod labs_idle;
+#[cfg(feature = "labs")]
 pub mod labs_perms;
+#[cfg(feature = "labs")]
 pub mod labs_print;
+#[cfg(feature = "labs")]
 pub mod labs_privacy;
+#[cfg(feature = "labs")]
 pub mod labs_race;
+#[cfg(feature = "labs")]
 pub mod labs_sandbox;
+#[cfg(feature = "labs")]
 pub mod labs_scheme;
+#[cfg(feature = "labs")]
 pub mod labs_settings;
+#[cfg(feature = "labs")]
 pub mod labs_single;
+#[cfg(feature = "labs")]
 pub mod labs_site;
+#[cfg(feature = "labs")]
 pub mod labs_split;
+#[cfg(feature = "labs")]
 pub mod labs_stress;
+#[cfg(feature = "labs")]
 pub mod labs_tabs;
 pub mod lifecycle;
 pub mod menu_icons;
@@ -180,20 +198,7 @@ fn main() {
     }
 
     let snap_dir = app::BrowserApp::default_snap_dir();
-    let extra_filters: Vec<(&'static str, PathBuf)> = if util::flag("--lab-adblock") {
-        let lab = std::env::temp_dir().join("mmb-lab-filter.json");
-        let target = if std::env::var("MM_LAB_BLOCK").as_deref() == Ok("none") {
-            r"never-requested\.js"
-        } else {
-            r"blocked\.js"
-        };
-        let pattern = format!(r".*://127\.0\.0\.1:[0-9]+/{target}");
-        let json = adblock::make_block_filter_json(&pattern);
-        std::fs::write(&lab, json).expect("write lab filter json");
-        vec![("labtest", lab)]
-    } else {
-        Vec::new()
-    };
+    let extra_filters = cli_help::extra_lab_filters();
     let adblock = if file_cfg.adblock || !extra_filters.is_empty() {
         adblock::start(extra_filters)
     } else {
@@ -241,6 +246,7 @@ fn main() {
     }
 
     let owns_socket = single_instance::listen(&app);
+    #[cfg(feature = "labs")]
     cli_help::run_labs(&app, &adblock);
 
     eprintln!(

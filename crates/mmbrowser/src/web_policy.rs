@@ -12,6 +12,7 @@ pub fn setup_web_view_settings(view: &WebView) {
         s.set_enable_mediasource(true);
         s.set_enable_webaudio(true);
         s.set_enable_media_stream(true);
+        #[cfg(feature = "labs")]
         if std::env::var("MMB_MOCK_CAPTURE").as_deref() == Ok("1") {
             s.set_enable_mock_capture_devices(true);
         }

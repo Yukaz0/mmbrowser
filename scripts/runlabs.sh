@@ -2,6 +2,10 @@
 # usage: runlabs.sh BIN OUTFILE [lab ...]
 # Every lab gets its own temp XDG dirs; never touches the real profile. Prints one "== lab rc=N" line per lab.
 BIN=$1; OUT=$2; shift 2
+if ! "$BIN" --help 2>/dev/null | grep -q -- '--lab-'; then
+  echo "ERROR: $BIN was built without --features labs (rebuild with: cargo build --manifest-path crates/mmbrowser/Cargo.toml --features labs)" >&2
+  exit 2
+fi
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d /tmp/mmb-labs.XXXXXX)
 python3 $REPO/scripts/fixture_server.py 0 > $T/srv.log 2>&1 &

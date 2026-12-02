@@ -15,19 +15,22 @@ export XDG_CACHE_HOME="$SMOKE_XDG/cache"
 mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
 trap 'rm -rf "$SMOKE_XDG"' EXIT
 
-echo "=== 1. Cargo Build (dev) ==="
+echo "=== 1. Cargo Build (dev, default + labs) ==="
 cargo build --manifest-path "$CRATE_DIR/Cargo.toml"
+cargo build --manifest-path "$CRATE_DIR/Cargo.toml" --features labs
 
-echo "=== 2. Cargo Build (release) ==="
+echo "=== 2. Cargo Build (release, default) ==="
 cargo build --manifest-path "$CRATE_DIR/Cargo.toml" --release
 
 echo "=== 3. Cargo Tests ==="
 cargo test --manifest-path "$CRATE_DIR/Cargo.toml" --workspace --all-targets
+cargo test --manifest-path "$CRATE_DIR/Cargo.toml" --workspace --all-targets --features labs
 
 echo "=== 4. Cargo Formatting Check ==="
 cargo fmt --manifest-path "$CRATE_DIR/Cargo.toml" --all --check
 
-echo "=== 5. Cargo Clippy ==="
+echo "=== 5. Cargo Clippy (default + all-features) ==="
+cargo clippy --manifest-path "$CRATE_DIR/Cargo.toml" --workspace --all-targets -- -D warnings
 cargo clippy --manifest-path "$CRATE_DIR/Cargo.toml" --workspace --all-targets --all-features -- -D warnings
 
 echo "=== 6. Python Scripts Unittests ==="
@@ -39,8 +42,12 @@ TARGET_BIN="$CRATE_DIR/target/debug/mmbrowser"
 echo "- Checking --version"
 "$TARGET_BIN" --version
 
-echo "- Checking --help"
+echo "- Checking --help (release build excludes --lab-*)"
 "$TARGET_BIN" --help > /dev/null
+if "$CRATE_DIR/target/release/mmbrowser" --help | grep -q -- '--lab-'; then
+  echo "FAIL: release build exposes --lab-* flags" >&2
+  exit 1
+fi
 
 echo "- Checking --verify"
 "$TARGET_BIN" --verify

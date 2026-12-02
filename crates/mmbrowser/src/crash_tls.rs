@@ -115,6 +115,7 @@ pub(crate) fn interstitial_target(v: &WebView) -> Option<String> {
 }
 
 /// Lab only: makes every outstanding token look older than the TTL.
+#[cfg(feature = "labs")]
 pub(crate) fn lab_age_tokens() {
     PENDING.with(|p| {
         p.borrow_mut().values_mut().for_each(|e| {

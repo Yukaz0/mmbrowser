@@ -20,14 +20,18 @@ pub fn rss_kb_self() -> u64 {
 /// Read MemAvailable from /proc/meminfo in KB.
 /// Supports MM_SIMULATE_MEM_AVAILABLE_KB environment override for deterministic testing.
 pub fn mem_available_kb() -> u64 {
-    parse_override(
+    #[cfg(any(test, feature = "labs"))]
+    if let Some(kb) = parse_override(
         std::env::var("MM_SIMULATE_MEM_AVAILABLE_KB")
             .ok()
             .as_deref(),
-    )
-    .unwrap_or_else(|| kb_field("/proc/meminfo", "MemAvailable:"))
+    ) {
+        return kb;
+    }
+    kb_field("/proc/meminfo", "MemAvailable:")
 }
 
+#[cfg(any(test, feature = "labs"))]
 fn parse_override(v: Option<&str>) -> Option<u64> {
     v?.trim().parse().ok()
 }

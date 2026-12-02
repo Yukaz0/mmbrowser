@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 pub(crate) fn print_help() {
     println!(
         "mmbrowser 0.1.0 - minimal-memory web browser for Linux
@@ -13,8 +15,11 @@ Options:
   --suspend-after <SEC> Seconds of idle before tab suspension
   --run-for <SEC>       Run browser for N seconds then quit
   --tab-list            Print open tabs as JSON and exit
-  --verify              Run verification self-checks and exit
-  --lab-resume          Run tab resume acceptance test
+  --verify              Run verification self-checks and exit"
+    );
+    #[cfg(feature = "labs")]
+    println!(
+        "  --lab-resume          Run tab resume acceptance test
   --lab-adblock         Run adblock filtering acceptance test
   --lab-urlbar          Run URL bar navigation acceptance test
   --lab-keys            Run keyboard shortcuts acceptance test
@@ -44,12 +49,37 @@ Options:
   --lab-sandbox         Run web-process sandbox, process-swap and secure-defaults test (spawns the fixture server)
   --lab-memlimit        Run per-web-process memory kill test (128 MB limit; spawns the fixture server)
   --lab-cache-cap       Run the disk cache cap test (pre-filled cache, 1 MB lab limit; spawns the fixture server)
-  --lab-procnames       Run the web process naming + Task Manager data test (spawns the fixture server)
-  -V, --version         Print version and exit
+  --lab-procnames       Run the web process naming + Task Manager data test (spawns the fixture server)"
+    );
+    println!(
+        "  -V, --version         Print version and exit
   -h, --help            Print this help message and exit"
     );
 }
 
+#[cfg(feature = "labs")]
+pub(crate) fn extra_lab_filters() -> Vec<(&'static str, PathBuf)> {
+    if !crate::util::flag("--lab-adblock") {
+        return Vec::new();
+    }
+    let lab = std::env::temp_dir().join("mmb-lab-filter.json");
+    let target = if std::env::var("MM_LAB_BLOCK").as_deref() == Ok("none") {
+        r"never-requested\.js"
+    } else {
+        r"blocked\.js"
+    };
+    let pattern = format!(r".*://127\.0\.0\.1:[0-9]+/{target}");
+    let json = crate::adblock::make_block_filter_json(&pattern);
+    std::fs::write(&lab, json).expect("write lab filter json");
+    vec![("labtest", lab)]
+}
+
+#[cfg(not(feature = "labs"))]
+pub(crate) fn extra_lab_filters() -> Vec<(&'static str, PathBuf)> {
+    Vec::new()
+}
+
+#[cfg(feature = "labs")]
 pub(crate) fn run_labs(
     app: &std::rc::Rc<crate::app::BrowserApp>,
     adblock: &std::rc::Rc<crate::adblock::Adblock>,

@@ -1,5 +1,15 @@
 # CHANGELOG — mmbrowser
 
+## Phase 10.19 — Gate lab flags and test hooks behind Cargo feature `labs`
+
+- `Cargo.toml`: added optional feature `labs` (disabled by default). All 19 `labs*` modules,
+  `--lab-*` CLI flags and help text, `MMB_MOCK_CAPTURE`, `MM_RULES`, `MM_LAB_BLOCK`,
+  `MM_DOWNLOAD_DIR`, `MM_SIMULATE_MEM_AVAILABLE_KB` (test/labs only), `lab_age_tokens`,
+  `lab_loopback_is_remote`, and lab memory/cache overrides are omitted from normal builds.
+- `scripts/verify.sh` builds, tests, and runs `clippy -D warnings` for both default and
+  `--features labs` builds, and asserts the release binary's `--help` contains no `--lab-*`.
+- `scripts/runlabs.sh` checks for `--features labs` before running labs.
+
 ## Phase 10.15 / 10.16 / 10.17 / 10.18 — Download, socket, password-world, and homepage hardening
 
 - `download.rs` + `download_ui.rs` (10.15): strips Unicode bidi override/isolate characters from
