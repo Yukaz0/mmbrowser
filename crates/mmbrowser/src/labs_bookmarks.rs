@@ -109,6 +109,29 @@ pub fn run(app: &Rc<BrowserApp>) {
             "ff-dup-keeps-existing",
             find("https://seeded.test/").map(|b| b.title.as_str()) == Some("Seeded <b> & \"q\""),
         ));
+        // 10.11: Firefox nested folders preserved on import and round-tripped on export.
+        c.push((
+            "ff-folders-preserved",
+            find("https://one.test/").map(|b| b.folder.as_str()) == Some("Bookmarks Toolbar")
+                && find("https://two.test/?a=1&b=2").map(|b| b.folder.as_str())
+                    == Some("Bookmarks Toolbar/Nested")
+                && find("about:blank").map(|b| b.folder.as_str()) == Some(""),
+        ));
+        fresh
+            .bookmark_set_folder("https://other.test/", "Reading/Rust")
+            .ok();
+        let nested_out = dir.join("nested.html");
+        let _ = export_file(&fresh, &nested_out);
+        let mut fresh2 = Store::open(&dir.join("fresh2.db")).expect("fresh2 store");
+        let _ = import_file(&mut fresh2, &nested_out, 7);
+        let back2 = fresh2.bookmark_list().unwrap_or_default();
+        let find2 = |u: &str| back2.iter().find(|b| b.url == u);
+        c.push((
+            "folders-export-roundtrip",
+            find2("https://two.test/?a=1&b=2").map(|b| b.folder.as_str())
+                == Some("Bookmarks Toolbar/Nested")
+                && find2("https://other.test/").map(|b| b.folder.as_str()) == Some("Reading/Rust"),
+        ));
         let again = import_file(&mut fresh, &ff, 6).ok();
         c.push((
             "ff-reimport-idempotent",

@@ -3,7 +3,6 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use crate::app::BrowserApp;
-use crate::menu_icons::{icon_widget, Icon};
 
 pub(crate) fn make_dialog(
     parent: &gtk::Window,
@@ -109,90 +108,11 @@ pub fn show_cheatsheet(parent: &gtk::Window) {
 
 type RefreshCb = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
 
-pub fn show_bookmarks(app: &Rc<BrowserApp>) {
-    let (dialog, area) = make_dialog(&app.window, "Bookmarks", 560, 400);
-    let search = gtk::Entry::new();
-    search.set_placeholder_text(Some("Search bookmarks..."));
-    let top = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    let (btn_imp, btn_exp) = (
-        gtk::Button::with_label("Import..."),
-        gtk::Button::with_label("Export..."),
-    );
-    top.pack_start(&search, true, true, 0);
-    top.pack_end(&btn_exp, false, false, 0);
-    top.pack_end(&btn_imp, false, false, 0);
-    area.pack_start(&top, false, false, 0);
-    let (scroll, list) = make_list();
-    area.pack_start(&scroll, true, true, 0);
+#[path = "bookmarks_tree.rs"]
+mod bookmarks_tree;
 
-    let slot: RefreshCb = Rc::default();
-    let (a, lc, sc, dc, sl) = (
-        Rc::clone(app),
-        list,
-        search.clone(),
-        dialog.clone(),
-        Rc::clone(&slot),
-    );
-    *slot.borrow_mut() = Some(Rc::new(move || {
-        for c in lc.children() {
-            lc.remove(&c);
-        }
-        let q = sc.text().trim().to_ascii_lowercase();
-        for row in a.store.borrow().bookmark_list().unwrap_or_default() {
-            if !q.is_empty()
-                && !row.title.to_ascii_lowercase().contains(&q)
-                && !row.url.to_ascii_lowercase().contains(&q)
-            {
-                continue;
-            }
-            let hb = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-            let open = two_line_btn(&row.title, &row.url);
-            let (a2, u, d2) = (Rc::clone(&a), row.url.clone(), dc.clone());
-            open.connect_clicked(move |_| {
-                a2.open_tab(&u);
-                d2.response(gtk::ResponseType::Close);
-            });
-            let del = gtk::Button::new();
-            del.set_image(Some(&icon_widget(Icon::Close)));
-            del.set_relief(gtk::ReliefStyle::None);
-            let (a2, u, sl2) = (Rc::clone(&a), row.url, Rc::clone(&sl));
-            del.connect_clicked(move |_| {
-                a2.store.borrow_mut().bookmark_remove(&u).ok();
-                crate::page_state::sync_bookmark_btn(&a2);
-                if let Some(f) = sl2.borrow().clone() {
-                    f();
-                }
-            });
-            hb.pack_start(&open, true, true, 0);
-            hb.pack_end(&del, false, false, 0);
-            let lr = gtk::ListBoxRow::new();
-            lr.add(&hb);
-            lc.add(&lr);
-        }
-        lc.show_all();
-    }));
-    let sl = Rc::clone(&slot);
-    search.connect_changed(move |_| {
-        if let Some(f) = sl.borrow().clone() {
-            f();
-        }
-    });
-    let (a, sl) = (Rc::clone(app), Rc::clone(&slot));
-    btn_imp.connect_clicked(move |_| {
-        if crate::bookmarks_io::import_dialog(&a) {
-            crate::page_state::sync_bookmark_btn(&a);
-            let f = sl.borrow().clone();
-            if let Some(f) = f {
-                f();
-            }
-        }
-    });
-    let a = Rc::clone(app);
-    btn_exp.connect_clicked(move |_| crate::bookmarks_io::export_dialog(&a));
-    if let Some(f) = slot.borrow().clone() {
-        f();
-    }
-    run_dialog(&dialog);
+pub fn show_bookmarks(app: &Rc<BrowserApp>) {
+    bookmarks_tree::show_bookmarks(app);
 }
 
 pub fn show_history(app: &Rc<BrowserApp>) {

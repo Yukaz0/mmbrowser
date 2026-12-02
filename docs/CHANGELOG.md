@@ -1,5 +1,18 @@
 # CHANGELOG — mmbrowser
 
+## Phase 10.11 — Bookmark folders (store, tree dialog, nested import/export)
+
+- `store_bookmarks.rs`: added migration `10.11 bookmarks.folder` (`TEXT NOT NULL DEFAULT ''`),
+  `clean_folder`, `Store::bookmark_set_folder`, and folder-aware `bookmark_import`/`bookmark_list`.
+- `bookmarks_io.rs`: Netscape HTML parser now tracks `<H3>`/`<DL>` folder nesting instead of
+  flattening; exporter emits nested `<DT><H3>...</H3><DL><p>...</DL><p>` trees for round-trip
+  compatibility with Firefox and Chrome.
+- `bookmarks_tree.rs` + `dialogs.rs`: replaced the flat bookmarks list with an expandable
+  `gtk::TreeView` (`gtk::TreeStore`) supporting nested folders, search across title/URL/folder,
+  Open, Move to Folder..., Delete, Import..., and Export....
+- Extended `--lab-bookmarks` to 20 checks verifying Firefox folder preservation and export
+  round-trip.
+
 ## Phase 10.8 / 10.9 / 10.10 — Proxy/Tor mode, security levels, and fingerprint reduction
 
 - `privacy/proxy.rs` (10.8): Settings Proxy selector (`System`, `No proxy`, `Custom SOCKS5 / HTTP`,

@@ -1,6 +1,7 @@
-// 9.16 Bookmark import/export in the Netscape bookmark HTML format (Firefox and Chrome both
-// read and write it). The store has no folders, so export is flat and import flattens
-// folders (the count is reported). The parser is a tolerant hand-written scanner: no crate.
+// 9.16 / 10.11 Bookmark import/export in the Netscape bookmark HTML format (Firefox and Chrome
+// both read and write it). Preserves nested folder paths (`folder` column) on import and export.
+// The parser is a tolerant hand-written scanner: no crate.
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::rc::Rc;
 
@@ -9,7 +10,7 @@ use gtk::prelude::*;
 use crate::app::BrowserApp;
 use crate::sanitize::escape_html;
 use crate::store::Store;
-use crate::store_bookmarks::BookmarkRow;
+use crate::store_bookmarks::{clean_folder, BookmarkRow};
 
 pub(crate) const MAX_BYTES: u64 = 20 * 1024 * 1024;
 pub(crate) const MAX_ENTRIES: usize = 50_000;
@@ -17,7 +18,7 @@ const MAX_URL: usize = 8192;
 
 #[derive(Debug, Default, PartialEq)]
 pub(crate) struct Parsed {
-    pub items: Vec<(String, String, i64)>, // url, title, added_ms (0 = unknown)
+    pub items: Vec<(String, String, i64, String)>, // url, title, added_ms, folder
     pub unsafe_skipped: usize,
     pub folders: usize,
     pub truncated: bool,
@@ -42,10 +43,7 @@ impl Summary {
             self.unsafe_skipped
         );
         if self.folders > 0 {
-            s += &format!(
-                "\n{} folders were flattened (folders are not supported).",
-                self.folders
-            );
+            s += &format!("\n{} folders preserved.", self.folders);
         }
         if self.truncated {
             s += &format!("\nStopped after {MAX_ENTRIES} entries.");
@@ -54,20 +52,50 @@ impl Summary {
     }
 }
 
+#[derive(Default)]
+struct FolderNode<'a> {
+    items: Vec<&'a BookmarkRow>,
+    children: BTreeMap<String, FolderNode<'a>>,
+}
+
+fn emit_folder(out: &mut String, node: &FolderNode<'_>, depth: usize) {
+    let pad = "    ".repeat(depth);
+    for r in &node.items {
+        out.push_str(&format!(
+            "{pad}<DT><A HREF=\"{}\" ADD_DATE=\"{}\">{}</A>\n",
+            escape_html(&r.url),
+            r.created_ms / 1000,
+            escape_html(&r.title)
+        ));
+    }
+    for (name, child) in &node.children {
+        out.push_str(&format!(
+            "{pad}<DT><H3>{}</H3>\n{pad}<DL><p>\n",
+            escape_html(name)
+        ));
+        emit_folder(out, child, depth + 1);
+        out.push_str(&format!("{pad}</DL><p>\n"));
+    }
+}
+
 pub(crate) fn to_netscape(rows: &[BookmarkRow]) -> String {
+    let mut root = FolderNode::default();
+    for r in rows {
+        let mut cur = &mut root;
+        let path = clean_folder(&r.folder);
+        if !path.is_empty() {
+            for seg in path.split('/') {
+                cur = cur.children.entry(seg.to_string()).or_default();
+            }
+        }
+        cur.items.push(r);
+    }
     let mut out = String::from(
         "<!DOCTYPE NETSCAPE-Bookmark-file-1>\n\
          <META HTTP-EQUIV=\"Content-Type\" CONTENT=\"text/html; charset=UTF-8\">\n\
          <TITLE>Bookmarks</TITLE>\n<H1>Bookmarks</H1>\n<DL><p>\n",
     );
-    for r in rows {
-        out += &format!(
-            "    <DT><A HREF=\"{}\" ADD_DATE=\"{}\">{}</A>\n",
-            escape_html(&r.url),
-            r.created_ms / 1000,
-            escape_html(&r.title)
-        );
-    }
+    emit_folder(&mut out, &root, 1);
     out + "</DL><p>\n"
 }
 
@@ -176,6 +204,8 @@ fn tag_end(b: &[u8], from: usize) -> usize {
 pub(crate) fn parse_netscape(html: &str) -> Parsed {
     let b = html.as_bytes();
     let mut out = Parsed::default();
+    let mut dl_stack: Vec<Option<String>> = Vec::new();
+    let mut pending_folder: Option<String> = None;
     let mut i = 0;
     while let Some(off) = html[i..].find('<') {
         let start = i + off;
@@ -187,7 +217,20 @@ pub(crate) fn parse_netscape(html: &str) -> Parsed {
             .next()
             .unwrap_or("");
         if name.eq_ignore_ascii_case("h3") {
+            let close = b[i..]
+                .windows(4)
+                .position(|w| w.eq_ignore_ascii_case(b"</h3"))
+                .map_or(b.len(), |p| i + p);
+            let fname = decode_entities(&html[i..close]).replace('/', "-");
+            let fname = fname.trim().to_string();
             out.folders += 1;
+            pending_folder = (!fname.is_empty()).then_some(fname);
+            i = close;
+        } else if name.eq_ignore_ascii_case("dl") {
+            dl_stack.push(pending_folder.take());
+        } else if name.eq_ignore_ascii_case("/dl") {
+            dl_stack.pop();
+            pending_folder = None;
         } else if name.eq_ignore_ascii_case("a") {
             let close = b[i..]
                 .windows(3)
@@ -204,7 +247,13 @@ pub(crate) fn parse_netscape(html: &str) -> Parsed {
                 let added = attr(inner, "add_date")
                     .and_then(|d| d.trim().parse::<i64>().ok())
                     .map_or(0, |s| s.saturating_mul(1000));
-                out.items.push((url, title.trim().to_string(), added));
+                let folder = dl_stack
+                    .iter()
+                    .filter_map(|f| f.as_deref())
+                    .collect::<Vec<_>>()
+                    .join("/");
+                out.items
+                    .push((url, title.trim().to_string(), added, folder));
             }
             i = close;
         }
@@ -214,10 +263,17 @@ pub(crate) fn parse_netscape(html: &str) -> Parsed {
 
 pub(crate) fn import_text(store: &mut Store, text: &str, now_ms: i64) -> Result<Summary, String> {
     let p = parse_netscape(text);
-    let items: Vec<(&str, &str, i64)> = p
+    let items: Vec<(&str, &str, i64, &str)> = p
         .items
         .iter()
-        .map(|(u, t, d)| (u.as_str(), t.as_str(), if *d > 0 { *d } else { now_ms }))
+        .map(|(u, t, d, f)| {
+            (
+                u.as_str(),
+                t.as_str(),
+                if *d > 0 { *d } else { now_ms },
+                f.as_str(),
+            )
+        })
         .collect();
     let imported = store.bookmark_import(&items).map_err(|e| e.to_string())?;
     Ok(Summary {
@@ -305,31 +361,41 @@ pub fn export_dialog(app: &Rc<BrowserApp>) {
 mod tests {
     use super::*;
 
-    fn row(url: &str, title: &str, ms: i64) -> BookmarkRow {
+    fn row(url: &str, title: &str, ms: i64, folder: &str) -> BookmarkRow {
         BookmarkRow {
             id: 0,
             url: url.into(),
             title: title.into(),
             created_ms: ms,
+            folder: folder.into(),
         }
     }
 
     #[test]
     fn round_trip_with_escaping() {
-        let rows = vec![row(
-            "https://a.test/?x=1&y=\"2\"",
-            "Tom & <Jerry> 'q'",
-            5000,
-        )];
+        let rows = vec![
+            row("https://a.test/?x=1&y=\"2\"", "Tom & <Jerry> 'q'", 5000, ""),
+            row("https://b.test/", "Nested", 6000, "Work/Docs"),
+        ];
         let html = to_netscape(&rows);
         assert!(html.starts_with("<!DOCTYPE NETSCAPE-Bookmark-file-1>"));
         assert!(html.contains("Tom &amp; &lt;Jerry&gt; &#39;q&#39;"));
         assert!(html.contains("&amp;y=&quot;2&quot;"));
         assert!(html.contains("ADD_DATE=\"5\""));
+        assert!(html.contains("<H3>Work</H3>"));
+        assert!(html.contains("<H3>Docs</H3>"));
         let p = parse_netscape(&html);
         assert_eq!(
             p.items,
-            vec![(rows[0].url.clone(), rows[0].title.clone(), 5000)]
+            vec![
+                (rows[0].url.clone(), rows[0].title.clone(), 5000, "".into()),
+                (
+                    rows[1].url.clone(),
+                    rows[1].title.clone(),
+                    6000,
+                    "Work/Docs".into()
+                ),
+            ]
         );
     }
 
@@ -363,8 +429,11 @@ mod tests {
         );
         assert_eq!(p.items[0].1, "A & B");
         assert_eq!(p.items[0].2, 100_000);
+        assert_eq!(p.items[0].3, "Toolbar");
         assert_eq!(p.items[1].1, "B!A");
         assert_eq!(p.items[1].2, 7000);
+        assert_eq!(p.items[1].3, "Toolbar/Inner");
+        assert_eq!(p.items[2].3, "Toolbar");
         assert_eq!((p.unsafe_skipped, p.folders), (4, 2));
     }
 

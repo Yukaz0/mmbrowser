@@ -777,8 +777,17 @@ Disk and process hygiene (owner 2026-11-29):
       `--lab-memlimit` (limit forced to 128 MB, page allocates until killed, reloaded).
 
 Organisation:
-- [ ] 10.11 Bookmark folders (store column + tree in the dialog); import keeps
-      Firefox/Chrome folders instead of flattening.
+- [x] 10.11 Bookmark folders (store column + tree in the dialog); import keeps
+      Firefox/Chrome folders instead of flattening. DONE: `store_bookmarks.rs`
+      adds migration `10.11 bookmarks.folder` (`TEXT NOT NULL DEFAULT ''`),
+      `clean_folder`, `bookmark_set_folder`, and folder-aware `bookmark_import`;
+      `bookmarks_io.rs` preserves nested `<H3>`/`<DL>` folder hierarchy on both
+      import and export (`to_netscape`/`parse_netscape`); `bookmarks_tree.rs`
+      replaces the flat list with an expandable `gtk::TreeView`/`gtk::TreeStore`
+      dialog with search (title/URL/folder), Open, Move to Folder…, Delete,
+      Import…, Export… (shrinking `dialogs.rs` to 217 pure LOC). Unit tests +
+      `--lab-bookmarks` (20/20 PASS incl. `ff-folders-preserved` and
+      `folders-export-roundtrip`).
 
 ## Explicit non-goals (v1)
 
