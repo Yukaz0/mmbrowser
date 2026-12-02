@@ -205,7 +205,11 @@ pub(crate) fn append_tab(
     let page = app.notebook.append_page(stack, None::<&gtk::Widget>);
     app.notebook.set_tab_reorderable(stack, true);
     app.page_to_id.borrow_mut().insert(page, id);
-    let ws = app.store.borrow().tab_workspace(id);
+    let ws = if crate::private::is_private_id(id) {
+        app.sidebar.ws.state.current.get()
+    } else {
+        app.store.borrow().tab_workspace(id)
+    };
     app.sidebar.add_row(id, label, icon, mute, ws);
     page
 }

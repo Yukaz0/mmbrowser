@@ -108,10 +108,15 @@ pub(crate) fn handoff(last: &Cell<Option<Instant>>, gesture: bool, url: &str) {
 }
 
 /// Open a URL a page asked for (window.open, target=_blank, ctrl/middle click) in a new tab.
+#[cfg(feature = "labs")]
 pub(crate) fn open_from_page(app: &Rc<BrowserApp>, uri: &str) {
+    open_from_page_ex(app, uri, false);
+}
+
+pub(crate) fn open_from_page_ex(app: &Rc<BrowserApp>, uri: &str, private: bool) {
     let target = crate::sanitize::resolve_intent_url(uri).unwrap_or_else(|| uri.to_string());
     if page_may_load(&target) {
-        app.open_tab(&target);
+        crate::navigation::open_tab_ex(app, &target, private);
     } else {
         #[cfg(feature = "labs")]
         BLOCKED.fetch_add(1, Ordering::Relaxed);

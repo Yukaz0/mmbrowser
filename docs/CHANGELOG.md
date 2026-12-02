@@ -1,5 +1,16 @@
 # CHANGELOG — mmbrowser
 
+## Phase 10.4 — Private tabs (ephemeral WebContext, zero persistence)
+
+- `private.rs` + `web_ctx::build_ephemeral()`: separate ephemeral `WebsiteDataManager`/`WebContext`
+  with sandbox, PSON, memory limit, TLS Fail, ITP, cookie policy, spellcheck, and `mmb-web` naming,
+  but no persistent cookie store or favicon DB.
+- Private tabs use negative in-memory IDs (`< 0`), display `[P]` accent labels (`Ctrl+Shift+N` and
+  burger "New Private Tab"), keep child tabs/popups private, and never write to session SQLite,
+  history, closed-tabs stack, password capture, downloads list, disk snapshots, or `site_zoom`.
+- Closing the last private tab clears and drops the ephemeral `WebContext` (`private::maybe_wipe`).
+- New `--lab-private` (`labs_private.rs`, 14 checks) added to `scripts/runlabs.sh`.
+
 ## Phase 10.7 — Clear data on exit and per-site JavaScript toggle
 
 - `clear_on_exit.rs` + `settings_ui.rs` + `app.rs`: added "Clear on exit" checkboxes in Settings

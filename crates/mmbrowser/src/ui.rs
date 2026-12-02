@@ -65,6 +65,7 @@ paned > separator:hover { background: @accent; }
 .sidebar .ws-bar .ws-active { background: @surface_hi; color: @fg; }
 label.suspend-hint { color: @fg_dim; }
 label.suspended { color: @fg_dim; }
+label.private-tab { color: @accent; font-style: italic; }
 .sidebar row:selected label.suspended { color: @fg_dim; }
 .essentials button { background: @surface; border-radius: 4px; padding: 6px 6px; margin: 2px; color: @fg; }
 .essentials button:hover { background: @surface_hi; color: @fg; }
@@ -132,6 +133,7 @@ pub(crate) fn wire_history(
     app: &Rc<crate::app::BrowserApp>,
     id: i64,
 ) {
+    let ephemeral = view.is_ephemeral() || crate::private::is_private_id(id);
     {
         let store = Rc::clone(&store);
         let app = Rc::clone(app);
@@ -139,11 +141,15 @@ pub(crate) fn wire_history(
             if ev == LoadEvent::Committed {
                 if let Some(uri) = v.uri() {
                     if uri.starts_with("http") {
-                        let mut s = store.borrow_mut();
-                        s.record_history(&uri, None, now_ms()).ok();
-                        s.set_url(id, &uri).ok();
-                        drop(s);
-                        // Background tabs and the non-focused pane must not take over the URL bar.
+                        if ephemeral {
+                            if let Some(t) = app.tabs.borrow_mut().get_mut(&id) {
+                                t.url = uri.to_string();
+                            }
+                        } else {
+                            let mut s = store.borrow_mut();
+                            s.record_history(&uri, None, now_ms()).ok();
+                            s.set_url(id, &uri).ok();
+                        }
                         if crate::split::target(&app) == Some(id) {
                             app.url_entry.set_text(&uri);
                         }
@@ -151,6 +157,9 @@ pub(crate) fn wire_history(
                 }
             }
         });
+    }
+    if ephemeral {
+        return;
     }
     {
         let store = Rc::clone(&store);

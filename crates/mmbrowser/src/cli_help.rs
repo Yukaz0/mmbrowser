@@ -38,6 +38,7 @@ Options:
   --lab-crash           Kill the web process; check auto-reload of the current URL and loop guard
   --lab-tls             Run certificate error page + proceed-token test (spawns openssl and the fixture server)
   --lab-clear-data      Run clear-site-data acceptance test (spawns the fixture server)
+  --lab-private         Run private-tab ephemeral isolation and wipe test (spawns the fixture server)
   --lab-https-only      Run HTTPS-only upgrade + interstitial test (spawns the fixture server)
   --lab-scheme-guard    Run page-initiated file:/data: block + mailto/tel handoff gate test (spawns the fixture server)
   --lab-site-zoom       Run per-site zoom acceptance test (spawns the fixture server)
@@ -118,6 +119,9 @@ pub(crate) fn run_labs(
     }
     if util::flag("--lab-clear-data") || util::flag("--lab-https-only") {
         crate::labs_privacy::run(app);
+    }
+    if util::flag("--lab-private") {
+        crate::labs_private::run(app);
     }
     if util::flag("--lab-site-zoom")
         || util::flag("--lab-view-source")

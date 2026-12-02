@@ -10,6 +10,9 @@ pub(crate) fn handle_key_action(app: &Rc<BrowserApp>, action: KeyAction) -> bool
         KeyAction::NewTab => {
             app.open_tab("about:home");
         }
+        KeyAction::NewPrivateTab => {
+            crate::private::open_private_tab(app, "about:home");
+        }
         KeyAction::CloseTab => match crate::split::target(app) {
             Some(id) => app.close_tab(id),
             None => return false,

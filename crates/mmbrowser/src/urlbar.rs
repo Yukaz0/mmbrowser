@@ -121,7 +121,9 @@ pub fn navigate_focused(app: &Rc<BrowserApp>, text: &str) {
             if let Some(tmut) = app.tabs.borrow_mut().get_mut(&id) {
                 tmut.url = target.clone();
             }
-            app.store.borrow_mut().set_url(id, &target).ok();
+            if !crate::private::is_private_id(id) {
+                app.store.borrow_mut().set_url(id, &target).ok();
+            }
             crate::navigation::load_homepage(app, &view);
         }
         Some(view) => crate::https_only::load(app, &view, &target),
@@ -129,7 +131,9 @@ pub fn navigate_focused(app: &Rc<BrowserApp>, text: &str) {
             if let Some(tmut) = app.tabs.borrow_mut().get_mut(&id) {
                 tmut.url = target.clone();
             }
-            app.store.borrow_mut().set_url(id, &target).ok();
+            if !crate::private::is_private_id(id) {
+                app.store.borrow_mut().set_url(id, &target).ok();
+            }
             let me = Rc::clone(app);
             glib::MainContext::default().spawn_local(async move {
                 crate::lifecycle::resume(&me, id).await;

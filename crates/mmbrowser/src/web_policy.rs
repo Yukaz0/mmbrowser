@@ -60,7 +60,11 @@ pub fn wire_policy_decision(app: &Rc<BrowserApp>, view: &WebView) {
                                 uri.as_str(),
                             );
                         } else {
-                            crate::scheme_guard::open_from_page(&app_rc, uri.as_str());
+                            crate::scheme_guard::open_from_page_ex(
+                                &app_rc,
+                                uri.as_str(),
+                                v_clone.is_ephemeral(),
+                            );
                         }
                     }
                 }
@@ -83,7 +87,11 @@ pub fn wire_policy_decision(app: &Rc<BrowserApp>, view: &WebView) {
                                 & gtk::gdk::ModifierType::CONTROL_MASK.bits())
                                 != 0;
                             if (is_middle || is_ctrl) && !crate::scheme_guard::is_handoff(uri_str) {
-                                crate::scheme_guard::open_from_page(&app_rc, uri_str);
+                                crate::scheme_guard::open_from_page_ex(
+                                    &app_rc,
+                                    uri_str,
+                                    v_clone.is_ephemeral(),
+                                );
                                 decision.ignore();
                                 return true;
                             }
@@ -112,7 +120,7 @@ pub fn wire_policy_decision(app: &Rc<BrowserApp>, view: &WebView) {
     });
 
     let app_rc2 = Rc::clone(app);
-    view.connect_create(move |_, nav_action| {
+    view.connect_create(move |v, nav_action| {
         if let Some(req) = nav_action.request() {
             if let Some(uri) = req.uri() {
                 if crate::scheme_guard::is_handoff(uri.as_str()) {
@@ -122,7 +130,11 @@ pub fn wire_policy_decision(app: &Rc<BrowserApp>, view: &WebView) {
                         uri.as_str(),
                     );
                 } else {
-                    crate::scheme_guard::open_from_page(&app_rc2, uri.as_str());
+                    crate::scheme_guard::open_from_page_ex(
+                        &app_rc2,
+                        uri.as_str(),
+                        v.is_ephemeral(),
+                    );
                 }
             }
         }
@@ -140,7 +152,9 @@ pub fn configure_web_view(app: &Rc<BrowserApp>, view: &WebView) {
     wire_policy_decision(app, view);
     crate::gesture::wire_swipe(app, view);
     crate::capture::wire_media_signals(app, view);
-    crate::passwords::wire_password_capture(app, view);
+    if !view.is_ephemeral() {
+        crate::passwords::wire_password_capture(app, view);
+    }
     crate::permissions::wire(app, view);
     crate::https_only::wire(app, view);
     crate::site_zoom::wire(app, view);

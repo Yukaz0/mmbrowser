@@ -53,7 +53,11 @@ fn on_reordered(app: &BrowserApp, child: &gtk::Widget, to: u32) {
     if let Some(p) = app.notebook.current_page() {
         app.sidebar.select(p);
     }
-    app.store.borrow_mut().set_tab_order(&order).ok();
+    let persisted: Vec<i64> = order
+        .into_iter()
+        .filter(|id| !crate::private::is_private_id(*id))
+        .collect();
+    app.store.borrow_mut().set_tab_order(&persisted).ok();
 }
 
 /// Put tab `id` at the position of tab `target` (same workspace only).

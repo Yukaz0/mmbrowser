@@ -183,6 +183,57 @@ pub(crate) fn page_to_id_from_store(app: &crate::app::BrowserApp, id: i64) -> u3
         .unwrap_or(0)
 }
 
+pub(crate) fn close_store_tab(app: &crate::app::BrowserApp, id: i64) {
+    match app.store.borrow_mut().close(id) {
+        Ok(Some(snap_str)) => {
+            let snap_path = std::path::PathBuf::from(&snap_str);
+            if crate::snapshot::is_safe_snapshot_path(&app.snap_dir, id, &snap_path) {
+                if let Err(e) = std::fs::remove_file(&snap_path) {
+                    if e.kind() != std::io::ErrorKind::NotFound {
+                        eprintln!(
+                            "[close] failed to unlink snapshot {}: {e}",
+                            snap_path.display()
+                        );
+                    }
+                }
+            } else {
+                eprintln!("[close] rejecting unsafe snapshot path '{snap_str}' for tab {id}");
+            }
+        }
+        Ok(None) => {}
+        Err(e) => eprintln!("[close] store close failed for tab {id}: {e}"),
+    }
+}
+
+pub(crate) fn sync_focus_bar(app: &crate::app::BrowserApp, f_id: i64) {
+    use gtk::prelude::*;
+    if crate::private::is_private_id(f_id) {
+        app.btn_pin.set_active(false);
+        if let Some(u) = app.tabs.borrow().get(&f_id).map(|t| {
+            t.view
+                .as_ref()
+                .and_then(webkit2gtk::WebViewExt::uri)
+                .map(|u| u.to_string())
+                .unwrap_or_else(|| t.url.clone())
+        }) {
+            app.url_entry.set_text(&u);
+        }
+        return;
+    }
+    let now = crate::ui::now_ms();
+    app.store.borrow_mut().touch_focus(f_id, now).ok();
+    let is_pinned = app
+        .store
+        .borrow()
+        .get(f_id)
+        .map(|r| r.keep_alive)
+        .unwrap_or(false);
+    app.btn_pin.set_active(is_pinned);
+    if let Ok(row) = app.store.borrow().get(f_id) {
+        app.url_entry.set_text(&row.url);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

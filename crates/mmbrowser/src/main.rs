@@ -48,6 +48,8 @@ pub mod labs_print;
 #[cfg(feature = "labs")]
 pub mod labs_privacy;
 #[cfg(feature = "labs")]
+pub mod labs_private;
+#[cfg(feature = "labs")]
 pub mod labs_race;
 #[cfg(feature = "labs")]
 pub mod labs_sandbox;
@@ -74,6 +76,7 @@ pub mod passwords_keyring;
 pub mod passwords_ui;
 pub mod permissions;
 pub mod printing;
+pub mod private;
 pub mod procstat;
 pub mod reader;
 pub mod reload;

@@ -1,17 +1,19 @@
 use gtk::prelude::*;
-use std::path::PathBuf;
 use std::rc::Rc;
 use webkit2gtk::{glib, LoadEvent, WebViewExt};
 
 use crate::app::BrowserApp;
 use crate::sanitize::{attach_error_handlers, normalize_url_input};
 use crate::scheduler;
-use crate::snapshot::is_safe_snapshot_path;
 use crate::suspend::suspend;
 use crate::tabs::Tab;
 use crate::ui::{now_ms, wire_history};
 
 pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
+    open_tab_ex(app, raw_url, false)
+}
+
+pub fn open_tab_ex(app: &Rc<BrowserApp>, raw_url: &str, private: bool) -> i64 {
     let normalized = normalize_url_input(raw_url, &crate::search::current_template(app));
     let url = if normalized.is_empty() {
         "about:home"
@@ -32,18 +34,28 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
 
     let now = now_ms();
     let started_ms = now;
-    let inserted = app.store.borrow_mut().insert(url, now);
-    let id = match inserted {
-        Ok(id) => id,
-        Err(e) => {
-            eprintln!("[nav] could not persist new tab: {e}");
-            return -1; // no tab opened; callers ignore the id
+    let id = if private {
+        crate::private::next_id()
+    } else {
+        let ws = app.sidebar.ws.state.current.get();
+        let mut s = app.store.borrow_mut();
+        match s.insert(url, now) {
+            Ok(id) => {
+                s.set_tab_workspace(id, ws).ok();
+                id
+            }
+            Err(e) => {
+                eprintln!("[nav] could not persist new tab: {e}");
+                return -1;
+            }
         }
     };
-    let ws = app.sidebar.ws.state.current.get();
-    app.store.borrow_mut().set_tab_workspace(id, ws).ok();
 
-    let view = crate::web_ctx::new_view();
+    let view = if private {
+        crate::private::new_view(app)
+    } else {
+        crate::web_ctx::new_view()
+    };
     if let Some(mgr) = view.user_content_manager() {
         app.adblock.attach(&mgr);
     }
@@ -54,7 +66,10 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
     } else {
         crate::https_only::load(app, &view, url);
     }
-    let label = crate::tabs::tab_label("loading");
+    let label = crate::tabs::tab_label(if private { "[P] loading" } else { "loading" });
+    if private {
+        label.style_context().add_class("private-tab");
+    }
     let icon = crate::favicon::tab_icon();
     let mute_btn = crate::tab_mute::mute_button(&app.sidebar.on_mute, id);
     crate::favicon::wire_tab(&view, &icon);
@@ -86,7 +101,11 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
         let lbl = label.clone();
         view.connect_notify_local(Some("title"), move |view2, _| {
             if let Some(t) = view2.title() {
-                lbl.set_text(t.as_ref());
+                if private {
+                    lbl.set_text(&crate::private::format_title(t.as_ref()));
+                } else {
+                    lbl.set_text(t.as_ref());
+                }
             }
         });
     }
@@ -112,13 +131,16 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
     app.notebook.set_current_page(Some(page_num));
     app.sidebar.select(page_num);
     *app.focused.borrow_mut() = Some(id);
-    app.store.borrow_mut().touch_focus(id, now).ok();
-    let is_pinned = app
-        .store
-        .borrow()
-        .get(id)
-        .map(|r| r.keep_alive)
-        .unwrap_or(false);
+    if !private {
+        app.store.borrow_mut().touch_focus(id, now).ok();
+    }
+    let is_pinned = !private
+        && app
+            .store
+            .borrow()
+            .get(id)
+            .map(|r| r.keep_alive)
+            .unwrap_or(false);
     app.btn_pin.set_active(is_pinned);
     crate::page_state::sync_active_chrome(app);
     id
@@ -129,7 +151,10 @@ pub fn close_tab(app: &Rc<BrowserApp>, id: i64) {
     let Some(tab) = app.tabs.borrow_mut().remove(&id) else {
         return;
     };
-    crate::page_state::record_closed_tab(app, &tab);
+    let is_priv = crate::private::is_private_id(id);
+    if !is_priv {
+        crate::page_state::record_closed_tab(app, &tab);
+    }
     let page = app
         .page_to_id
         .borrow()
@@ -148,26 +173,10 @@ pub fn close_tab(app: &Rc<BrowserApp>, id: i64) {
         unsafe { view.destroy() };
     }
 
-    match app.store.borrow_mut().close(id) {
-        Ok(Some(snap_str)) => {
-            let snap_path = PathBuf::from(&snap_str);
-            if is_safe_snapshot_path(&app.snap_dir, id, &snap_path) {
-                if let Err(e) = std::fs::remove_file(&snap_path) {
-                    if e.kind() != std::io::ErrorKind::NotFound {
-                        eprintln!(
-                            "[close] failed to unlink snapshot {}: {e}",
-                            snap_path.display()
-                        );
-                    }
-                }
-            } else {
-                eprintln!("[close] rejecting unsafe snapshot path '{snap_str}' for tab {id}");
-            }
-        }
-        Ok(None) => {}
-        Err(e) => {
-            eprintln!("[close] store close failed for tab {id}: {e}");
-        }
+    if is_priv {
+        crate::private::maybe_wipe(app);
+    } else {
+        crate::tabs::close_store_tab(app, id);
     }
 
     let was_focused = *app.focused.borrow() == Some(id);
@@ -178,19 +187,7 @@ pub fn close_tab(app: &Rc<BrowserApp>, id: i64) {
             .and_then(|p| app.page_to_id.borrow().get(&p).copied());
         *app.focused.borrow_mut() = next_focused;
         if let Some(f_id) = next_focused {
-            let now = now_ms();
-            app.store.borrow_mut().touch_focus(f_id, now).ok();
-            let is_pinned = app
-                .store
-                .borrow()
-                .get(f_id)
-                .map(|r| r.keep_alive)
-                .unwrap_or(false);
-            app.btn_pin.set_active(is_pinned);
-            let row = app.store.borrow().get(f_id);
-            if let Ok(row) = row {
-                app.url_entry.set_text(&row.url);
-            }
+            crate::tabs::sync_focus_bar(app, f_id);
         } else {
             app.btn_pin.set_active(false);
             app.url_entry.set_text("");

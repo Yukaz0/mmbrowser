@@ -6,7 +6,6 @@ use webkit2gtk::glib;
 use crate::app::{BrowserApp, KeyAction};
 use crate::keymap::map_key;
 use crate::scheduler;
-use crate::ui::now_ms;
 
 pub fn connect_signals(app: &Rc<BrowserApp>) {
     crate::sidebar::wire(app);
@@ -22,15 +21,7 @@ pub fn connect_signals(app: &Rc<BrowserApp>) {
         crate::sidebar::remember_ws(&me);
         me.sidebar.select(page_num);
         *me.focused.borrow_mut() = Some(id);
-        let now = now_ms();
-        me.store.borrow_mut().touch_focus(id, now).ok();
-        let row = me.store.borrow().get(id);
-        if let Ok(row) = row {
-            me.btn_pin.set_active(row.keep_alive);
-            me.url_entry.set_text(&row.url);
-        } else {
-            me.btn_pin.set_active(false);
-        }
+        crate::tabs::sync_focus_bar(&me, id);
         crate::page_state::sync_active_chrome(&me);
         if me.resume_armed.get()
             && me
@@ -50,6 +41,9 @@ pub fn connect_signals(app: &Rc<BrowserApp>) {
         let me = Rc::clone(app);
         app.btn_pin.connect_toggled(move |btn| {
             if let Some(focused_id) = crate::split::target(&me) {
+                if crate::private::is_private_id(focused_id) {
+                    return;
+                }
                 let active = btn.is_active();
                 let current = me
                     .store

@@ -7,6 +7,7 @@ use gtk::gdk::ModifierType as MT;
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub(crate) enum KeyAction {
     NewTab,
+    NewPrivateTab,
     CloseTab,
     UrlBar,
     /// Cycle notebook pages; +1 forward, -1 backward (wraps).
@@ -62,6 +63,9 @@ pub(crate) fn map_key(keyval: u32, state: u32) -> Option<KeyAction> {
         }
         if shift && (keyval == *kc::T || keyval == *kc::t) {
             return Some(KeyAction::ReopenClosedTab);
+        }
+        if shift && (keyval == *kc::N || keyval == *kc::n) {
+            return Some(KeyAction::NewPrivateTab);
         }
         if shift && (keyval == *kc::A || keyval == *kc::a) {
             return Some(KeyAction::SearchTabs);

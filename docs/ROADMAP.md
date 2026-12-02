@@ -584,9 +584,19 @@ Security baseline:
       `--lab-sandbox` covers these.
 
 Privacy features:
-- [ ] 10.4 Private tabs/window: separate ephemeral `WebsiteDataManager`/`WebContext`;
+- [x] 10.4 Private tabs/window: separate ephemeral `WebsiteDataManager`/`WebContext`;
       no history, session, cookies, cache, downloads list or zoom written; closing
-      the last private tab wipes it. (Was a v1 non-goal; owner asked for it.)
+      the last private tab wipes it. (Was a v1 non-goal; owner asked for it.) DONE:
+      `private.rs` + `web_ctx::build_ephemeral()` (`WebsiteDataManager::new_ephemeral()`,
+      sandbox + PSON + memory limit + TLS Fail + ITP + spellcheck, no cookies.sqlite
+      or favicon DB); negative in-memory tab IDs (`< 0`), `[P]` sidebar badge,
+      `Ctrl+Shift+N` + burger "New Private Tab"; popups/links opened from private
+      tabs stay private; skips session DB, history, closed-tabs stack, password
+      capture, downloads list, disk snapshots (never suspended to disk), and
+      `site_zoom` persistence; closing the last private tab clears and drops the
+      ephemeral context (`private::maybe_wipe`). Unit tests + `--lab-private`
+      (14/14 PASS: ephemeral isolation, zero leaks, full wipe verified on fresh
+      private session).
 - [x] 10.5 Tab mute: speaker indicator on audible tabs (`is-playing-audio`), click to
       toggle `set_is_muted`. DONE: `tab_mute.rs` + `menu_icons.rs` (`Icon::Volume` /
       `Icon::Muted`, cairo-drawn); sidebar tab rows show the speaker button whenever

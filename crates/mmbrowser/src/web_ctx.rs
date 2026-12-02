@@ -86,7 +86,7 @@ pub(crate) fn boot() {
     LIMIT_MB.set(limit);
 }
 
-fn apply_cookie_policy(mgr: &WebsiteDataManager) {
+pub(crate) fn apply_cookie_policy_to(mgr: &WebsiteDataManager) {
     if let Some(cm) = mgr.cookie_manager() {
         cm.set_accept_policy(if block_3p() {
             CookieAcceptPolicy::NoThirdParty
@@ -94,6 +94,35 @@ fn apply_cookie_policy(mgr: &WebsiteDataManager) {
             CookieAcceptPolicy::Always
         });
     }
+}
+
+fn apply_cookie_policy(mgr: &WebsiteDataManager) {
+    apply_cookie_policy_to(mgr);
+}
+
+/// 10.4: separate ephemeral WebContext with the same sandbox/PSON/memory/TLS/ITP/spellcheck
+/// settings, but NO persistent cookie store and NO favicon DB on disk.
+pub(crate) fn build_ephemeral() -> WebContext {
+    let mgr = WebsiteDataManager::new_ephemeral();
+    let mut mem = MemoryPressureSettings::new();
+    mem.set_memory_limit(limit_mb());
+    mem.set_kill_threshold(1.0);
+    mem.set_poll_interval(5.0);
+    let ctx = WebContext::builder()
+        .website_data_manager(&mgr)
+        .process_swap_on_cross_site_navigation_enabled(true)
+        .memory_pressure_settings(&mem)
+        .build();
+    if std::env::var("MMB_NO_SANDBOX").as_deref() != Ok("1") {
+        ctx.set_sandbox_enabled(true);
+    }
+    mgr.set_tls_errors_policy(TLSErrorsPolicy::Fail);
+    mgr.set_itp_enabled(true);
+    apply_cookie_policy(&mgr);
+    ctx.set_spell_checking_languages(SPELL_LANGS);
+    ctx.set_spell_checking_enabled(spellcheck());
+    setup_web_extension(&ctx);
+    ctx
 }
 
 /// File name cargo gives the mmb-webext cdylib (10.22).
@@ -202,6 +231,9 @@ pub(crate) fn set_block_3p(app: &BrowserApp, on: bool) {
     if let Some(m) = get().website_data_manager() {
         apply_cookie_policy(&m);
     }
+    if let Some(m) = crate::private::active_context().and_then(|c| c.website_data_manager()) {
+        apply_cookie_policy(&m);
+    }
 }
 
 pub(crate) fn set_spellcheck(app: &BrowserApp, on: bool) {
@@ -210,6 +242,10 @@ pub(crate) fn set_spellcheck(app: &BrowserApp, on: bool) {
     let ctx = get();
     ctx.set_spell_checking_languages(SPELL_LANGS);
     ctx.set_spell_checking_enabled(on);
+    if let Some(eph) = crate::private::active_context() {
+        eph.set_spell_checking_languages(SPELL_LANGS);
+        eph.set_spell_checking_enabled(on);
+    }
 }
 
 /// Takes effect at the next start (the setting is construct-only).

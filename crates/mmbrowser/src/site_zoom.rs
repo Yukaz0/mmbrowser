@@ -32,7 +32,9 @@ pub(crate) fn zoom_step(app: &BrowserApp, dir: i32) -> bool {
         ZOOM_STEPS[next]
     };
     set_zoom(app, &view, target);
-    app.store.borrow_mut().set_zoom(id, target).ok();
+    if !view.is_ephemeral() && !crate::private::is_private_id(id) {
+        app.store.borrow_mut().set_zoom(id, target).ok();
+    }
     true
 }
 
@@ -51,8 +53,10 @@ pub fn wire(app: &Rc<BrowserApp>, view: &WebView) {
     let me = Rc::clone(app);
     view.connect_load_changed(move |v, ev| {
         if ev == LoadEvent::Committed {
-            let z = v.uri().map_or(1.0, |u| zoom_for_url(&me, u.as_str()));
-            set_level(v, z);
+            if !v.is_ephemeral() {
+                let z = v.uri().map_or(1.0, |u| zoom_for_url(&me, u.as_str()));
+                set_level(v, z);
+            }
             sync_indicator(&me);
         }
     });
@@ -94,6 +98,11 @@ fn apply_host(app: &BrowserApp, host: &str, z: f64) {
 /// Set `target` for `view`'s host (1.0 deletes the row). Pages without a host (about:,
 /// data:, view source) only change this view and are not persisted.
 pub fn set_zoom(app: &BrowserApp, view: &WebView, target: f64) {
+    if view.is_ephemeral() {
+        view.set_zoom_level(target);
+        sync_indicator(app);
+        return;
+    }
     match view.uri().and_then(|u| host_of(u.as_str())) {
         Some(host) => {
             {

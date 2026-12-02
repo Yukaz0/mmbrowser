@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use gtk::prelude::*;
 use gtk::{gio, glib};
-use webkit2gtk::DownloadExt;
+use webkit2gtk::{DownloadExt, URIRequestExt, WebContextExt};
 
 use crate::app::BrowserApp;
 use crate::download::{retry_download, DownloadItem};
@@ -140,4 +140,36 @@ pub(crate) fn confirm_download_prompt(
         d.close();
     });
     dlg.show_all();
+}
+
+/// 10.4: wire downloads on the ephemeral WebContext without adding rows to session downloads.
+pub(crate) fn connect_ephemeral_downloads(app: &Rc<BrowserApp>, ctx: &webkit2gtk::WebContext) {
+    let dir = app.download_dir.clone();
+    let win = app.window.clone();
+    ctx.connect_download_started(move |_ctx, download| {
+        let (dir, win) = (dir.clone(), win.clone());
+        let uri = download
+            .request()
+            .and_then(|r| r.uri())
+            .map(|u| u.to_string())
+            .unwrap_or_default();
+        download.connect_decide_destination(move |d, suggested| {
+            let safe_name = crate::download::sanitize_download_filename(suggested);
+            let (d2, dir2, name2) = (d.clone(), dir.clone(), safe_name.clone());
+            confirm_download_prompt(&win, &safe_name, &uri, &dir, move |ok| {
+                if !ok {
+                    d2.cancel();
+                    return;
+                }
+                match crate::download::reserve_unique_path(&dir2, &name2) {
+                    Ok(path) => {
+                        d2.set_allow_overwrite(true);
+                        d2.set_destination(&path.to_string_lossy());
+                    }
+                    Err(_) => d2.cancel(),
+                }
+            });
+            true
+        });
+    });
 }

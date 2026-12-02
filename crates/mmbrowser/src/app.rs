@@ -194,12 +194,15 @@ impl BrowserApp {
             .borrow()
             .iter()
             .map(|(id, t)| {
-                let (last, keep) = self
-                    .store
-                    .borrow()
-                    .get(*id)
-                    .map(|r| (r.last_focus_ms, r.keep_alive))
-                    .unwrap_or((0, false));
+                let (last, keep) = if crate::private::is_private_id(*id) {
+                    (crate::ui::now_ms(), true)
+                } else {
+                    self.store
+                        .borrow()
+                        .get(*id)
+                        .map(|r| (r.last_focus_ms, r.keep_alive))
+                        .unwrap_or((0, false))
+                };
                 scheduler::TabMeta::new(
                     *id,
                     t.state,
