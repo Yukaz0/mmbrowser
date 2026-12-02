@@ -1,5 +1,18 @@
 # CHANGELOG — mmbrowser
 
+## Phase 10.7 — Clear data on exit and per-site JavaScript toggle
+
+- `clear_on_exit.rs` + `settings_ui.rs` + `app.rs`: added "Clear on exit" checkboxes in Settings
+  (cookies/site data, cache, browsing history; kv `exit_clear_site`/`exit_clear_cache`/
+  `exit_clear_history`, default off). On clean exit, `BrowserApp::run` clears selected history
+  and pumps `MainContext` (up to 3 s) for WebKit `WebsiteDataManager::clear` before WAL checkpoint.
+- `site_js.rs` + `web_policy.rs` + `burger.rs` + `store_workspace.rs`: added SQLite table
+  `js_blocked` (migration `10.7 js_blocked`), burger menu "JavaScript on this site" showing live
+  `On`/`Off` status and reloading the active view on toggle, and pre-commit `set_enable_javascript`
+  enforcement in `decide-policy` + `load-changed` (`Started`/`Redirected`).
+- Extended `--lab-clear-data` to 19 checks covering per-site JS blocking/re-enabling on `/data.html`
+  and synchronous exit clearing.
+
 ## Phase 10.5 / 10.6 — Tab mute indicator and spellcheck toggle
 
 - `tab_mute.rs` + `menu_icons.rs` + `sidebar.rs` (10.5): added cairo-drawn `Volume`/`Muted`

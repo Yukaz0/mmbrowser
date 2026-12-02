@@ -122,6 +122,7 @@ pub(crate) fn show_settings(app: &Rc<BrowserApp>) {
     zoom.connect_clicked(move |_| crate::site_zoom::show_dialog(&a));
     area.pack_start(&zoom, false, false, 0);
     crate::clear_data::attach(app, &area);
+    crate::clear_on_exit::attach(app, &area);
     let note = gtk::Label::new(Some(
         "Tab suspension and download folder: edit config.toml (restart required).",
     ));

@@ -101,6 +101,7 @@ pub fn wire_policy_decision(app: &Rc<BrowserApp>, view: &WebView) {
                                 decision.ignore();
                                 return true;
                             }
+                            crate::site_js::apply_for_url(&app_rc, &v_clone, uri_str);
                         }
                     }
                 }
@@ -143,5 +144,6 @@ pub fn configure_web_view(app: &Rc<BrowserApp>, view: &WebView) {
     crate::permissions::wire(app, view);
     crate::https_only::wire(app, view);
     crate::site_zoom::wire(app, view);
+    crate::site_js::wire(app, view);
     crate::dark_mode::wire(app, view);
 }

@@ -599,8 +599,16 @@ Privacy features:
       (Indonesian / English)" (kv `spellcheck`, default on). `--lab-settings` spellcheck
       checks (4/4: default on, live off, persisted, live on) PASS. Note: libenchant
       prints missing optional provider warnings if hunspell dicts are not installed.
-- [ ] 10.7 Clear data on exit (Settings: cookies/cache/history) and a per-site
-      JavaScript on/off toggle.
+- [x] 10.7 Clear data on exit (Settings: cookies/cache/history) and a per-site
+      JavaScript on/off toggle. DONE: `clear_on_exit.rs` adds "Clear on exit"
+      checkboxes in Settings (kv `exit_clear_site`, `exit_clear_cache`,
+      `exit_clear_history`, default off) and runs synchronously in `BrowserApp::run`
+      right after `gtk::main()` before WAL checkpoint (pumps `MainContext` up to 3 s
+      for WebKit data clear). `site_js.rs` adds table `js_blocked`, burger menu
+      "JavaScript on this site" (`On`/`Off` live state, reloads active view), and
+      enforces `set_enable_javascript` before commit (`decide-policy` + `Started`/
+      `Redirected`). Unit tests (`clear_on_exit::tests`, `site_js::tests`) +
+      `--lab-clear-data` (19/19 PASS) + `--lab-https-only` (17/17 PASS).
 
 Tor-like mode (opt-in, needs a local `tor` daemon on 127.0.0.1:9050):
 - [ ] 10.8 Proxy settings: none / system / custom SOCKS5 / "Tor (127.0.0.1:9050)",

@@ -219,6 +219,8 @@ impl BrowserApp {
         // Nothing quit the main loop when the window was closed: do it, so shutdown is clean.
         self.window.connect_destroy(|_| gtk::main_quit());
         gtk::main();
+        // 10.7: clear configured browsing data on clean exit before WAL checkpoint.
+        crate::clear_on_exit::run(self);
         // 10.21: clean shutdown (window closed, --run-for, labs): truncate the WAL.
         if let Err(e) = self.store.borrow().checkpoint() {
             eprintln!("[store] wal checkpoint failed: {e}");

@@ -182,6 +182,20 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
             crate::dark_mode::toggle_site(&a);
         },
     );
+    let (btn_js, js_lbl) = menu_button(Icon::Gear, "JavaScript on this site", "");
+    {
+        let (a, pop, lbl) = (Rc::clone(app), popover.clone(), js_lbl.clone());
+        btn_js.connect_clicked(move |_| {
+            pop.popdown();
+            crate::site_js::toggle_site(&a);
+            lbl.set_text(crate::site_js::active_state_label(&a));
+        });
+        let a2 = Rc::clone(app);
+        popover.connect_show(move |_| {
+            js_lbl.set_text(crate::site_js::active_state_label(&a2));
+        });
+    }
+    vbox.pack_start(&btn_js, false, false, 0);
     let a = Rc::clone(app);
     add_item(
         &vbox,

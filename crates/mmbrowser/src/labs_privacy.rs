@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use gtk::prelude::*;
-use webkit2gtk::{glib, WebView, WebViewExt};
+use webkit2gtk::{glib, SettingsExt, WebView, WebViewExt};
 
 use crate::app::BrowserApp;
 use crate::clear_data::{self, Range};
@@ -116,6 +116,46 @@ async fn clear_data(app: Rc<BrowserApp>, v: WebView) {
         app.store.borrow().bookmark_exists("http://keep.test/")
             && app.store.borrow().perm_get("http://keep.test", "camera") == Some(true),
     ));
+
+    // 10.7b: per-site JS toggle off -> reload /data.html writes no storage/cookie -> toggle back on.
+    let js_off = crate::site_js::toggle_site(&app);
+    c.push(("js-toggle-off", js_off == Some(("127.0.0.1".into(), false))));
+    c.push((
+        "js-setting-disabled",
+        WebViewExt::settings(&v).is_some_and(|s| !s.enables_javascript())
+            && crate::site_js::active_state_label(&app) == "Off",
+    ));
+    ms(1200).await;
+    c.push(("js-blocked-no-site-data", !has_site("127.0.0.1").await));
+
+    let js_on = crate::site_js::toggle_site(&app);
+    c.push(("js-toggle-on", js_on == Some(("127.0.0.1".into(), true))));
+    let mut restored = false;
+    for _ in 0..50 {
+        restored = has_site("127.0.0.1").await;
+        if restored {
+            break;
+        }
+        ms(100).await;
+    }
+    c.push(("js-reenabled-sets-data", restored));
+
+    // 10.7a: clear on exit wipes history and web site data synchronously.
+    use crate::clear_on_exit as coe;
+    coe::set_flag(&app, coe::KEY_SITE, true);
+    coe::set_flag(&app, coe::KEY_HISTORY, true);
+    coe::run(&app);
+    c.push((
+        "exit-clear-history",
+        app.store
+            .borrow()
+            .recent_history(50)
+            .unwrap_or_default()
+            .is_empty(),
+    ));
+    c.push(("exit-clear-site", !has_site("127.0.0.1").await));
+    coe::set_flag(&app, coe::KEY_SITE, false);
+    coe::set_flag(&app, coe::KEY_HISTORY, false);
     report("lab-clear-data", &c);
 }
 
