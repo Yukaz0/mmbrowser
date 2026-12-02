@@ -8,7 +8,33 @@ use std::rc::Rc;
 use webkit2gtk::{LoadEvent, WebView, WebViewExt};
 
 use crate::app::{BrowserApp, KeyAction};
+use crate::keymap::{ZOOM_DEFAULT, ZOOM_STEPS};
 use crate::store_zoom::host_of;
+
+pub(crate) fn zoom_step(app: &BrowserApp, dir: i32) -> bool {
+    let id = match crate::split::target(app) {
+        Some(id) => id,
+        None => return false,
+    };
+    let view = match app.tabs.borrow().get(&id).and_then(|t| t.view.clone()) {
+        Some(v) => v,
+        None => return false,
+    };
+    let current = view.zoom_level();
+    let target = if dir == 0 {
+        ZOOM_STEPS[ZOOM_DEFAULT]
+    } else {
+        let pos = ZOOM_STEPS
+            .iter()
+            .position(|&z| z >= current)
+            .unwrap_or(ZOOM_DEFAULT);
+        let next = (pos as i32 + dir).clamp(0, ZOOM_STEPS.len() as i32 - 1) as usize;
+        ZOOM_STEPS[next]
+    };
+    set_zoom(app, &view, target);
+    app.store.borrow_mut().set_zoom(id, target).ok();
+    true
+}
 
 pub(crate) fn zoom_for_url(app: &BrowserApp, url: &str) -> f64 {
     host_of(url).map_or(1.0, |h| app.store.borrow().site_zoom_get(&h).unwrap_or(1.0))

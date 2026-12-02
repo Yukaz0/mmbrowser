@@ -16,7 +16,6 @@ pub struct UiWidgets {
     pub btn_back: gtk::Button,
     pub btn_fwd: gtk::Button,
     pub btn_reload: gtk::Button,
-    pub btn_new: gtk::Button,
     pub btn_pin: gtk::ToggleButton,
     pub btn_burger: gtk::MenuButton,
     pub extras: BrowserExtras,
@@ -73,20 +72,10 @@ pub fn build_ui() -> UiWidgets {
 
     let split = crate::split::SplitView::build();
 
-    let btn_passwords = gtk::Button::new();
-    btn_passwords.set_image(Some(&icon_widget(Icon::Key)));
-    btn_passwords.set_tooltip_text(Some("Passwords (Alt+K)"));
-    btn_passwords.set_focus_on_click(false);
-
     let btn_bookmark = gtk::Button::new();
     btn_bookmark.set_image(Some(&icon_widget(Icon::Star)));
     btn_bookmark.set_tooltip_text(Some("Bookmark page (Ctrl+D)"));
     btn_bookmark.set_focus_on_click(false);
-
-    let btn_new = gtk::Button::new();
-    btn_new.set_image(Some(&icon_widget(Icon::Plus)));
-    btn_new.set_tooltip_text(Some("New tab (Ctrl+T)"));
-    btn_new.set_focus_on_click(false);
 
     let btn_pin = gtk::ToggleButton::new();
     btn_pin.set_image(Some(&icon_widget(Icon::Pin)));
@@ -95,8 +84,6 @@ pub fn build_ui() -> UiWidgets {
 
     header.pack_end(&btn_pin);
     header.pack_end(&btn_bookmark);
-    header.pack_end(&btn_passwords);
-    header.pack_end(&btn_new);
     header.pack_end(&split.btn);
     header.pack_end(&btn_burger);
 
@@ -156,7 +143,6 @@ pub fn build_ui() -> UiWidgets {
     let extras = BrowserExtras {
         btn_sidebar,
         btn_bookmark,
-        btn_passwords,
         btn_zoom,
         find_bar,
         pw_bar,
@@ -179,7 +165,6 @@ pub fn build_ui() -> UiWidgets {
         btn_back,
         btn_fwd,
         btn_reload,
-        btn_new,
         btn_pin,
         btn_burger,
         extras,

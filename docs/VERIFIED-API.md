@@ -307,3 +307,13 @@ Source: `/usr/share/gir-1.0/WebKit2-4.1.gir` and `~/.cargo/registry/src/*/webkit
 | The network process keeps `WebKitNetworkPr` (no extension runs there); comm is cut at 15 chars | match by prefix |
 | `/proc/<pid>/smaps_rollup` Pss is readable for sandboxed web processes (PSS > 0 in the lab) | Task Manager PSS works with the sandbox |
 | `PRAGMA wal_checkpoint(TRUNCATE)` through `query_row` (it returns one row) empties `state.db-wal` to 0 bytes | unit test + `verify.sh` check |
+
+## Chrome polish / favicons / URL emphasis facts (2026-11-29, webkit2gtk 2.0.2, gtk 0.18.2, pango 0.18.3)
+
+| Fact | Location | Trap it avoids |
+|---|---|---|
+| `WebsiteDataManager::set_favicons_enabled` exists in C (`WebKitWebsiteDataManager.h:87`, 2.40) and `.gir:36966`, but is NOT bound in `webkit2gtk 2.0.2` / `webkit2gtk-sys 2.0.2` | `WebKitWebsiteDataManager.h:87` vs `webkit2gtk-sys-2.0.2/src/lib.rs` | E0599 calling `mgr.set_favicons_enabled(true)` |
+| `WebContextExt::set_favicon_database_directory(Option<&str>)` + `favicon_database() -> Option<FaviconDatabase>` ARE bound; `.gir:28141` confirms calling `set_favicon_database_directory` enables the favicon database | `auto/web_context.rs:273,620`; `WebKit2-4.1.gir:28132-28145` | |
+| `WebViewExt::favicon() -> Option<cairo::Surface>`, `connect_favicon_notify`, `FaviconDatabaseExt::favicon_future(&str)` ARE bound | `auto/web_view.rs:1009,2995`; `auto/favicon_database.rs:89` | |
+| `gtk::ImageExt::set_from_surface(Option<&cairo::Surface>)` exists in `gtk 0.18.2`; scale via `cairo::ImageSurface::create(Format::ARgb32, 16, 16)` | `gtk-0.18.2/src/auto/image.rs:238` | oversized 64px/128px favicons in sidebar |
+| `gtk::EntryExt::set_attributes(&pango::AttrList)` + `pango::AttrInt::new_foreground_alpha(u16)` + `Attribute::{set_start_index,set_end_index}` | `gtk-0.18.2/src/auto/entry.rs:961`; `pango-0.18.3/src/attr_int.rs:74` | `set_attributes` takes `&AttrList` (not `Option`), pass `AttrList::new()` to clear |

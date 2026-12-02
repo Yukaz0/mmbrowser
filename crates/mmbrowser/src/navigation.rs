@@ -4,7 +4,6 @@ use std::rc::Rc;
 use webkit2gtk::{glib, LoadEvent, WebViewExt};
 
 use crate::app::BrowserApp;
-use crate::keymap::{ZOOM_DEFAULT, ZOOM_STEPS};
 use crate::sanitize::{attach_error_handlers, normalize_url_input};
 use crate::scheduler;
 use crate::snapshot::is_safe_snapshot_path;
@@ -56,6 +55,8 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
         crate::https_only::load(app, &view, url);
     }
     let label = crate::tabs::tab_label("loading");
+    let icon = crate::favicon::tab_icon();
+    crate::favicon::wire_tab(&view, &icon);
     let alive = Rc::new(std::cell::Cell::new(true));
     attach_error_handlers(&view, url, &alive);
     wire_history(&view, Rc::clone(&app.store), app, id);
@@ -88,7 +89,7 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
         });
     }
 
-    let page_num = crate::sidebar::append_tab(app, &stack, &label, id);
+    let page_num = crate::sidebar::append_tab(app, &stack, &label, &icon, id);
     stack.show_all();
     label.show();
     app.tabs.borrow_mut().insert(
@@ -98,6 +99,7 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
             stack,
             view: Some(view),
             label,
+            icon,
             state: scheduler::TabState::Loading,
             alive,
             pending_scroll: Rc::new(std::cell::Cell::new(0)),
@@ -229,39 +231,6 @@ pub fn jump_tab(app: &BrowserApp, n: u32) {
     app.notebook.set_current_page(Some(n - 1));
 }
 
-pub fn zoom_step(app: &BrowserApp, dir: i32) -> bool {
-    let id = match crate::split::target(app) {
-        Some(id) => id,
-        None => return false,
-    };
-    let view = match app.tabs.borrow().get(&id).and_then(|t| t.view.clone()) {
-        Some(v) => v,
-        None => return false,
-    };
-    let current = view.zoom_level();
-    let target = if dir == 0 {
-        ZOOM_STEPS[ZOOM_DEFAULT]
-    } else {
-        let pos = ZOOM_STEPS
-            .iter()
-            .position(|&z| z >= current)
-            .unwrap_or(ZOOM_DEFAULT);
-        let next = (pos as i32 + dir).clamp(0, ZOOM_STEPS.len() as i32 - 1) as usize;
-        ZOOM_STEPS[next]
-    };
-    crate::site_zoom::set_zoom(app, &view, target);
-    app.store.borrow_mut().set_zoom(id, target).ok();
-    true
-}
-
-/// Render and load the about:home page into a WebView.
-///
-/// Collects live/suspended counts from the tab map and memory figures from
-/// /proc, then calls homepage::render() and loads the result via load_html().
-///
-/// Web processes are read both ways: PSS counts shared pages once (honest
-/// marginal cost, see VERIFIED-API.md) while RSS counts every mapped page.
-/// The UI process has no cheap PSS read, so its RSS is added to both figures.
 pub(crate) fn load_homepage(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
     let tabs = app.tabs.borrow();
     let live_count = tabs.values().filter(|t| t.view.is_some()).count();
@@ -274,7 +243,16 @@ pub(crate) fn load_homepage(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
     let rss_mb = (web_rss_kb + ui_rss_kb) / 1024;
 
     let pinned = app.store.borrow().pinned_list().unwrap_or_default();
+    let (engine_name, engine_tmpl) = crate::search::current_engine(app);
 
-    let html = crate::homepage::render(&pinned, live_count, sus_count, pss_mb, rss_mb);
+    let html = crate::homepage::render(
+        &pinned,
+        live_count,
+        sus_count,
+        pss_mb,
+        rss_mb,
+        &engine_name,
+        &engine_tmpl,
+    );
     view.load_html(&html, Some(crate::sanitize::HOME_BASE_URI));
 }

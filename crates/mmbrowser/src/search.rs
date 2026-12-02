@@ -42,12 +42,34 @@ pub(crate) fn search_url(tmpl: &str, encoded_query: &str) -> String {
     tmpl.replace("%s", encoded_query)
 }
 
+pub(crate) fn engine_name(engine: Option<&str>, custom: Option<&str>) -> String {
+    match (engine, custom) {
+        (Some(CUSTOM), Some(c)) if valid_custom(c) => c
+            .trim_start_matches("https://")
+            .trim_start_matches("http://")
+            .split(['/', '?', '#'])
+            .next()
+            .filter(|h| !h.is_empty())
+            .unwrap_or(CUSTOM)
+            .to_string(),
+        (Some(e), _) if ENGINES.iter().any(|(n, _)| *n == e) => e.to_string(),
+        _ => DEFAULT_ENGINE.to_string(),
+    }
+}
+
 pub(crate) fn current_template(app: &BrowserApp) -> String {
+    current_engine(app).1
+}
+
+pub(crate) fn current_engine(app: &BrowserApp) -> (String, String) {
     let (e, c) = {
         let s = app.store.borrow();
         (s.kv_get(KEY_ENGINE), s.kv_get(KEY_CUSTOM))
     };
-    template(e.as_deref(), c.as_deref())
+    (
+        engine_name(e.as_deref(), c.as_deref()),
+        template(e.as_deref(), c.as_deref()),
+    )
 }
 
 /// Validates and persists the choice. `custom` is only stored when `engine` is Custom.

@@ -162,10 +162,10 @@ pub(crate) fn exit(app: &Rc<BrowserApp>) {
         .tabs
         .borrow()
         .get(&id)
-        .map(|t| (t.stack.clone(), t.label.clone()));
-    if let Some((stack, label)) = tab {
+        .map(|t| (t.stack.clone(), t.label.clone(), t.icon.clone()));
+    if let Some((stack, label, icon)) = tab {
         app.split.pane.remove(&stack);
-        crate::sidebar::append_tab(app, &stack, &label, id);
+        crate::sidebar::append_tab(app, &stack, &label, &icon, id);
     }
 }
 

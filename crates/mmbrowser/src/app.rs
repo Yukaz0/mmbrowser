@@ -35,7 +35,6 @@ pub struct BrowserApp {
     pub(crate) btn_back: gtk::Button,
     pub(crate) btn_fwd: gtk::Button,
     pub(crate) btn_reload: gtk::Button,
-    pub(crate) btn_new: gtk::Button,
     pub(crate) btn_pin: gtk::ToggleButton,
     pub(crate) btn_burger: gtk::MenuButton,
     pub(crate) data_saver: Rc<std::cell::Cell<bool>>,
@@ -77,7 +76,6 @@ impl BrowserApp {
             btn_back: ui.btn_back,
             btn_fwd: ui.btn_fwd,
             btn_reload: ui.btn_reload,
-            btn_new: ui.btn_new,
             btn_pin: ui.btn_pin,
             btn_burger: ui.btn_burger,
             data_saver,
@@ -161,7 +159,7 @@ impl BrowserApp {
     }
 
     pub(crate) fn handle_key_action(self: &Rc<Self>, action: KeyAction) -> bool {
-        crate::page_state::handle_key_action(self, action)
+        crate::actions::handle_key_action(self, action)
     }
 
     pub async fn eval_probe(&self, id: i64, js: &str, tag: &str) {

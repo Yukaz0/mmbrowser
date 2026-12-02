@@ -1,5 +1,26 @@
 # CHANGELOG — mmbrowser
 
+## Chrome polish — tokens, favicons, URL emphasis, homepage & sidebar polish
+
+- `ui.rs`: unified GTK CSS around `@define-color` palette tokens (`bg`/`surface`/`surface_hi`/
+  `border`/`fg`/`fg_dim`/`accent`), clamped chrome border-radius to max `4px` (AGENTS.md §4),
+  added visible 2px `@accent` keyboard focus outlines, URL load progress bar accent styling,
+  and sidebar right border.
+- `favicon.rs` + `web_ctx.rs`: enabled persistent WebKit favicon database under
+  `$XDG_CACHE_HOME/mmbrowser/favicons`; added 16×16 scaled favicons to live sidebar tab rows
+  (preserved across split-view detach/reattach) and sidebar Essentials buttons.
+- `url_emphasis.rs`: dims scheme/userinfo/port/path/query/fragment in the unfocused URL entry
+  using Pango foreground alpha so the host stands out; clears while focused.
+- `homepage.rs` + `search.rs`: synced `about:home` palette to GTK tokens, switched greeting
+  clock to local time (`glib::DateTime::now_local`), and wired the search box to the configured
+  search engine instead of hardcoded Google.
+- `builder.rs` + `sidebar.rs`: decluttered HeaderBar (removed duplicate New Tab and Passwords
+  buttons), placed `+ New Tab` directly beneath the tab list inside the scroll area, and fixed
+  sidebar horizontal expansion (`sidebar-width` check added to `--lab-tabs`).
+- Modularized `actions.rs`, `cli_help.rs`, `web_policy.rs`, `homepage_tests.rs`, `sidebar_ws.rs`,
+  and `site_zoom.rs` so all touched files stay within D7 (≤250 pure LOC). Verified APIs recorded
+  in `docs/VERIFIED-API.md`.
+
 ## Phase 10.20 / 10.21 / 10.22 — Cache cap, WAL checkpoint, mmb-web processes, Task Manager
 
 - `cache_cap.rs`: at startup the WebKit disk cache (`$XDG_CACHE_HOME/mmbrowser/WebKitCache`) is

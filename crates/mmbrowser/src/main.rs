@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use webkit2gtk::{glib, WebViewExt};
 
+pub mod actions;
 pub mod adblock;
 pub mod app;
 pub mod bookmarks_io;
@@ -13,11 +14,13 @@ pub mod burger;
 pub mod cache_cap;
 pub mod capture;
 pub mod clear_data;
+pub mod cli_help;
 pub mod config;
 pub mod crash_tls;
 pub mod dark_mode;
 pub mod dialogs;
 pub mod download;
+pub mod favicon;
 pub mod findbar;
 pub mod gesture;
 pub mod homepage;
@@ -83,9 +86,11 @@ pub mod tab_search;
 pub mod tabs;
 pub mod task_manager;
 pub mod ui;
+pub mod url_emphasis;
 pub mod urlbar;
 pub mod view_source;
 pub mod web_ctx;
+pub mod web_policy;
 
 pub(crate) mod util {
     /// Read a CLI arg that has a value (`--key value`), or a default.
@@ -113,58 +118,6 @@ pub(crate) mod util {
     }
 }
 
-fn print_help() {
-    println!(
-        "mmbrowser 0.1.0 - minimal-memory web browser for Linux
-
-Usage: mmbrowser [OPTIONS]
-
-Options:
-  --url <URL>           Initial URL for first tab (default: about:blank)
-  --url2 <URL>          Initial URL for secondary tab
-  --url3 <URL>          Initial URL for tertiary tabs
-  --tabs <N>            Number of tabs to open initially
-  --max-live <N>        Maximum live tabs in memory
-  --suspend-after <SEC> Seconds of idle before tab suspension
-  --run-for <SEC>       Run browser for N seconds then quit
-  --tab-list            Print open tabs as JSON and exit
-  --verify              Run verification self-checks and exit
-  --lab-resume          Run tab resume acceptance test
-  --lab-adblock         Run adblock filtering acceptance test
-  --lab-urlbar          Run URL bar navigation acceptance test
-  --lab-keys            Run keyboard shortcuts acceptance test
-  --lab-zoom            Run tab zoom acceptance test
-  --lab-10tab           Run 10-tab admission and eviction acceptance test
-  --lab-close-middle    Run middle-tab closure and index remapping test
-  --lab-idle            Run idle-scheduler test with a self-reloading background tab
-  --lab-close-suspend   Close a tab while its suspend is awaiting capture
-  --lab-stress          Run 200 random lifecycle ops over the tab strip
-  --lab-split           Toggle split view over live heavy pages, repeatedly
-  --lab-tabs            Run tab search + drag-reorder acceptance test (spawns itself)
-  --lab-downloads       Run download cancel/retry/collision test (needs fixture server, --url)
-  --lab-print           Print a page to PDF via PrintOperation (no dialog) and check the file
-  --lab-settings        Run search-engine setting acceptance test
-  --lab-single-instance Run second-launch URL forwarding test (spawns itself)
-  --lab-crash           Kill the web process; check auto-reload of the current URL and loop guard
-  --lab-tls             Run certificate error page + proceed-token test (spawns openssl and the fixture server)
-  --lab-clear-data      Run clear-site-data acceptance test (spawns the fixture server)
-  --lab-https-only      Run HTTPS-only upgrade + interstitial test (spawns the fixture server)
-  --lab-scheme-guard    Run page-initiated file:/data: block + mailto/tel handoff gate test (spawns the fixture server)
-  --lab-site-zoom       Run per-site zoom acceptance test (spawns the fixture server)
-  --lab-view-source     Run view-source acceptance test (spawns the fixture server)
-  --lab-reader          Run reader-mode acceptance test (spawns the fixture server)
-  --lab-dark            Run page dark-mode acceptance test (spawns the fixture server)
-  --lab-bookmarks       Run bookmark import/export acceptance test (use temp XDG_* dirs)
-  --lab-perms           Run site-permission prompt acceptance test (needs MMB_MOCK_CAPTURE=1)
-  --lab-sandbox         Run web-process sandbox, process-swap and secure-defaults test (spawns the fixture server)
-  --lab-memlimit        Run per-web-process memory kill test (128 MB limit; spawns the fixture server)
-  --lab-cache-cap       Run the disk cache cap test (pre-filled cache, 1 MB lab limit; spawns the fixture server)
-  --lab-procnames       Run the web process naming + Task Manager data test (spawns the fixture server)
-  -V, --version         Print version and exit
-  -h, --help            Print this help message and exit"
-    );
-}
-
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|a| a == "--version" || a == "-V") {
@@ -172,7 +125,7 @@ fn main() {
         return;
     }
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        print_help();
+        cli_help::print_help();
         return;
     }
 
@@ -287,62 +240,7 @@ fn main() {
     }
 
     let owns_socket = single_instance::listen(&app);
-    labs::run_if_requested(&app, &adblock);
-    if util::flag("--lab-idle") {
-        labs_idle::run(&app);
-    }
-    if util::flag("--lab-close-suspend") {
-        labs_race::run(&app);
-    }
-    if util::flag("--lab-stress") {
-        labs_stress::run(&app);
-    }
-    if util::flag("--lab-split") {
-        labs_split::run(&app);
-    }
-    if util::flag("--lab-tabs") {
-        labs_tabs::run(&app);
-    }
-    if util::flag("--lab-downloads") {
-        labs_downloads::run(&app);
-    }
-    if util::flag("--lab-print") {
-        labs_print::run(&app);
-    }
-    if util::flag("--lab-settings") {
-        labs_settings::run(&app);
-    }
-    if util::flag("--lab-perms") {
-        labs_perms::run(&app);
-    }
-    if util::flag("--lab-crash") || util::flag("--lab-tls") {
-        labs_crash::run(&app);
-    }
-    if util::flag("--lab-clear-data") || util::flag("--lab-https-only") {
-        labs_privacy::run(&app);
-    }
-    if util::flag("--lab-site-zoom")
-        || util::flag("--lab-view-source")
-        || util::flag("--lab-reader")
-        || util::flag("--lab-dark")
-    {
-        labs_site::run(&app);
-    }
-    if util::flag("--lab-scheme-guard") {
-        labs_scheme::run(&app);
-    }
-    if util::flag("--lab-sandbox") || util::flag("--lab-memlimit") {
-        labs_sandbox::run(&app);
-    }
-    if util::flag("--lab-cache-cap") || util::flag("--lab-procnames") {
-        labs_hygiene::run(&app);
-    }
-    if util::flag("--lab-bookmarks") {
-        labs_bookmarks::run(&app);
-    }
-    if util::flag("--lab-single-instance") {
-        labs_single::run(&app);
-    }
+    cli_help::run_labs(&app, &adblock);
 
     eprintln!(
         "[app] started: config={} suspend_after_ms={} max_live={}",

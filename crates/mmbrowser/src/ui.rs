@@ -33,45 +33,65 @@ pub(crate) fn install_dark_theme() {
         .expect("GTK always provides default settings")
         .set_gtk_application_prefer_dark_theme(true);
     let css = b"
-window { background-color: #1b1b20; }
-headerbar { background: #1b1b20; border: none; box-shadow: none; }
-headerbar button { background: transparent; border: none; border-radius: 8px; padding: 2px 8px; min-width: 0; }
-headerbar button:hover { background: #2c2c34; }
-headerbar entry { background: #2a2a32; color: #e6e6ea; border: none; border-radius: 10px; padding: 4px 12px; box-shadow: none; }
+@define-color bg #1b1b20;
+@define-color surface #23232a;
+@define-color surface_hi #30303a;
+@define-color border #3c3c48;
+@define-color fg #e6e6ea;
+@define-color fg_dim #8e8e9c;
+@define-color accent #7aa2f7;
+
+window { background-color: @bg; color: @fg; }
+headerbar { background: @bg; border: none; box-shadow: none; color: @fg; }
+headerbar button { background: transparent; color: @fg; border: none; border-radius: 4px; padding: 2px 8px; min-width: 0; box-shadow: none; }
+headerbar button:hover { background: @surface; }
+headerbar button:checked { background: @surface_hi; color: @accent; }
+headerbar button:disabled, button:disabled { color: alpha(@fg_dim, 0.45); }
+headerbar button.bookmarked { color: @accent; }
+headerbar entry { background: @surface; color: @fg; border: 1px solid @border; border-radius: 4px; padding: 4px 12px; box-shadow: none; }
+headerbar entry progress, entry progress { background-color: alpha(@accent, 0.22); border-bottom: 2px solid @accent; border-radius: 0; box-shadow: none; }
 headerbar label.title { font-size: 0px; }
-notebook { background: #1b1b20; }
-.sidebar { background: #1b1b20; padding: 6px; }
+notebook { background: @bg; }
+.sidebar { background: @bg; border-right: 1px solid @border; padding: 6px; }
 .sidebar list { background: transparent; }
-.sidebar row { border-radius: 10px; margin: 1px 0; padding: 6px 8px; color: #b8b8c2; }
-.sidebar row:hover { background: #26262d; }
-.sidebar row:selected { background: #34343e; color: #fff; }
-.sidebar button { background: transparent; border: none; border-radius: 8px; color: #b8b8c2; box-shadow: none; }
-paned > separator { min-width: 6px; background: #2c2c34; }
-paned > separator:hover { background: #4a4a58; }
-.ws-bar button { padding: 2px 8px; }
-.sidebar .ws-bar .ws-active { background: #34343e; color: #fff; }
-.sidebar button:hover { background: #2c2c34; color: #fff; }
-label.suspend-hint { color: #777; font-family: system-ui; }
-button:focus { outline-style: none; }
-label.suspended { color: #7c7c88; }
-.sidebar row:selected label.suspended { color: #b8b8c2; }
-.essentials button { background: #26262d; border-radius: 8px; padding: 6px 4px; margin: 2px; color: #d6d6dc; }
-.essentials button:hover { background: #34343e; color: #fff; }
-headerbar button:focus, .sidebar button:focus { background: #2c2c34; }
-popover, popover.background { background: #22222a; border: 1px solid #34343e; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.45); }
-popover button { background: transparent; border: none; border-radius: 8px; padding: 6px 10px; color: #d6d6dc; box-shadow: none; }
-popover button:hover, popover button:focus { background: #2e2e37; color: #fff; }
-popover separator { background: #34343e; min-height: 1px; margin: 4px 6px; }
-popover label.menu-state { color: #8a8a96; }
-headerbar button.bookmarked { color: #f0c040; }
-.find-bar, .pw-bar { background: #22222a; border: 1px solid #34343e; border-radius: 4px; padding: 6px 8px; color: #e6e6ea; font-family: system-ui; }
-.find-bar entry { background: #2a2a32; color: #e6e6ea; border: 1px solid #34343e; border-radius: 4px; padding: 2px 8px; }
-.find-bar button, .pw-bar button { background: #2a2a32; color: #e6e6ea; border: 1px solid #34343e; border-radius: 4px; padding: 3px 8px; }
-.find-bar button:hover, .pw-bar button:hover { background: #34343e; }
-.find-status, .dim-label { color: #8a8a96; font-family: system-ui; }
-.dialog-list { background: #1b1b20; }
-.dialog-list row { padding: 6px 8px; border-bottom: 1px solid #2a2a32; border-radius: 4px; }
-.dialog-list row:hover { background: #26262d; }
+.sidebar row { border-radius: 4px; margin: 1px 0; padding: 6px 8px; color: @fg_dim; font-weight: normal; }
+.sidebar row:hover { background: @surface; color: @fg; }
+.sidebar row:selected { background: @surface_hi; color: @fg; font-weight: normal; }
+.sidebar button { background: transparent; border: none; border-radius: 4px; color: @fg_dim; box-shadow: none; }
+.sidebar button:hover { background: @surface; color: @fg; }
+paned > separator { min-width: 4px; background: @border; }
+paned > separator:hover { background: @accent; }
+.ws-bar button { padding: 2px 8px; border-radius: 4px; }
+.sidebar .ws-bar .ws-active { background: @surface_hi; color: @fg; }
+label.suspend-hint { color: @fg_dim; }
+label.suspended { color: @fg_dim; }
+.sidebar row:selected label.suspended { color: @fg_dim; }
+.essentials button { background: @surface; border-radius: 4px; padding: 6px 6px; margin: 2px; color: @fg; }
+.essentials button:hover { background: @surface_hi; color: @fg; }
+popover, popover.background { background: @surface; border: 1px solid @border; border-radius: 4px; box-shadow: 0 6px 20px rgba(0,0,0,0.45); }
+popover button { background: transparent; border: none; border-radius: 4px; padding: 6px 10px; color: @fg; box-shadow: none; }
+popover button:hover { background: @surface_hi; color: @fg; }
+popover separator { background: @border; min-height: 1px; margin: 4px 6px; }
+popover label.menu-state { color: @fg_dim; }
+.find-bar, .pw-bar { background: @surface; border: 1px solid @border; border-radius: 4px; padding: 6px 8px; color: @fg; }
+.find-bar entry { background: @bg; color: @fg; border: 1px solid @border; border-radius: 4px; padding: 2px 8px; }
+.find-bar button, .pw-bar button { background: @surface_hi; color: @fg; border: 1px solid @border; border-radius: 4px; padding: 3px 8px; }
+.find-bar button:hover, .pw-bar button:hover { background: @border; }
+.find-status, .dim-label { color: @fg_dim; }
+.dialog-list { background: @bg; }
+.dialog-list row { padding: 6px 8px; border-bottom: 1px solid @surface; border-radius: 4px; }
+.dialog-list row:hover { background: @surface; }
+button:focus, entry:focus, row:focus,
+headerbar button:focus, headerbar entry:focus,
+.sidebar button:focus, .sidebar row:focus,
+.essentials button:focus, .ws-bar button:focus,
+.find-bar button:focus, .find-bar entry:focus, .pw-bar button:focus,
+popover button:focus, .dialog-list row:focus {
+  outline-style: solid;
+  outline-width: 2px;
+  outline-color: @accent;
+  outline-offset: -2px;
+}
 ";
     let provider = gtk::CssProvider::new();
     provider.load_from_data(css).expect("static CSS must parse");

@@ -143,6 +143,11 @@ fn build() -> WebContext {
     if std::env::var("MMB_NO_SANDBOX").as_deref() != Ok("1") {
         ctx.set_sandbox_enabled(true);
     }
+    let fav_dir = dirs::cache_dir()
+        .map(|c| c.join("mmbrowser").join("favicons"))
+        .unwrap_or_else(|| crate::ui::resolve_data_dir().join("favicons"));
+    let _ = std::fs::create_dir_all(&fav_dir);
+    ctx.set_favicon_database_directory(Some(&fav_dir.to_string_lossy()));
     mgr.set_tls_errors_policy(TLSErrorsPolicy::Fail);
     mgr.set_itp_enabled(true);
     // HEAD never persisted cookies (no cookie store in the profile): sessions died at exit.

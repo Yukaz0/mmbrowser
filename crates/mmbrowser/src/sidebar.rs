@@ -7,6 +7,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use crate::app::BrowserApp;
+pub(crate) use crate::sidebar_ws::{refresh_workspaces, remember_ws, switch_workspace};
 
 pub(crate) type Cb<T> = Rc<RefCell<Option<Rc<dyn Fn(T)>>>>;
 
@@ -34,8 +35,10 @@ impl Sidebar {
         let root = gtk::Box::new(gtk::Orientation::Vertical, 6);
         root.style_context().add_class("sidebar");
         root.set_size_request(230, -1);
+        root.set_hexpand(false);
 
         let essentials = gtk::FlowBox::new();
+        essentials.set_min_children_per_line(3);
         essentials.set_max_children_per_line(3);
         essentials.set_homogeneous(true);
         essentials.style_context().add_class("essentials");
@@ -44,10 +47,6 @@ impl Sidebar {
 
         let list = gtk::ListBox::new();
         list.set_selection_mode(gtk::SelectionMode::Single);
-        let scroll = gtk::ScrolledWindow::new(None::<&gtk::Adjustment>, None::<&gtk::Adjustment>);
-        scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
-        scroll.add(&list);
-        root.pack_start(&scroll, true, true, 0);
 
         let ws = crate::sidebar_ws::WsBar::build();
         root.pack_end(&ws.root, false, false, 4);
@@ -72,7 +71,14 @@ impl Sidebar {
         new_btn.set_focus_on_click(false);
         let cb = on_open.clone();
         new_btn.connect_clicked(move |_| fire(&cb, "about:home".to_string()));
-        root.pack_end(&new_btn, false, false, 6);
+
+        let list_wrap = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        list_wrap.pack_start(&list, false, false, 0);
+        list_wrap.pack_start(&new_btn, false, false, 2);
+        let scroll = gtk::ScrolledWindow::new(None::<&gtk::Adjustment>, None::<&gtk::Adjustment>);
+        scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+        scroll.add(&list_wrap);
+        root.pack_start(&scroll, true, true, 0);
 
         Self {
             root,
@@ -86,10 +92,11 @@ impl Sidebar {
         }
     }
 
-    pub fn add_row(&self, id: i64, label: &gtk::Label, ws: i64) {
+    pub fn add_row(&self, id: i64, label: &gtk::Label, icon: &gtk::Image, ws: i64) {
         self.ws.state.row_ws.borrow_mut().push(ws);
         let row = gtk::ListBoxRow::new();
         let hb = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+        hb.pack_start(icon, false, false, 0);
         hb.pack_start(label, true, true, 0);
         let close = gtk::Button::new();
         close.set_image(Some(&crate::menu_icons::icon_widget(
@@ -152,9 +159,13 @@ impl Sidebar {
         }
         drop(v);
         if let Some(r) = self.list.row_at_index(page as i32) {
-            // Keep the tab label alive (split view re-adds it later).
+            // Keep the tab label + favicon alive (split view re-adds them later).
             if let Some(hb) = r.child().and_then(|c| c.downcast::<gtk::Box>().ok()) {
-                for c in hb.children().into_iter().filter(|c| c.is::<gtk::Label>()) {
+                for c in hb
+                    .children()
+                    .into_iter()
+                    .filter(|c| c.is::<gtk::Label>() || c.is::<gtk::Image>())
+                {
                     hb.remove(&c);
                 }
             }
@@ -184,25 +195,29 @@ impl Sidebar {
             self.essentials.remove(&c);
         }
         for (label, url) in sites {
-            let b = gtk::Button::with_label(label);
-            b.set_relief(gtk::ReliefStyle::None);
-            b.set_focus_on_click(false);
-            b.set_tooltip_text(Some(url));
-            let (cb, url) = (self.on_open.clone(), url.clone());
-            b.connect_clicked(move |_| fire(&cb, url.clone()));
+            let b = crate::favicon::build_essential_button(label, url, &self.on_open);
             self.essentials.add(&b);
+            if let Some(cell) = b.parent() {
+                cell.set_can_focus(false);
+            }
         }
         self.essentials.show_all();
     }
 }
 
 /// Append a page to the notebook + a sidebar row; returns the page index.
-pub(crate) fn append_tab(app: &BrowserApp, stack: &gtk::Stack, label: &gtk::Label, id: i64) -> u32 {
+pub(crate) fn append_tab(
+    app: &BrowserApp,
+    stack: &gtk::Stack,
+    label: &gtk::Label,
+    icon: &gtk::Image,
+    id: i64,
+) -> u32 {
     let page = app.notebook.append_page(stack, None::<&gtk::Widget>);
     app.notebook.set_tab_reorderable(stack, true);
     app.page_to_id.borrow_mut().insert(page, id);
     let ws = app.store.borrow().tab_workspace(id);
-    app.sidebar.add_row(id, label, ws);
+    app.sidebar.add_row(id, label, icon, ws);
     page
 }
 
@@ -242,7 +257,7 @@ pub fn wire(app: &Rc<BrowserApp>) {
             nb.set_current_page(Some(r.index() as u32));
         }
     });
-    wire_workspaces(app);
+    crate::sidebar_ws::wire_workspaces(app);
     crate::sidebar_menu::wire(app);
     crate::tab_order::wire(app);
     let sites = app
@@ -264,66 +279,4 @@ pub fn set_sidebar_visible(app: &BrowserApp, visible: bool) {
     app.extras.sidebar_syncing.set(false);
     let val = if visible { "1" } else { "0" };
     app.store.borrow_mut().kv_set("sidebar_visible", val).ok();
-}
-
-fn wire_workspaces(app: &Rc<BrowserApp>) {
-    let me = Rc::clone(app);
-    *app.sidebar.ws.on_switch.borrow_mut() = Some(Rc::new(move |ws| switch_workspace(&me, ws)));
-    let me = Rc::clone(app);
-    *app.sidebar.ws.on_add.borrow_mut() = Some(Rc::new(move |()| {
-        let me = Rc::clone(&me);
-        webkit2gtk::glib::idle_add_local_once(move || add_workspace(&me));
-    }));
-    refresh_workspaces(app);
-    let last = app.store.borrow().kv_get("last_ws");
-    let st = &app.sidebar.ws.state;
-    let first = last
-        .and_then(|v| v.parse::<i64>().ok())
-        .and_then(|ws| crate::sidebar_ws::first_page_in(&st.row_ws.borrow(), ws));
-    if let Some(p) = first {
-        app.notebook.set_current_page(Some(p as u32));
-    }
-    if let Some(p) = app.notebook.current_page() {
-        app.sidebar.follow(p);
-        app.sidebar.select(p);
-    }
-}
-
-fn add_workspace(me: &Rc<BrowserApp>) {
-    let list = me.store.borrow().workspace_list().unwrap_or_default();
-    let name = crate::sidebar_ws::next_space_name(&list);
-    let added = me.store.borrow_mut().workspace_add(&name);
-    if let Ok(id) = added {
-        refresh_workspaces(me);
-        switch_workspace(me, id);
-    }
-}
-
-pub(crate) fn refresh_workspaces(app: &BrowserApp) {
-    let list = app.store.borrow().workspace_list().unwrap_or_default();
-    app.sidebar.ws.refresh(&list);
-}
-
-pub(crate) fn remember_ws(app: &BrowserApp) {
-    let ws = app.sidebar.ws.state.current.get().to_string();
-    app.store.borrow_mut().kv_set("last_ws", &ws).ok();
-}
-
-pub(crate) fn switch_workspace(app: &Rc<BrowserApp>, ws: i64) {
-    crate::split::exit(app);
-    let st = &app.sidebar.ws.state;
-    let target = crate::sidebar_ws::first_page_in(&st.row_ws.borrow(), ws);
-    st.current.set(ws);
-    app.sidebar.list.invalidate_filter();
-    app.sidebar.ws.mark(ws);
-    remember_ws(app);
-    match target {
-        Some(p) => {
-            app.notebook.set_current_page(Some(p as u32));
-            app.sidebar.select(p as u32);
-        }
-        None => {
-            app.open_tab("about:home");
-        }
-    }
 }

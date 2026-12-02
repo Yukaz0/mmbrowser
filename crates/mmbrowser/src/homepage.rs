@@ -9,29 +9,25 @@
 use crate::store::PinnedSite;
 
 /// Colours (hex inline, intentionally minimal palette).
-const BG: &str = "#1a1a1a";
-const FG: &str = "#e0e0e0";
-const MUTED: &str = "#888";
+const BG: &str = "#1b1b20";
+const FG: &str = "#e6e6ea";
+const MUTED: &str = "#8e8e9c";
 const ACCENT: &str = "#7aa2f7";
-const CARD_BG: &str = "#242424";
-const BORDER: &str = "#333";
+const CARD_BG: &str = "#23232a";
+const BORDER: &str = "#3c3c48";
 
 /// Render the full homepage HTML.
-///
-/// # Parameters
-/// - `pinned`: speed dial entries from `store.pinned_list()`
-/// - `live_count`: number of live (active) tabs
-/// - `sus_count`: number of suspended tabs
-/// - `pss_mb`: total resident MB with shared pages counted once (web PSS + UI RSS)
-/// - `rss_mb`: total resident MB counting every mapped page (web RSS + UI RSS)
 pub(crate) fn render(
     pinned: &[PinnedSite],
     live_count: usize,
     sus_count: usize,
     pss_mb: u64,
     rss_mb: u64,
+    engine_name: &str,
+    engine_template: &str,
 ) -> String {
     let greeting = greeting_text();
+    let form_html = render_search_form(engine_name, engine_template);
     let dial_html = render_dial(pinned);
     let stats_html = render_stats(live_count, sus_count, pss_mb, rss_mb);
 
@@ -53,14 +49,13 @@ h1{{font-size:20px;font-weight:500;color:{MUTED};letter-spacing:0.04em}}
   border-radius:4px;outline:none}}
 .search-wrap input:focus{{border-color:{ACCENT}}}
 .search-wrap button{{
-  padding:10px 16px;background:{ACCENT};color:#1a1a1a;
+  padding:10px 16px;background:{ACCENT};color:{BG};
   border:none;border-radius:4px;font-size:15px;cursor:pointer;
   font-family:inherit;font-weight:600}}
 .search-wrap button:hover{{opacity:0.85}}
 .hint{{font-size:11px;color:{MUTED};margin-top:6px;padding-left:2px}}
 .dial{{width:100%;max-width:640px;margin-bottom:32px}}
-.dial-title{{font-size:11px;color:{MUTED};text-transform:uppercase;
-  letter-spacing:0.08em;margin-bottom:10px}}
+.dial-title{{font-size:14px;color:{MUTED};margin-bottom:10px}}
 .dial-grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px}}
 .dial-item{{
   display:flex;flex-direction:column;align-items:center;gap:6px;
@@ -71,7 +66,7 @@ h1{{font-size:20px;font-weight:500;color:{MUTED};letter-spacing:0.04em}}
 .dial-icon{{
   width:36px;height:36px;border-radius:4px;
   display:flex;align-items:center;justify-content:center;
-  font-size:13px;font-weight:700;color:#1a1a1a;
+  font-size:13px;font-weight:700;color:{BG};
   text-transform:uppercase;letter-spacing:0.02em}}
 .dial-label{{font-size:12px;text-align:center;max-width:90px;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
@@ -82,10 +77,7 @@ h1{{font-size:20px;font-weight:500;color:{MUTED};letter-spacing:0.04em}}
 </style>
 <header><h1>{greeting}</h1></header>
 <div class=search-wrap>
-  <form action="https://www.google.com/search" method=GET>
-    <input name=q placeholder="Search Google..." autofocus autocomplete=off>
-    <button type=submit>&#x2192;</button>
-  </form>
+  {form_html}
   <p class=hint>Omnibox: @ddg &nbsp;@yt &nbsp;@gh &nbsp;@wiki</p>
 </div>
 {dial_html}
@@ -94,43 +86,60 @@ h1{{font-size:20px;font-weight:500;color:{MUTED};letter-spacing:0.04em}}
     )
 }
 
+fn render_search_form(engine_name: &str, tmpl: &str) -> String {
+    let placeholder = escape_attr(&format!("Search {engine_name}..."));
+    if let Some((action, query)) = tmpl.split_once('?') {
+        let mut param = None;
+        let mut hidden = String::new();
+        for pair in query.split('&').filter(|p| !p.is_empty()) {
+            if let Some((k, v)) = pair.split_once('=') {
+                if v == "%s" && param.is_none() {
+                    param = Some(k);
+                } else if !v.contains("%s") {
+                    hidden.push_str(&format!(
+                        r#"<input type=hidden name="{}" value="{}">"#,
+                        escape_attr(k),
+                        escape_attr(v)
+                    ));
+                }
+            }
+        }
+        if let Some(p) = param {
+            return format!(
+                r#"<form action="{}" method=GET>{hidden}<input name="{}" placeholder="{placeholder}" autofocus autocomplete=off><button type=submit>&#x2192;</button></form>"#,
+                escape_attr(action),
+                escape_attr(p)
+            );
+        }
+    }
+    let esc_tmpl = escape_attr(tmpl);
+    format!(
+        r#"<form onsubmit="event.preventDefault();var q=encodeURIComponent(this.q.value);window.location.href=this.dataset.tmpl.replace(/%s/g,q)" data-tmpl="{esc_tmpl}"><input name=q placeholder="{placeholder}" autofocus autocomplete=off><button type=submit>&#x2192;</button></form>"#
+    )
+}
+
+fn time_label(hour: i32) -> &'static str {
+    match hour {
+        5..=11 => "Good morning",
+        12..=17 => "Good afternoon",
+        18..=21 => "Good evening",
+        _ => "Good night",
+    }
+}
+
 fn greeting_text() -> String {
     if let Ok(dt) = webkit2gtk::glib::DateTime::now_local() {
-        let hour = dt.hour();
-        let time_label = match hour {
-            5..=11 => "Good morning",
-            12..=17 => "Good afternoon",
-            18..=21 => "Good evening",
-            _ => "Good night",
-        };
         let h = dt.hour();
-        let m = dt.minute();
-        format!("{time_label}, {:02}:{:02}", h, m)
+        format!("{}, {:02}:{:02}", time_label(h), h, dt.minute())
     } else {
-        let hour = unix_hour();
-        let time_label = match hour {
-            5..=11 => "Good morning",
-            12..=17 => "Good afternoon",
-            18..=21 => "Good evening",
-            _ => "Good night",
-        };
         let secs = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
             .unwrap_or(0);
         let total_mins = (secs / 60) % (24 * 60);
-        let h = total_mins / 60;
-        let m = total_mins % 60;
-        format!("{time_label}, {:02}:{:02}", h, m)
+        let h = (total_mins / 60) as i32;
+        format!("{}, {:02}:{:02}", time_label(h), h, total_mins % 60)
     }
-}
-
-fn unix_hour() -> u8 {
-    let secs = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    ((secs / 3600) % 24) as u8
 }
 
 fn render_dial(pinned: &[PinnedSite]) -> String {
@@ -206,60 +215,6 @@ fn escape_attr(s: &str) -> String {
         .replace('>', "&gt;")
 }
 
+#[path = "homepage_tests.rs"]
 #[cfg(test)]
-mod homepage_tests {
-    use super::*;
-    use crate::store::PinnedSite;
-
-    fn site(id: i64, url: &str, label: &str) -> PinnedSite {
-        PinnedSite {
-            id,
-            url: url.to_string(),
-            label: label.to_string(),
-            sort_order: 0,
-        }
-    }
-
-    #[test]
-    fn render_produces_valid_html_skeleton() {
-        let pinned = vec![site(1, "https://github.com", "GitHub")];
-        let html = render(&pinned, 2, 4, 230, 310);
-        assert!(html.contains("<!doctype html>"));
-        assert!(html.contains("google.com/search"));
-        assert!(html.contains("GitHub"));
-        assert!(html.contains("2 active"));
-        assert!(html.contains("4 suspended"));
-        assert!(html.contains("230 MB PSS / 310 MB RSS"));
-    }
-
-    #[test]
-    fn render_empty_pinned_omits_dial() {
-        let html = render(&[], 0, 0, 0, 0);
-        assert!(!html.contains("<div class=dial>"));
-    }
-
-    #[test]
-    fn domain_color_is_deterministic() {
-        assert_eq!(
-            domain_color("https://github.com"),
-            domain_color("https://github.com")
-        );
-        assert_ne!(
-            domain_color("https://github.com"),
-            domain_color("https://youtube.com")
-        );
-    }
-
-    #[test]
-    fn domain_initials_strips_www() {
-        assert_eq!(domain_initials("https://www.github.com"), "GI");
-        assert_eq!(domain_initials("https://docs.rs"), "DO");
-    }
-
-    #[test]
-    fn escape_attr_prevents_injection() {
-        let s = escape_attr(r#""><script>alert(1)</script>"#);
-        assert!(!s.contains('"'));
-        assert!(!s.contains('<'));
-    }
-}
+mod homepage_tests;

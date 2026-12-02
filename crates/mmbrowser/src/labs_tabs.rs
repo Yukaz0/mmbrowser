@@ -74,6 +74,16 @@ pub fn run(app: &Rc<BrowserApp>) {
             .collect();
         ms(2500).await;
         let mut c: Vec<(&str, bool)> = Vec::new();
+        let sb_alloc = app.sidebar.root.allocation();
+        eprintln!(
+            "[lab-tabs] sidebar alloc x={} width={}",
+            sb_alloc.x(),
+            sb_alloc.width()
+        );
+        c.push((
+            "sidebar-width",
+            sb_alloc.width() > 0 && sb_alloc.width() <= 300,
+        ));
 
         // 9.10 filter (pure) over the real tab list.
         let all = items(&app);
