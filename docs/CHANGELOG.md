@@ -1,5 +1,19 @@
 # CHANGELOG — mmbrowser
 
+## Phase 10.8 / 10.9 / 10.10 — Proxy/Tor mode, security levels, and fingerprint reduction
+
+- `privacy/proxy.rs` (10.8): Settings Proxy selector (`System`, `No proxy`, `Custom SOCKS5 / HTTP`,
+  `Tor (127.0.0.1:9050)`) applied live to persistent and ephemeral `WebsiteDataManager`s via
+  `set_network_proxy_settings`. Normalizes `socks5h://` to GLib GIO `socks5://` (remote DNS).
+- `privacy/security_level.rs` (10.9): Settings Security level (`Standard` / `Safer` / `Safest`),
+  applying WebGL, media click-to-play, and global web JavaScript live, plus `JSC_useJIT=0` at
+  startup for Safer/Safest.
+- `privacy/fingerprint.rs` + `web_ctx.rs` + `privacy/ui.rs` (10.10): fixed common UA, 200×100
+  letterboxing margins on tab `Stack` allocation, WebGL off, and `WebContext` `time_zone_override("UTC")`
+  at next start (also enabled in Tor mode), with "Not Tor Browser" disclaimer in Settings.
+- New `--lab-tor` (`privacy/labs.rs`, 13 checks incl. in-process SOCKS5 `ATYP=0x03` remote-DNS
+  proof) added to `scripts/runlabs.sh`.
+
 ## Phase 10.4 — Private tabs (ephemeral WebContext, zero persistence)
 
 - `private.rs` + `web_ctx::build_ephemeral()`: separate ephemeral `WebsiteDataManager`/`WebContext`

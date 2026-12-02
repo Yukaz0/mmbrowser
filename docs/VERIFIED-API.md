@@ -337,3 +337,12 @@ Source: `/usr/share/gir-1.0/WebKit2-4.1.gir` and `~/.cargo/registry/src/*/webkit
 | `WebContextExt::{set_spell_checking_enabled, is_spell_checking_enabled, set_spell_checking_languages, spell_checking_languages}` are bound; `.gir:28355` notes `set_spell_checking_languages` must be called at least once to properly enable spellcheck | `webkit2gtk-2.0.2/src/auto/web_context.rs:404,414,666,676`; `WebKit2-4.1.gir:28343-28357` | Enabling spellcheck without setting language codes |
 | `SettingsExt::{enables_javascript, set_enable_javascript}` are bound (property `enable-javascript`, default `TRUE`, controls page JS execution) | `webkit2gtk-2.0.2/src/auto/settings.rs:909,1568`; `WebKit2-4.1.gir:22305-22316` | Getter in Rust is `enables_javascript()`, not `is_enable_javascript()` |
 | `WebsiteDataManager::new_ephemeral()`, `WebContext::builder().website_data_manager(&mgr)`, `WebContextExt::is_ephemeral()`, `WebViewExt::is_ephemeral()`, `WebsiteDataManagerExt::is_ephemeral()` are bound | `webkit2gtk-2.0.2/src/auto/{website_data_manager,web_context,web_view}.rs` | Ephemeral `WebContext` must be held in `RefCell<Option<WebContext>>` (not `OnceCell`) so closing the last private tab drops and wipes it |
+
+## Phase 10.8–10.10 proxy, security level, and fingerprint facts (2026-12-02, webkit2gtk 2.0.2, libgio-2.0)
+
+| Fact | Location | Trap it avoids |
+|---|---|---|
+| `WebsiteDataManagerExt::set_network_proxy_settings(NetworkProxyMode, Option<&mut NetworkProxySettings>)`; modes `Default`/`NoProxy`/`Custom`; `NetworkProxySettings::new(Option<&str>, &[&str])` | `webkit2gtk-2.0.2/src/auto/{website_data_manager,network_proxy_settings,enums}.rs` | `proxy_settings` takes `Option<&mut NetworkProxySettings>`, not `&NetworkProxySettings` |
+| `libgio-2.0.so.0` supports `socks5://` / `socks4a://` / `socks4://` (NOT `socks5h://`); GLib `GSocks5Proxy` sends domain names (`ATYP=0x03`) remotely over `socks5://` | `strings /usr/lib/libgio-2.0.so.0` | Passing `socks5h://` fails GIO proxy scheme matching; normalize `socks5h://` → `socks5://` |
+| `SettingsExt::{set_enable_webgl, enables_webgl, set_media_playback_requires_user_gesture, is_media_playback_requires_user_gesture, set_user_agent}` are bound | `webkit2gtk-2.0.2/src/auto/settings.rs:1098,1227,1747,1861,1928` | |
+| `WebContext::builder().time_zone_override("UTC")` + `WebContextExt::time_zone_override()` are bound (construct-only IANA timezone override) | `webkit2gtk-2.0.2/src/auto/web_context.rs:157,426`; `WebKit2-4.1.gir:28582` | Must be set at `WebContext` creation; takes effect at next start |

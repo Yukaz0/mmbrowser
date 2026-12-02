@@ -76,6 +76,7 @@ pub mod passwords_keyring;
 pub mod passwords_ui;
 pub mod permissions;
 pub mod printing;
+pub mod privacy;
 pub mod private;
 pub mod procstat;
 pub mod reader;

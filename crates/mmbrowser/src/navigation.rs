@@ -96,6 +96,7 @@ pub fn open_tab_ex(app: &Rc<BrowserApp>, raw_url: &str, private: bool) -> i64 {
     stack.set_vexpand(true);
     stack.set_hexpand(true);
     stack.add_named(&view, "live");
+    crate::privacy::fingerprint::wire_letterbox(&stack, &view);
 
     {
         let lbl = label.clone();

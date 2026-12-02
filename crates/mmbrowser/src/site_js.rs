@@ -43,12 +43,7 @@ pub(crate) fn allowed_for_url(app: &BrowserApp, url: &str) -> bool {
 }
 
 pub(crate) fn apply_for_url(app: &BrowserApp, view: &WebView, url: &str) {
-    let allow = allowed_for_url(app, url);
-    if let Some(s) = WebViewExt::settings(view) {
-        if s.enables_javascript() != allow {
-            s.set_enable_javascript(allow);
-        }
-    }
+    crate::privacy::security_level::apply_to_view(app, view, Some(url));
 }
 
 /// Burger menu status text for the active view ("On", "Off", or "" on internal pages).

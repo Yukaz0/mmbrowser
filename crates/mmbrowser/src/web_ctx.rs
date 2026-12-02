@@ -67,6 +67,7 @@ pub(crate) fn boot() {
         s.kv_set(crate::https_only::KEY, "1").ok();
     }
     crate::cache_cap::load(&s);
+    crate::privacy::boot(&s);
     DEV.set(s.kv_get(KEY_DEV).as_deref() == Some("1"));
     BLOCK_3P.set(s.kv_get(KEY_3P).as_deref() != Some("0"));
     SPELL.set(s.kv_get(KEY_SPELL).as_deref() != Some("0"));
@@ -108,17 +109,21 @@ pub(crate) fn build_ephemeral() -> WebContext {
     mem.set_memory_limit(limit_mb());
     mem.set_kill_threshold(1.0);
     mem.set_poll_interval(5.0);
-    let ctx = WebContext::builder()
+    let mut builder = WebContext::builder()
         .website_data_manager(&mgr)
         .process_swap_on_cross_site_navigation_enabled(true)
-        .memory_pressure_settings(&mem)
-        .build();
+        .memory_pressure_settings(&mem);
+    if crate::privacy::fingerprint::active() {
+        builder = builder.time_zone_override("UTC");
+    }
+    let ctx = builder.build();
     if std::env::var("MMB_NO_SANDBOX").as_deref() != Ok("1") {
         ctx.set_sandbox_enabled(true);
     }
     mgr.set_tls_errors_policy(TLSErrorsPolicy::Fail);
     mgr.set_itp_enabled(true);
     apply_cookie_policy(&mgr);
+    crate::privacy::proxy::apply_to_manager(&mgr);
     ctx.set_spell_checking_languages(SPELL_LANGS);
     ctx.set_spell_checking_enabled(spellcheck());
     setup_web_extension(&ctx);
@@ -176,11 +181,14 @@ fn build() -> WebContext {
     // Default kill threshold is 0 (never kill); 1.0 kills at the limit -> ExceededMemoryLimit.
     mem.set_kill_threshold(1.0);
     mem.set_poll_interval(5.0);
-    let ctx = WebContext::builder()
+    let mut builder = WebContext::builder()
         .website_data_manager(&mgr)
         .process_swap_on_cross_site_navigation_enabled(true)
-        .memory_pressure_settings(&mem)
-        .build();
+        .memory_pressure_settings(&mem);
+    if crate::privacy::fingerprint::active() {
+        builder = builder.time_zone_override("UTC");
+    }
+    let ctx = builder.build();
     if std::env::var("MMB_NO_SANDBOX").as_deref() != Ok("1") {
         ctx.set_sandbox_enabled(true);
     }
@@ -197,6 +205,7 @@ fn build() -> WebContext {
         cm.set_persistent_storage(&file.to_string_lossy(), CookiePersistentStorage::Sqlite);
     }
     apply_cookie_policy(&mgr);
+    crate::privacy::proxy::apply_to_manager(&mgr);
     ctx.set_spell_checking_languages(SPELL_LANGS);
     ctx.set_spell_checking_enabled(spellcheck());
     setup_web_extension(&ctx);

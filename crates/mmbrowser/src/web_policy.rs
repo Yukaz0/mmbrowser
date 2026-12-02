@@ -160,4 +160,6 @@ pub fn configure_web_view(app: &Rc<BrowserApp>, view: &WebView) {
     crate::site_zoom::wire(app, view);
     crate::site_js::wire(app, view);
     crate::dark_mode::wire(app, view);
+    crate::privacy::fingerprint::apply_to_view(view);
+    crate::privacy::security_level::apply_to_view(app, view, None);
 }

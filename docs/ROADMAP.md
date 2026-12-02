@@ -621,15 +621,36 @@ Privacy features:
       `--lab-clear-data` (19/19 PASS) + `--lab-https-only` (17/17 PASS).
 
 Tor-like mode (opt-in, needs a local `tor` daemon on 127.0.0.1:9050):
-- [ ] 10.8 Proxy settings: none / system / custom SOCKS5 / "Tor (127.0.0.1:9050)",
+- [x] 10.8 Proxy settings: none / system / custom SOCKS5 / "Tor (127.0.0.1:9050)",
       via the WebContext network proxy API; DNS must go through the proxy (no
       local DNS leak), check against a fixture and real `check.torproject.org`.
-- [ ] 10.9 Security levels like Tor Browser: Standard / Safer (no JIT, no WebGL,
+      DONE: `privacy/proxy.rs` + `privacy/ui.rs`: Settings Proxy selector
+      (`system` / `none` / `custom` / `tor`, kv `proxy_mode` & `proxy_custom`),
+      applied live via `WebsiteDataManagerExt::set_network_proxy_settings` to
+      both persistent and ephemeral contexts; normalizes `socks5h://` -> `socks5://`
+      for GLib `GSocks5Proxy` remote DNS (`ATYP=0x03`). `--lab-tor` proves an
+      in-process RFC 1928 SOCKS5 proxy receives `no-dns-leak.invalid` via
+      `ATYP=0x03` and loads `/data.html` with zero local DNS. Not checked live:
+      real `check.torproject.org` (no local `tor` daemon in test env).
+- [x] 10.9 Security levels like Tor Browser: Standard / Safer (no JIT, no WebGL,
       no autoplay, media click-to-play) / Safest (JavaScript off, WebGL off).
-- [ ] 10.10 Fingerprint reduction: fixed common UA, letterboxing (round the web
+      DONE: `privacy/security_level.rs`: Settings Security level selector
+      (kv `security_level`), applies `set_enable_webgl`,
+      `set_media_playback_requires_user_gesture`, and `set_enable_javascript`
+      live across views (coordinating with per-site JS); sets `JSC_useJIT=0` at
+      startup before the first web process spawns for Safer/Safest. Unit-tested
+      + `--lab-tor` checks (`level-standard`, `level-safer`, `level-safest`) PASS.
+- [x] 10.10 Fingerprint reduction: fixed common UA, letterboxing (round the web
       view size to 200x100 steps), UTC timezone for the web process in Tor mode,
       WebGL off. Canvas/font/audio fingerprinting cannot be fixed on WebKitGTK;
-      document that in Settings.
+      document that in Settings. DONE: `privacy/fingerprint.rs` + `web_ctx.rs`:
+      active when Settings checkbox (`kv fingerprint_reduce`) OR Tor proxy mode
+      is enabled; applies `FIXED_UA`, `set_enable_webgl(false)`, 200×100
+      letterboxing margins via `stack.connect_size_allocate`, and
+      `WebContext::builder().time_zone_override("UTC")` at next start; Settings
+      displays the "Not Tor Browser" canvas/font/audio disclaimer. Unit-tested +
+      `--lab-tor` (`fp-fixed-ua`, `fp-webgl-off`, `fp-letterbox-200x100`,
+      `fp-utc-timezone-api`) PASS.
 
 Audit fixes (10.2), most severe first:
 - [x] 10.12 Medium: page-initiated loads of `file:`/`data:`/any scheme. DONE: new

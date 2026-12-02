@@ -154,6 +154,7 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
         });
     }
     stack.add_named(&view, "live");
+    crate::privacy::fingerprint::wire_letterbox(&stack, &view);
     stack.set_visible_child_name("live");
     view.show();
     if let Some(sus) = stack.child_by_name("sus") {
