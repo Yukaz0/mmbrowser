@@ -156,7 +156,7 @@ impl Store {
                 if msg.contains("duplicate column") {
                     // "duplicate column" = already migrated (fresh DBs get zoom
                     // from SCHEMA directly).
-                    eprintln!("[store] migration '{name}' skipped: {e}");
+                    let _ = (name, &e);
                 } else {
                     // Fail loudly on unexpected migration errors
                     return Err(StoreError::Sqlite(e));
