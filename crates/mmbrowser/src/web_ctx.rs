@@ -30,9 +30,23 @@ thread_local! {
     static LIMIT_MB: Cell<u32> = const { Cell::new(0) };
 }
 
+pub(crate) const CONSERVATIVE_THRESHOLD: f64 = 0.25;
+pub(crate) const STRICT_THRESHOLD: f64 = 0.35;
+
 /// Default per-web-process cap: MemTotal / 8, clamped to 512..2048 MB.
 pub(crate) fn default_limit_mb(mem_total_kb: u64) -> u32 {
     (mem_total_kb / 1024 / 8).clamp(512, 2048) as u32
+}
+
+fn memory_pressure(limit: u32) -> MemoryPressureSettings {
+    let mut mem = MemoryPressureSettings::new();
+    mem.set_memory_limit(limit);
+    mem.set_conservative_threshold(CONSERVATIVE_THRESHOLD);
+    mem.set_strict_threshold(STRICT_THRESHOLD);
+    // Default kill threshold is 0 (never kill); 1.0 kills at the limit -> ExceededMemoryLimit.
+    mem.set_kill_threshold(1.0);
+    mem.set_poll_interval(5.0);
+    mem
 }
 
 pub(crate) fn limit_mb() -> u32 {
@@ -105,10 +119,7 @@ fn apply_cookie_policy(mgr: &WebsiteDataManager) {
 /// settings, but NO persistent cookie store and NO favicon DB on disk.
 pub(crate) fn build_ephemeral() -> WebContext {
     let mgr = WebsiteDataManager::new_ephemeral();
-    let mut mem = MemoryPressureSettings::new();
-    mem.set_memory_limit(limit_mb());
-    mem.set_kill_threshold(1.0);
-    mem.set_poll_interval(5.0);
+    let mem = memory_pressure(limit_mb());
     let mut builder = WebContext::builder()
         .website_data_manager(&mgr)
         .process_swap_on_cross_site_navigation_enabled(true)
@@ -176,11 +187,7 @@ fn build() -> WebContext {
     let mgr = WebContext::default()
         .and_then(|c| c.website_data_manager())
         .expect("WebKit always provides a default web context and data manager");
-    let mut mem = MemoryPressureSettings::new();
-    mem.set_memory_limit(limit_mb());
-    // Default kill threshold is 0 (never kill); 1.0 kills at the limit -> ExceededMemoryLimit.
-    mem.set_kill_threshold(1.0);
-    mem.set_poll_interval(5.0);
+    let mem = memory_pressure(limit_mb());
     let mut builder = WebContext::builder()
         .website_data_manager(&mgr)
         .process_swap_on_cross_site_navigation_enabled(true)
@@ -264,7 +271,7 @@ pub(crate) fn set_limit_mb(app: &BrowserApp, mb: u32) {
 
 #[cfg(test)]
 mod tests {
-    use super::default_limit_mb;
+    use super::{default_limit_mb, CONSERVATIVE_THRESHOLD, STRICT_THRESHOLD};
 
     #[test]
     fn default_limit_is_an_eighth_of_ram_clamped() {
@@ -274,5 +281,9 @@ mod tests {
         assert_eq!(default_limit_mb(8 * gb), 1024);
         assert_eq!(default_limit_mb(16 * gb), 2048);
         assert_eq!(default_limit_mb(64 * gb), 2048);
+        const {
+            assert!(0.0 < CONSERVATIVE_THRESHOLD && CONSERVATIVE_THRESHOLD < STRICT_THRESHOLD);
+            assert!(STRICT_THRESHOLD < 1.0);
+        }
     }
 }

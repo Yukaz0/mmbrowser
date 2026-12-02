@@ -1,5 +1,15 @@
 # CHANGELOG — mmbrowser
 
+## Phase 10.24 — YouTube live memory investigation & pressure threshold tuning
+
+- Investigated YouTube Live 1 GB+ single-tab RAM usage (`ROADMAP.md` 10.24): confirmed Intel VA-API
+  hardware decode (`iHD_drv_video.so` + `gst-plugin-va`) works inside bwrap sandbox, `CacheModel`
+  (`DocumentViewer` vs `WebBrowser`) saves 0 MB, and ~700 MB of `mmb-web` RSS (`WKFastMalloc`) is
+  YouTube's Desktop Polymer SPA alone (`/embed/` video+MSE+VA uses 319.7 MB RSS / 255.4 MB PSS).
+- `web_ctx.rs`: deduplicated `MemoryPressureSettings` construction across persistent and ephemeral
+  contexts and set `conservative_threshold = 0.25` / `strict_threshold = 0.35` (keeping
+  `kill_threshold = 1.0`) so WebKit reclaims memory earlier without crash-looping heavy pages.
+
 ## Phase 10 Review Fixes (H1, M1–M5, L1–L8)
 
 - **JS / Safest enforcement (`web_policy.rs`, `privacy/security_level.rs`, `site_js.rs`, `private.rs`)**:

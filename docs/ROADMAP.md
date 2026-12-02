@@ -776,6 +776,50 @@ Disk and process hygiene (owner 2026-11-29):
       A killed process reports `ExceededMemoryLimit` and takes the 9.6 auto-reload path.
       `--lab-memlimit` (limit forced to 128 MB, page allocates until killed, reloaded).
 
+- [x] 10.24 YouTube live uses 1 GB+ RAM in one tab (owner 2026-12-02). Investigated and
+      measured (2026-12-03): NOT a VA-API, CacheModel, or bmalloc bug — ~700 MB is YouTube's
+      Desktop Polymer SPA alone (even with zero video); `/embed/` (video+MSE+VA without Polymer)
+      uses only 319.7 MB RSS / 255.4 MB PSS.
+  - [x] (a) Measure per process with YouTube live open (`https://www.youtube.com/watch?v=jfKfPfyJRdk`,
+        isolated release profile, 16 GB host):
+        - Peak (t=30s): `mmb-web` 1099.8 MB RSS / 1028.2 MB PSS (+20.4 MB swap), `mmbrowser`
+          134.5 / 70.3 MB, `WebKitNetworkPr` 83.5 / 48.6 MB, `bwrap`+`xdg-dbus-proxy` ~14 MB;
+          **TOTAL 1331.7 MB RSS / 1147.8 MB PSS**.
+        - Steady (t=60–75s, after strict memory-pressure GC): `mmb-web` 871.9–891.4 MB RSS /
+          820.5–839.5 MB PSS, `mmbrowser` 93.6–98.5 MB, `WebKitNetworkPr` 65.6 MB;
+          **TOTAL 1044.8–1069.1 MB RSS / 910.6–932.1 MB PSS**.
+        - Inside `mmb-web` (`smaps` at t=60s): `[anon:WKFastMalloc]` **566.8 MB** (64% of RSS,
+          6434 VMAs), `<anon>` 65.4 MB, glibc `[heap]` (GStreamer) only 39.6 MB, JSC heaps+JIT
+          43.6 MB, WebKit/JSC `.so` 57.7 MB, `WebKitCache/Blobs` ~20.4 MB.
+        - A/B isolation (t=30s): YT Embed VOD (video+MSE+VA, no Polymer) = **319.7 MB RSS / 255.4 MB PSS**
+          (`WKFastMalloc` 87.7 MB); YT Home (Polymer SPA, zero video) = **700.4 MB RSS / 634.2 MB PSS**
+          (`WKFastMalloc` 326.4 MB + `JSJITCode` 71.9 MB); YT VOD `/watch` (no live chat) =
+          **841.4 MB RSS / 773.4 MB PSS** (`WKFastMalloc` 457.9 MB).
+  - [x] (b) Check hardware decode: **VA-API IS WORKING inside bwrap sandbox (disproven as cause)**.
+        Intel Alder Lake-UP3 GT2 + `intel-media-driver 26.3.5` (`/usr/lib/dri/iHD_drv_video.so`) +
+        `gst-plugin-va 1.28.9` (`vavp9dec`, `vaav1dec`, `vah264dec`, `vah265dec` all Rank 257 >
+        SW `vp9dec` 256 / `av1dec` 128). `mmb-web` holds 6 `/dev/dri/renderD128` fds, 50 `dmabuf`
+        fds, loads `iHD_drv_video.so` + `libgstva.so`, and uses `vadmabufallocator0/1`.
+  - [x] (c) Check whether 10.23 limit covers the growing process: **YES**, covers `mmb-web`
+        including `WKFastMalloc`. On 16 GB host, default `clamp(MemTotal/8, 512, 2048)` = **1951 MB**
+        (default `conservative_threshold` 0.33 ≈ 644 MB, `strict_threshold` 0.50 ≈ 975 MB — visible
+        as the t=30s→45s drop 1100→868 MB — `kill_threshold` 1.0 = 1951 MB). Testing `web_mem_mb=640`
+        killed `mmb-web` with `ExceededMemoryLimit` at t=14s/24s/34s (crash loop), proving YouTube's
+        working set exceeds 640 MB.
+        Tuned `web_ctx.rs`: set `conservative_threshold = 0.25` / `strict_threshold = 0.35` (shared
+        for persistent + ephemeral contexts, keeping `kill_threshold = 1.0`) so WebKit fires
+        non-lethal GC/scavenge earlier (~488 / ~683 MB on 16 GB host): YT Live t=15s→30s dropped
+        1100.2→937.6 MB with zero crashes; `m.youtube.com` (desktop UA) = 880.6–927.2 MB; YT Live
+        with compiled EasyList adblock = 696.6 MB at t=15s (load 4969 ms vs 6468 ms), steady
+        903.4 MB RSS / 831.4 MB PSS.
+  - [x] (d) Check `CacheModel` and `web_ctx.rs`: **0 MB difference (disproven as cause)**.
+        `spike --tabs 1` on YT Live: `CacheModel::DocumentViewer` = 719.5 MB RSS / 643.0 MB PSS vs
+        `CacheModel::WebBrowser` = 719.4 MB RSS / 642.9 MB PSS. Bypassing bmalloc (`Malloc=1`) made
+        RSS worse (1270.3 MB, `[heap]` 723.6 MB). Root cause is YouTube Desktop Polymer SPA (~700 MB
+        with zero video) + `/watch` MSE (~140 MB) + live chat (~30–250 MB).
+  - Not a fix: moving to Tauri. It uses the same webkit2gtk on Linux (`webkit2gtk = "3"`,
+    we use 2.0), so RAM would be identical.
+
 Organisation:
 - [x] 10.11 Bookmark folders (store column + tree in the dialog); import keeps
       Firefox/Chrome folders instead of flattening. DONE: `store_bookmarks.rs`
