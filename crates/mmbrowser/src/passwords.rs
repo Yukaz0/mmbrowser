@@ -8,10 +8,12 @@ use webkit2gtk::{
 };
 
 use crate::app::BrowserApp;
-use crate::passwords_keyring::{js_string_escape, parse_auth_json};
+use crate::passwords_keyring::{build_autofill_js, parse_auth_json};
 pub use crate::passwords_keyring::{keyring_delete, keyring_lookup, keyring_store};
 use crate::store_passwords::extract_origin;
 use crate::ui::now_ms;
+
+const AUTH_WORLD: &str = "mmb_auth_world";
 
 const AUTH_CAPTURE_JS: &str = r#"(function(){
 if(window.__mmbAuthWired)return;window.__mmbAuthWired=true;
@@ -167,35 +169,23 @@ pub fn fill_active_tab(app: &BrowserApp, origin: &str, username: &str) -> Result
         return Err("Active page origin does not match credential".to_string());
     }
     let pw = keyring_lookup(origin, username)?.ok_or("Password not found in OS keyring")?;
-    let (u_js, p_js) = (js_string_escape(username), js_string_escape(&pw));
-    let js = format!(
-        "(function(){{\
-         var sv=function(el,val){{if(!el)return;\
-           var d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');\
-           if(d&&d.set)d.set.call(el,val);else el.value=val;\
-           el.dispatchEvent(new Event('input',{{bubbles:true}}));\
-           el.dispatchEvent(new Event('change',{{bubbles:true}}));}};\
-         var pw=document.querySelector('input[type=\"password\"]');if(!pw)return;\
-         var sc=pw.form||document;\
-         var u=sc.querySelector('input[autocomplete=\"username\"],input[type=\"email\"]');\
-         if(!u){{var a=sc.querySelectorAll('input');for(var i=0;i<a.length;i++){{\
-           if(a[i]===pw)break;var t=(a[i].type||'text').toLowerCase();\
-           if((t==='text'||t==='email'||t==='tel')&&a[i].offsetParent!==null)u=a[i];}}}}\
-         if(u)sv(u,\"{u_js}\");sv(pw,\"{p_js}\");}})();"
-    );
+    let js = build_autofill_js(origin, username, &pw);
     glib::MainContext::default().spawn_local(async move {
-        let _ = view.evaluate_javascript_future(&js, None, None).await;
+        let _ = view
+            .evaluate_javascript_future(&js, Some(AUTH_WORLD), None)
+            .await;
     });
     Ok(())
 }
 
 pub fn wire_password_capture(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
     if let Some(mgr) = view.user_content_manager() {
-        let _ = mgr.register_script_message_handler("mmbAuth");
-        let script = UserScript::new(
+        let _ = mgr.register_script_message_handler_in_world("mmbAuth", AUTH_WORLD);
+        let script = UserScript::for_world(
             AUTH_CAPTURE_JS,
             UserContentInjectedFrames::TopFrame,
             UserScriptInjectionTime::End,
+            AUTH_WORLD,
             &[],
             &[],
         );
@@ -234,7 +224,7 @@ pub fn wire_password_capture(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
         glib::MainContext::default().spawn_local(async move {
             let fut = v2.evaluate_javascript_future(
                 "Boolean(document.querySelector('input[type=\"password\"]'))",
-                None,
+                Some(AUTH_WORLD),
                 None,
             );
             if let Ok(val) = fut.await {

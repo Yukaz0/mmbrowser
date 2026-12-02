@@ -47,12 +47,25 @@ pub fn run(app: &Rc<BrowserApp>) {
         );
         let code2 = second_launch(&[]).await;
         let after_empty = app.tab_ids().len();
+
+        // 10.16: a stalled client that never sends '\n' must not block a concurrent launch.
+        let stalled_stream = crate::single_instance::sock_path()
+            .and_then(|p| std::os::unix::net::UnixStream::connect(p).ok());
+        let t0 = std::time::Instant::now();
+        let code3 = second_launch(&[]).await;
+        let elapsed_ms = t0.elapsed().as_millis();
+        drop(stalled_stream);
+
         let checks = [
             ("second-exit-0", code == Some(0)),
             ("tab-added", ids.len() == before + 1),
             ("tab-has-url", has_url),
             ("empty-exit-0", code2 == Some(0)),
             ("empty-no-tab", after_empty == ids.len()),
+            (
+                "stalled-client-nonblocking",
+                code3 == Some(0) && elapsed_ms < 450,
+            ),
         ];
         let ok = checks.iter().all(|(_, p)| *p);
         for (n, p) in &checks {

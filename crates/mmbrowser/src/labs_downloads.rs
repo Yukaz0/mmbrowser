@@ -100,6 +100,47 @@ pub fn run(app: &Rc<BrowserApp>) {
         let (rows, n) = (list.children().len(), app.extras.downloads.borrow().len());
         check("dialog rows match items", rows == n);
 
+        // 5. page-initiated download requires confirm prompt and writes nothing if cancelled (10.15).
+        let view = app.tabs.borrow().values().find_map(|t| t.view.clone());
+        if let Some(v) = view {
+            let dl_url = format!("{base}/download/prompted.txt");
+            v.load_uri(&dl_url);
+            let prompt_seen = wait(10, || {
+                gtk::Window::list_toplevels().iter().any(|w| {
+                    w.downcast_ref::<gtk::Window>()
+                        .and_then(|win| win.title())
+                        .as_deref()
+                        == Some("Confirm download")
+                })
+            })
+            .await;
+            check("page download shows confirm prompt", prompt_seen);
+            check(
+                "not written before confirm",
+                !dir.join("prompted.txt").exists(),
+            );
+            for w in gtk::Window::list_toplevels() {
+                if let Ok(d) = w.downcast::<gtk::Dialog>() {
+                    if d.title().as_deref() == Some("Confirm download") {
+                        d.response(gtk::ResponseType::Cancel);
+                    }
+                }
+            }
+            let cancelled = wait(5, || {
+                app.extras
+                    .downloads
+                    .borrow()
+                    .iter()
+                    .any(|i| i.filename == "prompted.txt" && i.cancelled)
+            })
+            .await;
+            check("cancelled prompt cancels download", cancelled);
+            check(
+                "cancelled prompt leaves no file",
+                !dir.join("prompted.txt").exists(),
+            );
+        }
+
         let verdict = if fails.is_empty() { "PASS" } else { "FAIL" };
         println!("[lab-downloads] failed={fails:?} SUMMARY: {verdict}");
         gtk::main_quit();

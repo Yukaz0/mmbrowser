@@ -29,6 +29,9 @@ impl Store {
     }
 
     pub fn pin_add(&mut self, url: &str, label: &str) -> Result<i64, StoreError> {
+        if !crate::homepage::is_allowed_pin_url(url) {
+            return Err(StoreError::InvalidUrl(url.to_string()));
+        }
         let existing: Option<i64> = self
             .conn
             .query_row(

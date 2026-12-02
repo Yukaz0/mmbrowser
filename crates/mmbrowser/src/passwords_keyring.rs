@@ -154,6 +154,44 @@ fn extract_json_str(raw: &str, key: &str) -> Option<String> {
     None
 }
 
+pub fn canonical_js_origin(origin: &str) -> &str {
+    if let Some(base) = origin.strip_suffix(":80") {
+        if base.starts_with("http://") {
+            return base;
+        }
+    }
+    if let Some(base) = origin.strip_suffix(":443") {
+        if base.starts_with("https://") {
+            return base;
+        }
+    }
+    origin
+}
+
+pub fn build_autofill_js(origin: &str, username: &str, password: &str) -> String {
+    let (o_js, u_js, p_js) = (
+        js_string_escape(canonical_js_origin(origin)),
+        js_string_escape(username),
+        js_string_escape(password),
+    );
+    format!(
+        "(function(){{\
+         if(window.location.origin!==\"{o_js}\")return;\
+         var sv=function(el,val){{if(!el)return;\
+           var d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');\
+           if(d&&d.set)d.set.call(el,val);else el.value=val;\
+           el.dispatchEvent(new Event('input',{{bubbles:true}}));\
+           el.dispatchEvent(new Event('change',{{bubbles:true}}));}};\
+         var pw=document.querySelector('input[type=\"password\"]');if(!pw)return;\
+         var sc=pw.form||document;\
+         var u=sc.querySelector('input[autocomplete=\"username\"],input[type=\"email\"]');\
+         if(!u){{var a=sc.querySelectorAll('input');for(var i=0;i<a.length;i++){{\
+           if(a[i]===pw)break;var t=(a[i].type||'text').toLowerCase();\
+           if((t==='text'||t==='email'||t==='tel')&&a[i].offsetParent!==null)u=a[i];}}}}\
+         if(u)sv(u,\"{u_js}\");sv(pw,\"{p_js}\");}})();"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -172,5 +210,17 @@ mod tests {
             js_string_escape("a\"b\\c\nd\r\u{2028}\u{2029}"),
             "a\\\"b\\\\c\\nd\\r\\u2028\\u2029"
         );
+    }
+
+    #[test]
+    fn autofill_js_rechecks_canonical_origin() {
+        assert_eq!(canonical_js_origin("https://a.test:443"), "https://a.test");
+        assert_eq!(canonical_js_origin("http://a.test:80"), "http://a.test");
+        assert_eq!(
+            canonical_js_origin("https://a.test:8443"),
+            "https://a.test:8443"
+        );
+        let js = build_autofill_js("https://a.test:443", "bob", "pw");
+        assert!(js.contains("if(window.location.origin!==\"https://a.test\")return;"));
     }
 }

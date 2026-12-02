@@ -20,6 +20,7 @@ pub mod crash_tls;
 pub mod dark_mode;
 pub mod dialogs;
 pub mod download;
+pub mod download_ui;
 pub mod favicon;
 pub mod findbar;
 pub mod gesture;

@@ -317,3 +317,14 @@ Source: `/usr/share/gir-1.0/WebKit2-4.1.gir` and `~/.cargo/registry/src/*/webkit
 | `WebViewExt::favicon() -> Option<cairo::Surface>`, `connect_favicon_notify`, `FaviconDatabaseExt::favicon_future(&str)` ARE bound | `auto/web_view.rs:1009,2995`; `auto/favicon_database.rs:89` | |
 | `gtk::ImageExt::set_from_surface(Option<&cairo::Surface>)` exists in `gtk 0.18.2`; scale via `cairo::ImageSurface::create(Format::ARgb32, 16, 16)` | `gtk-0.18.2/src/auto/image.rs:238` | oversized 64px/128px favicons in sidebar |
 | `gtk::EntryExt::set_attributes(&pango::AttrList)` + `pango::AttrInt::new_foreground_alpha(u16)` + `Attribute::{set_start_index,set_end_index}` | `gtk-0.18.2/src/auto/entry.rs:961`; `pango-0.18.3/src/attr_int.rs:74` | `set_attributes` takes `&AttrList` (not `Option`), pass `AttrList::new()` to clear |
+
+## Phase 10.15–10.17 hardening facts (2026-12-02, webkit2gtk 2.0.2, Linux glibc headers)
+
+| Fact | Location | Trap it avoids |
+|---|---|---|
+| `Download::decide-destination` (since 2.40) may be handled asynchronously by returning `true` without calling `set_destination()`; download pauses until `set_destination()` or `cancel()` is called | `WebKit2-4.1.gir:5448-5461` | Blocking main loop with modal `dialog.run()` inside signal handler |
+| `DownloadExt::set_allow_overwrite(&self, allowed: bool)` + `DownloadExt::web_view(&self) -> Option<WebView>` are bound (`web_view()` is `None` for `WebContext::download_uri`) | `webkit2gtk-2.0.2/src/auto/download.rs:141,152` | Pre-reserved `O_EXCL` file rejected unless `set_allow_overwrite(true)` is set |
+| `UserScript::for_world(source, frames, time, world_name, allow, block)` (Rust name is `for_world`, alias `webkit_user_script_new_for_world`) | `webkit2gtk-2.0.2/src/auto/user_script.rs:42-63` | Calling nonexistent `UserScript::new_for_world` |
+| `UserContentManagerExt::register_script_message_handler_in_world(&self, name: &str, world_name: &str) -> bool` | `webkit2gtk-2.0.2/src/auto/user_content_manager.rs:94`; `WebKit2-4.1.gir:25357` | Registering in default page world lets page JS forge `postMessage` |
+| `WebViewExt::evaluate_javascript_future(&self, script: &str, world_name: Option<&str>, source_uri: Option<&str>)` | `webkit2gtk-2.0.2/src/auto/web_view.rs:849-853` | Running password autofill/probe in default page world |
+| Linux `SOL_SOCKET = 1`, `SO_PEERCRED = 17`, `struct ucred { pid: i32, uid: u32, gid: u32 }` | `/usr/include/asm-generic/socket.h:9,30`; `/usr/include/bits/socket.h:382-387` | Hardcoding wrong socket option numbers or field order |

@@ -96,7 +96,36 @@ fn domain_initials_strips_www() {
 
 #[test]
 fn escape_attr_prevents_injection() {
-    let s = escape_attr(r#""><script>alert(1)</script>"#);
+    let s = escape_attr(r#"'"><script>alert(1)</script>"#);
+    assert!(!s.contains('\''));
+    assert!(s.contains("&#39;"));
     assert!(!s.contains('"'));
     assert!(!s.contains('<'));
+}
+
+#[test]
+fn render_dial_escapes_initials_and_blocks_unsafe_schemes() {
+    let pinned = vec![
+        site(1, "javascript:alert(1)", "Evil"),
+        site(2, "data:text/html,hi", "Data"),
+        site(3, "file:///etc/passwd", "File"),
+        site(4, "https://<x.test/", "Escaped"),
+    ];
+    let html = render(
+        &pinned,
+        1,
+        0,
+        10,
+        10,
+        "Google",
+        "https://www.google.com/search?q=%s",
+    );
+    assert!(!html.contains("javascript:"));
+    assert!(!html.contains("data:text/html"));
+    assert!(!html.contains("file:///etc/passwd"));
+    assert!(html.contains("&lt;X</span>"));
+    assert!(is_allowed_pin_url("https://example.com"));
+    assert!(is_allowed_pin_url("HTTP://example.com"));
+    assert!(!is_allowed_pin_url("javascript:alert(1)"));
+    assert!(!is_allowed_pin_url("https://a.test\n"));
 }

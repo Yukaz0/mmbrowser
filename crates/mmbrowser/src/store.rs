@@ -20,6 +20,8 @@ pub enum StoreError {
     NotFound(i64),
     #[error("{0}: invalid transition for tab {1} (already in target state)")]
     BadTransition(&'static str, i64),
+    #[error("invalid url: {0}")]
+    InvalidUrl(String),
 }
 
 /// One row of `tabs`. Mirrors IMPLEMENTATION.md §5 exactly (plus 4.5 zoom).
@@ -640,6 +642,11 @@ INSERT INTO tabs(url, live, scroll_y) VALUES ('https://old.test', 0, 77);
         // Pin remove
         s.pin_remove(new_id).unwrap();
         assert_eq!(s.pinned_list().unwrap().len(), 3);
+
+        // 10.18: reject unsafe pin schemes
+        assert!(s.pin_add("javascript:alert(1)", "bad").is_err());
+        assert!(s.pin_add("file:///etc/passwd", "bad").is_err());
+        assert!(s.pin_add("data:text/html,hi", "bad").is_err());
     }
 
     #[test]

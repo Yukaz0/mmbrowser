@@ -382,7 +382,9 @@ fn pin_current_site(app: &Rc<BrowserApp>) {
             .unwrap_or_else(|| url.clone());
         (url, title)
     };
-    if crate::sanitize::is_internal_page_uri(url.as_str()) {
+    if crate::sanitize::is_internal_page_uri(url.as_str())
+        || !crate::homepage::is_allowed_pin_url(&url)
+    {
         return;
     }
     // Use page title as label, truncated to 24 chars

@@ -644,21 +644,47 @@ Audit fixes (10.2), most severe first:
       proceed token. Tokens never expire, are not bound to a view, and the exception is
       host-wide (all ports). Fix: opaque base or CSP `sandbox`, bind token to view +
       short TTL, prune on insert, scope to host:port where the API allows.
-- [ ] 10.15 Low-medium: downloads start with no prompt or gesture check
+- [x] 10.15 Low-medium: downloads start with no prompt or gesture check
       (download.rs:104-130); bidi override (U+202E) not filtered from names;
-      `unique_path` exists()-then-write race and `/tmp` fallback dir. Fix: confirm
-      prompt (or gesture), strip bidi chars, create with O_EXCL, no `/tmp` fallback.
-- [ ] 10.16 Low: single-instance socket falls back to predictable
-      `/tmp/mmbrowser-<hash>.sock` without `XDG_RUNTIME_DIR`; chmod after bind; no peer
-      uid check; a stalled client blocks the UI 500 ms. Fix: private 0700 dir or no
-      single-instance, umask before bind, `SO_PEERCRED` uid check.
-- [ ] 10.17 Low: password capture/autofill JS runs in the page world
+      `unique_path` exists()-then-write race and `/tmp` fallback dir. DONE:
+      `download.rs` + `download_ui.rs`: strips Unicode bidi override/isolate
+      chars (`U+061C`, `U+200E..U+200F`, `U+202A..U+202E`, `U+2066..U+2069`,
+      `U+FEFF`); removed `/tmp` fallback (falls back to 0700
+      `data_dir/downloads`); `reserve_unique_path` atomically reserves via
+      `O_CREAT|O_EXCL` (capped attempts, skips symlinks) + `set_allow_overwrite(true)`;
+      page-initiated downloads (`download.web_view().is_some()`) pause
+      asynchronously in `decide-destination` behind a Confirm download dialog
+      (`reserved` guards cancel unlink). Unit tests (`download_tests.rs`) +
+      `--lab-downloads` PASS (incl. page-download prompt & cancel check).
+- [x] 10.16 Low: single-instance socket falls back to predictable
+      `/tmp/mmbrowser-<hash>.sock` without `XDG_RUNTIME_DIR`; chmod after bind;
+      no peer uid check; a stalled client blocks the UI 500 ms. DONE:
+      `single_instance.rs`: uses `$XDG_RUNTIME_DIR/mmbrowser` or
+      `resolve_data_dir()` (no `/tmp` fallback), verifies real non-symlink
+      `0700` dir owned by `getuid()` (disables single-instance if unsafe),
+      sets `umask(0o077)` around `UnixListener::bind` + `0600` perms, checks
+      `SO_PEERCRED` uid == `getuid()`, and reads accepted clients non-blocking
+      via `unix_fd_add_local` + 500 ms timeout guard (0 ms UI stall). Unit
+      tests (`single_instance_tests.rs`) + `--lab-single-instance` 6/6 PASS
+      (incl. stalled-client non-blocking check).
+- [x] 10.17 Low: password capture/autofill JS runs in the page world
       (passwords.rs:12-22, 151-215); page can disable capture via `__mmbAuthWired`,
-      fake save prompts for its own origin, or hook `querySelector`; origin checked
-      before async fill. Fix: isolated script world, re-check origin inside the script.
-- [ ] 10.18 Low: homepage.rs inserts `initials` unescaped (render_dial), `escape_attr`
-      lacks `'`, pinned `javascript:` URLs allowed. Fix: escape, add `'`, scheme
-      allowlist for pins.
+      fake save prompts for its own origin, or hook `querySelector`; origin
+      checked before async fill. DONE: `passwords.rs` + `passwords_keyring.rs`:
+      capture user script, `mmbAuth` message handler, password-field probe, and
+      autofill evaluation all run in isolated world `mmb_auth_world`
+      (`UserScript::for_world`, `register_script_message_handler_in_world`,
+      `evaluate_javascript_future(..., Some("mmb_auth_world"), None)`);
+      `build_autofill_js` re-checks `window.location.origin` inside the script
+      against canonical origin. Unit-tested (`autofill_js_rechecks_canonical_origin`).
+      Not exercised in a live GUI password lab (OS keyring dependency).
+- [x] 10.18 Low: homepage.rs inserts `initials` unescaped (render_dial),
+      `escape_attr` lacks `'`, pinned `javascript:` URLs allowed. DONE:
+      `homepage.rs` escapes `initials` via `escape_html`, `escape_attr` escapes
+      `'` -> `&#39;`, `is_allowed_pin_url` allows only `http://`/`https://`
+      without control chars (enforced in `render_dial`, `Store::pin_add`, and
+      `burger::pin_current_site`). Unit tests in `homepage_tests.rs` and
+      `store.rs` PASS.
 - [ ] 10.19 Info: test hooks in normal builds: `MMB_MOCK_CAPTURE`, `MM_RULES`,
       `MM_LAB_BLOCK`, `MM_DOWNLOAD_DIR`, `--lab-*`. Fix: gate behind a `labs` cargo
       feature (verify.sh/labs build with it). Also from the audit for 10.3:

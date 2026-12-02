@@ -142,14 +142,28 @@ fn greeting_text() -> String {
     }
 }
 
-fn render_dial(pinned: &[PinnedSite]) -> String {
-    if pinned.is_empty() {
-        return String::new();
+pub(crate) fn is_allowed_pin_url(url: &str) -> bool {
+    if url.chars().any(char::is_control) {
+        return false;
     }
+    let u = url.trim();
+    if u.is_empty() {
+        return false;
+    }
+    u.get(..7)
+        .is_some_and(|s| s.eq_ignore_ascii_case("http://"))
+        || u.get(..8)
+            .is_some_and(|s| s.eq_ignore_ascii_case("https://"))
+}
+
+fn render_dial(pinned: &[PinnedSite]) -> String {
     let mut items = String::new();
     for site in pinned {
+        if !is_allowed_pin_url(&site.url) {
+            continue;
+        }
         let color = domain_color(&site.url);
-        let initials = domain_initials(&site.url);
+        let initials = escape_html_inline(&domain_initials(&site.url));
         let esc_url = escape_attr(&site.url);
         let esc_label = escape_html_inline(&site.label);
         items.push_str(&format!(
@@ -158,6 +172,9 @@ fn render_dial(pinned: &[PinnedSite]) -> String {
   <span class=dial-label>{esc_label}</span>
 </a>"#
         ));
+    }
+    if items.is_empty() {
+        return String::new();
     }
     format!(
         r#"<div class=dial>
@@ -211,6 +228,7 @@ fn escape_html_inline(s: &str) -> String {
 fn escape_attr(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('"', "&quot;")
+        .replace('\'', "&#39;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
 }

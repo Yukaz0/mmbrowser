@@ -1,5 +1,23 @@
 # CHANGELOG — mmbrowser
 
+## Phase 10.15 / 10.16 / 10.17 / 10.18 — Download, socket, password-world, and homepage hardening
+
+- `download.rs` + `download_ui.rs` (10.15): strips Unicode bidi override/isolate characters from
+  suggested filenames; removes `/tmp` fallback dir (uses 0700 `data_dir/downloads`); reserves
+  destinations atomically via `O_CREAT|O_EXCL` (`reserve_unique_path` + `set_allow_overwrite(true)`);
+  gates page-initiated downloads (`web_view().is_some()`) with an async Confirm download dialog in
+  `decide-destination`. `--lab-downloads` extended with page-download prompt/cancel checks.
+- `single_instance.rs` (10.16): uses verified non-symlink `0700` dir (`$XDG_RUNTIME_DIR/mmbrowser`
+  or `resolve_data_dir()`, no `/tmp` fallback), sets `umask(0o077)` around `bind`, verifies peer
+  UID via Linux `SO_PEERCRED`, and reads clients non-blocking on the GLib main loop with a 500 ms
+  timeout so stalled clients never stall the UI. `--lab-single-instance` extended to 6 checks.
+- `passwords.rs` + `passwords_keyring.rs` (10.17): moved password capture script, `mmbAuth`
+  message handler, password-field probe, and autofill JS into isolated script world
+  `mmb_auth_world`; `build_autofill_js` re-checks `window.location.origin` inside the script.
+- `homepage.rs` + `store_pinned.rs` + `burger.rs` (10.18): escaped speed-dial `initials`, added
+  `'` -> `&#39;` to `escape_attr`, and restricted pinned URLs to `http://`/`https://` without
+  control characters (`is_allowed_pin_url`) at both store and render boundaries.
+
 ## Chrome polish — tokens, favicons, URL emphasis, homepage & sidebar polish
 
 - `ui.rs`: unified GTK CSS around `@define-color` palette tokens (`bg`/`surface`/`surface_hi`/
