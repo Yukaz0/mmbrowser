@@ -15,6 +15,8 @@ use crate::app::BrowserApp;
 pub(crate) const KEY_DEV: &str = "dev_tools";
 pub(crate) const KEY_3P: &str = "block_3p";
 pub(crate) const KEY_MEM: &str = "web_mem_mb";
+pub(crate) const KEY_SPELL: &str = "spellcheck";
+pub(crate) const SPELL_LANGS: &[&str] = &["id_ID", "id", "en_US", "en"];
 pub(crate) const MEM_RANGE: std::ops::RangeInclusive<u32> = 128..=16384;
 #[cfg(feature = "labs")]
 const LAB_LIMIT_MB: u32 = 128;
@@ -23,6 +25,7 @@ thread_local! {
     static CTX: OnceCell<WebContext> = const { OnceCell::new() };
     static DEV: Cell<bool> = const { Cell::new(false) };
     static BLOCK_3P: Cell<bool> = const { Cell::new(true) };
+    static SPELL: Cell<bool> = const { Cell::new(true) };
     // 0 = use the computed default.
     static LIMIT_MB: Cell<u32> = const { Cell::new(0) };
 }
@@ -47,6 +50,10 @@ pub(crate) fn block_3p() -> bool {
     BLOCK_3P.get()
 }
 
+pub(crate) fn spellcheck() -> bool {
+    SPELL.get()
+}
+
 /// Reads the saved options before the context exists. A profile whose state.db is created
 /// in this run is new: HTTPS-only is switched on for it. Existing profiles keep whatever
 /// they have (a missing key stays off), so an upgrade never changes browsing behaviour.
@@ -62,6 +69,7 @@ pub(crate) fn boot() {
     crate::cache_cap::load(&s);
     DEV.set(s.kv_get(KEY_DEV).as_deref() == Some("1"));
     BLOCK_3P.set(s.kv_get(KEY_3P).as_deref() != Some("0"));
+    SPELL.set(s.kv_get(KEY_SPELL).as_deref() != Some("0"));
     let saved = s
         .kv_get(KEY_MEM)
         .and_then(|v| v.trim().parse().ok())
@@ -160,6 +168,8 @@ fn build() -> WebContext {
         cm.set_persistent_storage(&file.to_string_lossy(), CookiePersistentStorage::Sqlite);
     }
     apply_cookie_policy(&mgr);
+    ctx.set_spell_checking_languages(SPELL_LANGS);
+    ctx.set_spell_checking_enabled(spellcheck());
     setup_web_extension(&ctx);
     ctx
 }
@@ -192,6 +202,14 @@ pub(crate) fn set_block_3p(app: &BrowserApp, on: bool) {
     if let Some(m) = get().website_data_manager() {
         apply_cookie_policy(&m);
     }
+}
+
+pub(crate) fn set_spellcheck(app: &BrowserApp, on: bool) {
+    SPELL.set(on);
+    save(app, KEY_SPELL, if on { "1" } else { "0" });
+    let ctx = get();
+    ctx.set_spell_checking_languages(SPELL_LANGS);
+    ctx.set_spell_checking_enabled(on);
 }
 
 /// Takes effect at the next start (the setting is construct-only).

@@ -82,6 +82,36 @@ pub(crate) fn reorder_tab(app: &Rc<BrowserApp>, id: i64, target: i64) -> bool {
     }
 }
 
+pub(crate) fn wire_row(
+    row: &gtk::ListBoxRow,
+    id: i64,
+    on_reorder: &crate::sidebar::Cb<(i64, i64)>,
+) {
+    let targets = [gtk::TargetEntry::new(
+        "application/x-mmb-tab",
+        gtk::TargetFlags::SAME_APP,
+        0,
+    )];
+    row.drag_source_set(
+        gtk::gdk::ModifierType::BUTTON1_MASK,
+        &targets,
+        gtk::gdk::DragAction::MOVE,
+    );
+    row.drag_dest_set(gtk::DestDefaults::ALL, &targets, gtk::gdk::DragAction::MOVE);
+    row.connect_drag_data_get(move |_, _, sel, _, _| {
+        sel.set(&sel.target(), 8, id.to_string().as_bytes());
+    });
+    let reorder = on_reorder.clone();
+    row.connect_drag_data_received(move |_, _, _, _, sel, _, _| {
+        let src = String::from_utf8(sel.data())
+            .ok()
+            .and_then(|t| t.parse::<i64>().ok());
+        if let Some(src) = src.filter(|s| *s != id) {
+            crate::sidebar::fire(&reorder, (src, id));
+        }
+    });
+}
+
 pub(crate) fn wire(app: &Rc<BrowserApp>) {
     let me = Rc::clone(app);
     app.notebook

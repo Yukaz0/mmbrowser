@@ -6,7 +6,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gtk::prelude::*;
-use webkit2gtk::{glib, WebViewExt};
+use webkit2gtk::{glib, WebContextExt, WebViewExt};
 
 use crate::app::BrowserApp;
 use crate::search;
@@ -86,6 +86,40 @@ pub fn run(app: &Rc<BrowserApp>) {
             e.as_deref() == Some(search::CUSTOM)
                 && c.as_deref() == Some("https://example.test/find?term=%s&x=1"),
         ));
+
+        // 10.6 spellcheck toggle + language list + persistence.
+        let ctx = crate::web_ctx::get();
+        checks.push(("spell-default-on", ctx.is_spell_checking_enabled()));
+        crate::web_ctx::set_spellcheck(&app, false);
+        checks.push(("spell-off-live", !ctx.is_spell_checking_enabled()));
+        let spell_kv = crate::store::Store::open(&db)
+            .ok()
+            .and_then(|s| s.kv_get(crate::web_ctx::KEY_SPELL));
+        checks.push(("spell-persisted-off", spell_kv.as_deref() == Some("0")));
+        crate::web_ctx::set_spellcheck(&app, true);
+        checks.push(("spell-on-live", ctx.is_spell_checking_enabled()));
+
+        // 10.5 tab mute toggle + button visibility.
+        if let Some((id, view, btn)) = app
+            .tabs
+            .borrow()
+            .iter()
+            .find_map(|(&id, t)| Some((id, t.view.clone()?, t.mute_btn.clone())))
+        {
+            checks.push(("mute-initial-off", !view.is_muted() && !btn.is_visible()));
+            checks.push((
+                "mute-toggle-on",
+                crate::tab_mute::toggle(&app, id) == Some(true),
+            ));
+            checks.push(("mute-shows-btn", view.is_muted() && btn.is_visible()));
+            checks.push((
+                "mute-toggle-off",
+                crate::tab_mute::toggle(&app, id) == Some(false),
+            ));
+            checks.push(("mute-hides-btn", !view.is_muted() && !btn.is_visible()));
+        } else {
+            checks.push(("mute-has-live-tab", false));
+        }
 
         let ok = checks.iter().all(|(_, p)| *p);
         for (n, p) in &checks {

@@ -100,6 +100,7 @@ pub mod store_pinned;
 pub mod store_workspace;
 pub mod store_zoom;
 pub mod suspend;
+pub mod tab_mute;
 pub mod tab_order;
 pub mod tab_search;
 pub mod tabs;

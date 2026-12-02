@@ -158,14 +158,17 @@ pub(crate) fn exit(app: &Rc<BrowserApp>) {
         .borrow_mut()
         .touch_focus(id, crate::ui::now_ms())
         .ok();
-    let tab = app
-        .tabs
-        .borrow()
-        .get(&id)
-        .map(|t| (t.stack.clone(), t.label.clone(), t.icon.clone()));
-    if let Some((stack, label, icon)) = tab {
+    let tab = app.tabs.borrow().get(&id).map(|t| {
+        (
+            t.stack.clone(),
+            t.label.clone(),
+            t.icon.clone(),
+            t.mute_btn.clone(),
+        )
+    });
+    if let Some((stack, label, icon, mute_btn)) = tab {
         app.split.pane.remove(&stack);
-        crate::sidebar::append_tab(app, &stack, &label, &icon, id);
+        crate::sidebar::append_tab(app, &stack, &label, &icon, &mute_btn, id);
     }
 }
 

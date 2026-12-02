@@ -328,3 +328,10 @@ Source: `/usr/share/gir-1.0/WebKit2-4.1.gir` and `~/.cargo/registry/src/*/webkit
 | `UserContentManagerExt::register_script_message_handler_in_world(&self, name: &str, world_name: &str) -> bool` | `webkit2gtk-2.0.2/src/auto/user_content_manager.rs:94`; `WebKit2-4.1.gir:25357` | Registering in default page world lets page JS forge `postMessage` |
 | `WebViewExt::evaluate_javascript_future(&self, script: &str, world_name: Option<&str>, source_uri: Option<&str>)` | `webkit2gtk-2.0.2/src/auto/web_view.rs:849-853` | Running password autofill/probe in default page world |
 | Linux `SOL_SOCKET = 1`, `SO_PEERCRED = 17`, `struct ucred { pid: i32, uid: u32, gid: u32 }` | `/usr/include/asm-generic/socket.h:9,30`; `/usr/include/bits/socket.h:382-387` | Hardcoding wrong socket option numbers or field order |
+
+## Phase 10.5–10.6 tab mute and spellcheck facts (2026-12-02, webkit2gtk 2.0.2)
+
+| Fact | Location | Trap it avoids |
+|---|---|---|
+| `WebViewExt::{is_playing_audio, is_muted, set_is_muted, connect_is_playing_audio_notify, connect_is_muted_notify}` are bound | `webkit2gtk-2.0.2/src/auto/web_view.rs:1053,1352,1951,3043,3068` | Muting can make `is_playing_audio` false; keep indicator visible while `is_muted()` is true so user can unmute |
+| `WebContextExt::{set_spell_checking_enabled, is_spell_checking_enabled, set_spell_checking_languages, spell_checking_languages}` are bound; `.gir:28355` notes `set_spell_checking_languages` must be called at least once to properly enable spellcheck | `webkit2gtk-2.0.2/src/auto/web_context.rs:404,414,666,676`; `WebKit2-4.1.gir:28343-28357` | Enabling spellcheck without setting language codes |

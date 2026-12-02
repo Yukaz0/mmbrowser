@@ -202,6 +202,7 @@ pub async fn suspend(app: &Rc<BrowserApp>, id: i64) {
     if let Some(t) = app.tabs.borrow_mut().get_mut(&id) {
         t.view = None;
         t.state = scheduler::TabState::Sus;
+        crate::tab_mute::clear(&t.mute_btn);
     }
 
     let (n, web_rss, web_pss) = procstat::web_processes();

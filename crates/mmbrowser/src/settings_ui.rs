@@ -84,6 +84,11 @@ pub(crate) fn show_settings(app: &Rc<BrowserApp>) {
     let a = Rc::clone(app);
     tp.connect_toggled(move |c| crate::web_ctx::set_block_3p(&a, c.is_active()));
     area.pack_start(&tp, false, false, 0);
+    let spell = gtk::CheckButton::with_label("Spellcheck (Indonesian / English)");
+    spell.set_active(crate::web_ctx::spellcheck());
+    let a = Rc::clone(app);
+    spell.connect_toggled(move |c| crate::web_ctx::set_spellcheck(&a, c.is_active()));
+    area.pack_start(&spell, false, false, 0);
     let mem_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     mem_row.pack_start(
         &gtk::Label::new(Some("Web page memory limit (MB, applies at next start)")),

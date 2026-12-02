@@ -24,6 +24,7 @@ pub struct Sidebar {
     essentials: gtk::FlowBox,
     pub ws: crate::sidebar_ws::WsBar,
     on_close: Cb<i64>,
+    pub(crate) on_mute: Cb<i64>,
     pub(crate) on_row_menu: Cb<(u32, gtk::Widget)>,
     on_open: Cb<String>,
     /// 9.11: (dragged tab id, drop-target tab id).
@@ -86,13 +87,21 @@ impl Sidebar {
             essentials,
             ws,
             on_close: Rc::default(),
+            on_mute: Rc::default(),
             on_row_menu: Rc::default(),
             on_open,
             on_reorder: Rc::default(),
         }
     }
 
-    pub fn add_row(&self, id: i64, label: &gtk::Label, icon: &gtk::Image, ws: i64) {
+    pub fn add_row(
+        &self,
+        id: i64,
+        label: &gtk::Label,
+        icon: &gtk::Image,
+        mute: &gtk::Button,
+        ws: i64,
+    ) {
         self.ws.state.row_ws.borrow_mut().push(ws);
         let row = gtk::ListBoxRow::new();
         let hb = gtk::Box::new(gtk::Orientation::Horizontal, 4);
@@ -108,6 +117,7 @@ impl Sidebar {
         let cb = self.on_close.clone();
         close.connect_clicked(move |_| fire(&cb, id));
         hb.pack_end(&close, false, false, 0);
+        hb.pack_end(mute, false, false, 0);
         row.add(&hb);
         let menu = self.on_row_menu.clone();
         row.connect_button_press_event(move |r, ev| {
@@ -116,29 +126,7 @@ impl Sidebar {
             }
             webkit2gtk::glib::Propagation::from(ev.button() == 3)
         });
-        let targets = [gtk::TargetEntry::new(
-            "application/x-mmb-tab",
-            gtk::TargetFlags::SAME_APP,
-            0,
-        )];
-        row.drag_source_set(
-            gtk::gdk::ModifierType::BUTTON1_MASK,
-            &targets,
-            gtk::gdk::DragAction::MOVE,
-        );
-        row.drag_dest_set(gtk::DestDefaults::ALL, &targets, gtk::gdk::DragAction::MOVE);
-        row.connect_drag_data_get(move |_, _, sel, _, _| {
-            sel.set(&sel.target(), 8, id.to_string().as_bytes());
-        });
-        let reorder = self.on_reorder.clone();
-        row.connect_drag_data_received(move |_, _, _, _, sel, _, _| {
-            let src = String::from_utf8(sel.data())
-                .ok()
-                .and_then(|t| t.parse::<i64>().ok());
-            if let Some(src) = src.filter(|s| *s != id) {
-                fire(&reorder, (src, id));
-            }
-        });
+        crate::tab_order::wire_row(&row, id, &self.on_reorder);
         row.show_all();
         self.list.add(&row);
     }
@@ -159,13 +147,13 @@ impl Sidebar {
         }
         drop(v);
         if let Some(r) = self.list.row_at_index(page as i32) {
-            // Keep the tab label + favicon alive (split view re-adds them later).
+            // Keep tab label + favicon + mute button alive (split view re-adds them later).
             if let Some(hb) = r.child().and_then(|c| c.downcast::<gtk::Box>().ok()) {
-                for c in hb
-                    .children()
-                    .into_iter()
-                    .filter(|c| c.is::<gtk::Label>() || c.is::<gtk::Image>())
-                {
+                for c in hb.children().into_iter().filter(|c| {
+                    c.is::<gtk::Label>()
+                        || c.is::<gtk::Image>()
+                        || c.style_context().has_class(crate::tab_mute::CLASS)
+                }) {
                     hb.remove(&c);
                 }
             }
@@ -211,13 +199,14 @@ pub(crate) fn append_tab(
     stack: &gtk::Stack,
     label: &gtk::Label,
     icon: &gtk::Image,
+    mute: &gtk::Button,
     id: i64,
 ) -> u32 {
     let page = app.notebook.append_page(stack, None::<&gtk::Widget>);
     app.notebook.set_tab_reorderable(stack, true);
     app.page_to_id.borrow_mut().insert(page, id);
     let ws = app.store.borrow().tab_workspace(id);
-    app.sidebar.add_row(id, label, icon, ws);
+    app.sidebar.add_row(id, label, icon, mute, ws);
     page
 }
 
@@ -259,6 +248,7 @@ pub fn wire(app: &Rc<BrowserApp>) {
     });
     crate::sidebar_ws::wire_workspaces(app);
     crate::sidebar_menu::wire(app);
+    crate::tab_mute::wire(app);
     crate::tab_order::wire(app);
     let sites = app
         .store

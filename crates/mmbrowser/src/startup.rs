@@ -58,6 +58,7 @@ pub(crate) fn open_lazy_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
 
     let label = tab_label(&row_url_display(&url));
     let icon = crate::favicon::tab_icon();
+    let mute_btn = crate::tab_mute::mute_button(&app.sidebar.on_mute, id);
     crate::tabs::mark_suspended(&label, true);
     let stack = gtk::Stack::new();
     stack.set_vexpand(true);
@@ -65,7 +66,7 @@ pub(crate) fn open_lazy_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
     // Empty path => snapshot_pane paints the "not loaded yet" hint, no image.
     stack.add_named(&crate::snapshot::snapshot_pane(Path::new("")), "sus");
     stack.set_visible_child_name("sus");
-    crate::sidebar::append_tab(app, &stack, &label, &icon, id);
+    crate::sidebar::append_tab(app, &stack, &label, &icon, &mute_btn, id);
     app.tabs.borrow_mut().insert(
         id,
         Tab {
@@ -74,6 +75,7 @@ pub(crate) fn open_lazy_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
             view: None,
             label,
             icon,
+            mute_btn,
             state: TabState::Sus,
             alive: Rc::new(Cell::new(false)),
             pending_scroll: Rc::new(Cell::new(0)),

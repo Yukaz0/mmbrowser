@@ -25,6 +25,8 @@ pub(crate) enum Icon {
     Download,
     Print,
     Gear,
+    Volume,
+    Muted,
 }
 
 const SIZE: i32 = 16;
@@ -174,6 +176,26 @@ fn draw(cr: &gtk::cairo::Context, icon: Icon) {
             cr.set_line_width(2.2);
             for x in [3.5, 8.0, 12.5] {
                 dot(cr, x, 8.0);
+            }
+        }
+        Icon::Volume | Icon::Muted => {
+            cr.move_to(2.0, 6.0);
+            cr.line_to(5.0, 6.0);
+            cr.line_to(8.5, 3.0);
+            cr.line_to(8.5, 13.0);
+            cr.line_to(5.0, 10.0);
+            cr.line_to(2.0, 10.0);
+            cr.close_path();
+            if matches!(icon, Icon::Volume) {
+                cr.new_sub_path();
+                cr.arc(8.5, 8.0, 3.0, -0.7, 0.7);
+                cr.new_sub_path();
+                cr.arc(8.5, 8.0, 5.2, -0.7, 0.7);
+            } else {
+                cr.move_to(10.8, 5.8);
+                cr.line_to(14.5, 10.2);
+                cr.move_to(14.5, 5.8);
+                cr.line_to(10.8, 10.2);
             }
         }
         Icon::Home => {

@@ -1,5 +1,17 @@
 # CHANGELOG — mmbrowser
 
+## Phase 10.5 / 10.6 — Tab mute indicator and spellcheck toggle
+
+- `tab_mute.rs` + `menu_icons.rs` + `sidebar.rs` (10.5): added cairo-drawn `Volume`/`Muted`
+  speaker indicator button on sidebar tab rows; visible whenever `is_playing_audio() || is_muted()`,
+  click toggles `WebViewExt::set_is_muted`, preserved across split-view detach/reattach and hidden
+  when suspended.
+- `web_ctx.rs` + `settings_ui.rs` (10.6): enabled `WebContext` spell checking for
+  `["id_ID", "id", "en_US", "en"]` with live Settings toggle "Spellcheck (Indonesian / English)"
+  (kv `spellcheck`, default on).
+- Extended `--lab-settings` to 19 checks covering spellcheck live toggle/persistence and tab mute
+  toggle/visibility. Extracted `tab_order::wire_row` so `sidebar.rs` stays within D7.
+
 ## Phase 10.19 — Gate lab flags and test hooks behind Cargo feature `labs`
 
 - `Cargo.toml`: added optional feature `labs` (disabled by default). All 19 `labs*` modules,

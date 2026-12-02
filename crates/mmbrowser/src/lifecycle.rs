@@ -80,13 +80,14 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
         t.state = scheduler::TabState::Loading;
     }
 
-    let (stack, label, icon, pending, fallback_url) = {
+    let (stack, label, icon, mute_btn, pending, fallback_url) = {
         let tabs = app.tabs.borrow();
         let t = tabs.get(&id).unwrap();
         (
             t.stack.clone(),
             t.label.clone(),
             t.icon.clone(),
+            t.mute_btn.clone(),
             Rc::clone(&t.pending_scroll),
             t.url.clone(),
         )
@@ -108,6 +109,7 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
     crate::signals::configure_web_view(app, &view);
     crate::page_state::wire_view_chrome(app, &view, id);
     crate::favicon::wire_tab(&view, &icon);
+    crate::tab_mute::wire_view(&view, &mute_btn);
     view.set_zoom_level(crate::site_zoom::zoom_for_url(app, &raw_url));
     let alive = Rc::new(std::cell::Cell::new(true));
     wire_history(&view, Rc::clone(&app.store), app, id);

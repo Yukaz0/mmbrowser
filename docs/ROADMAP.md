@@ -587,9 +587,18 @@ Privacy features:
 - [ ] 10.4 Private tabs/window: separate ephemeral `WebsiteDataManager`/`WebContext`;
       no history, session, cookies, cache, downloads list or zoom written; closing
       the last private tab wipes it. (Was a v1 non-goal; owner asked for it.)
-- [ ] 10.5 Tab mute: speaker indicator on audible tabs (`is-playing-audio`), click to
-      toggle `set_is_muted`.
-- [ ] 10.6 Spellcheck: `WebContext` spell checking with id/en languages, Settings toggle.
+- [x] 10.5 Tab mute: speaker indicator on audible tabs (`is-playing-audio`), click to
+      toggle `set_is_muted`. DONE: `tab_mute.rs` + `menu_icons.rs` (`Icon::Volume` /
+      `Icon::Muted`, cairo-drawn); sidebar tab rows show the speaker button whenever
+      `is_playing_audio() || is_muted()`, clicking toggles `set_is_muted`, preserved across
+      split-view detach/reattach and hidden on suspend. Unit test (`tab_mute::tests`) +
+      `--lab-settings` mute checks (5/5) + `--lab-split` (10 rounds) PASS.
+- [x] 10.6 Spellcheck: `WebContext` spell checking with id/en languages, Settings toggle.
+      DONE: `web_ctx.rs` sets `SPELL_LANGS = &["id_ID", "id", "en_US", "en"]` and
+      `set_spell_checking_enabled` at startup and live from Settings "Spellcheck
+      (Indonesian / English)" (kv `spellcheck`, default on). `--lab-settings` spellcheck
+      checks (4/4: default on, live off, persisted, live on) PASS. Note: libenchant
+      prints missing optional provider warnings if hunspell dicts are not installed.
 - [ ] 10.7 Clear data on exit (Settings: cookies/cache/history) and a per-site
       JavaScript on/off toggle.
 

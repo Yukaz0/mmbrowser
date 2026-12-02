@@ -10,6 +10,7 @@ pub(crate) struct Tab {
     pub(crate) view: Option<webkit2gtk::WebView>,
     pub(crate) label: gtk::Label,
     pub(crate) icon: gtk::Image,
+    pub(crate) mute_btn: gtk::Button,
     pub(crate) state: scheduler::TabState,
     /// False once WE destroy the view (suspend/close) — stops the crash
     /// handler from painting an error page during an intentional teardown.
@@ -94,6 +95,7 @@ pub(crate) fn restore_tabs(app: &crate::app::BrowserApp) -> usize {
         };
         let label = tab_label(&label_text);
         let icon = crate::favicon::tab_icon();
+        let mute_btn = crate::tab_mute::mute_button(&app.sidebar.on_mute, row.id);
         let stack = gtk::Stack::new();
         stack.set_vexpand(true);
         stack.set_hexpand(true);
@@ -104,7 +106,7 @@ pub(crate) fn restore_tabs(app: &crate::app::BrowserApp) -> usize {
         stack.add_named(&crate::snapshot::snapshot_pane(&snap), "sus");
         stack.set_visible_child_name("sus");
 
-        crate::sidebar::append_tab(app, &stack, &label, &icon, row.id);
+        crate::sidebar::append_tab(app, &stack, &label, &icon, &mute_btn, row.id);
         app.tabs.borrow_mut().insert(
             row.id,
             Tab {
@@ -113,6 +115,7 @@ pub(crate) fn restore_tabs(app: &crate::app::BrowserApp) -> usize {
                 view: None,
                 label,
                 icon,
+                mute_btn,
                 state: scheduler::TabState::Sus,
                 alive: Rc::new(Cell::new(false)),
                 pending_scroll: Rc::new(Cell::new(0)),

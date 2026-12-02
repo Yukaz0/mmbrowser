@@ -56,7 +56,9 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
     }
     let label = crate::tabs::tab_label("loading");
     let icon = crate::favicon::tab_icon();
+    let mute_btn = crate::tab_mute::mute_button(&app.sidebar.on_mute, id);
     crate::favicon::wire_tab(&view, &icon);
+    crate::tab_mute::wire_view(&view, &mute_btn);
     let alive = Rc::new(std::cell::Cell::new(true));
     attach_error_handlers(&view, url, &alive);
     wire_history(&view, Rc::clone(&app.store), app, id);
@@ -89,7 +91,7 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
         });
     }
 
-    let page_num = crate::sidebar::append_tab(app, &stack, &label, &icon, id);
+    let page_num = crate::sidebar::append_tab(app, &stack, &label, &icon, &mute_btn, id);
     stack.show_all();
     label.show();
     app.tabs.borrow_mut().insert(
@@ -100,6 +102,7 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
             view: Some(view),
             label,
             icon,
+            mute_btn,
             state: scheduler::TabState::Loading,
             alive,
             pending_scroll: Rc::new(std::cell::Cell::new(0)),
