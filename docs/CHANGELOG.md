@@ -1,5 +1,12 @@
 # CHANGELOG — mmbrowser
 
+## Branding — Monogram MM logo (SVG, PNG, WebP)
+
+- Replaced placeholder `packaging/mmbrowser.svg` with the symmetric flat-dark Monogram MM mark
+  (`#1b1b20` / `#7aa2f7` / `#e6e6ea`, max 4px radius, no gradients) and added 512×512 exports
+  `packaging/mmbrowser.png` and lossless `packaging/mmbrowser.webp`.
+- Embedded the Monogram MM mark in `about:home` (`crates/mmbrowser/src/homepage.rs`) and `README.md`.
+
 ## Phase 10.24 — YouTube live memory investigation & pressure threshold tuning
 
 - Investigated YouTube Live 1 GB+ single-tab RAM usage (`ROADMAP.md` 10.24): confirmed Intel VA-API

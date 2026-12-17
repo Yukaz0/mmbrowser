@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- mmbrowser launcher mark: stacked tab bars, active tab highlighted.
-     Flat colors, square corners, no gradients (AGENTS.md UI constraints). -->
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <rect width="128" height="128" rx="4" fill="#1e1e1e"/>
-  <rect x="18" y="22" width="92" height="22" rx="2" fill="#2a2a2a"/>
-  <rect x="18" y="53" width="92" height="22" rx="2" fill="#2a2a2a"/>
-  <rect x="18" y="84" width="92" height="22" rx="2" fill="#2a2a2a"/>
-  <rect x="18" y="22" width="30" height="22" rx="2" fill="#7aa2f7"/>
+  <rect x="2" y="2" width="124" height="124" rx="4" fill="#1b1b20" stroke="#3c3c48" stroke-width="2"/>
+  <rect x="10" y="10" width="108" height="108" rx="2" fill="none" stroke="#23232a" stroke-width="1"/>
+  <path d="M18 87 V29 H28 L39 48 L50 29 H60 V87 H50 V48 L39 66 L28 48 V87 Z" fill="#7aa2f7"/>
+  <path d="M68 87 V29 H78 L89 48 L100 29 H110 V87 H100 V48 L89 66 L78 48 V87 Z" fill="#e6e6ea"/>
+  <rect x="18" y="95" width="42" height="5" rx="1" fill="#7aa2f7"/>
+  <rect x="68" y="95" width="42" height="5" rx="1" fill="#3c3c48"/>
 </svg>

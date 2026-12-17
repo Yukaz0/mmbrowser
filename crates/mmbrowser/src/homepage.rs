@@ -15,6 +15,7 @@ const MUTED: &str = "#8e8e9c";
 const ACCENT: &str = "#7aa2f7";
 const CARD_BG: &str = "#23232a";
 const BORDER: &str = "#3c3c48";
+const LOGO_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 128 128" aria-hidden="true"><rect x="2" y="2" width="124" height="124" rx="4" fill="#1b1b20" stroke="#3c3c48" stroke-width="2"/><rect x="10" y="10" width="108" height="108" rx="2" fill="none" stroke="#23232a" stroke-width="1"/><path d="M18 87 V29 H28 L39 48 L50 29 H60 V87 H50 V48 L39 66 L28 48 V87 Z" fill="#7aa2f7"/><path d="M68 87 V29 H78 L89 48 L100 29 H110 V87 H100 V48 L89 66 L78 48 V87 Z" fill="#e6e6ea"/><rect x="18" y="95" width="42" height="5" rx="1" fill="#7aa2f7"/><rect x="68" y="95" width="42" height="5" rx="1" fill="#3c3c48"/></svg>"##;
 
 /// Render the full homepage HTML.
 pub(crate) fn render(
@@ -39,7 +40,9 @@ pub(crate) fn render(
 body{{background:{BG};color:{FG};font-family:system-ui,sans-serif;
   display:flex;flex-direction:column;align-items:center;
   min-height:100vh;padding:0 16px 40px}}
-header{{width:100%;max-width:640px;padding:48px 0 32px;text-align:center}}
+header{{width:100%;max-width:640px;padding:44px 0 30px;text-align:center}}
+.brand{{display:flex;justify-content:center;margin-bottom:14px}}
+.brand svg{{width:44px;height:44px;display:block}}
 h1{{font-size:20px;font-weight:500;color:{MUTED};letter-spacing:0.04em}}
 .search-wrap{{width:100%;max-width:640px;margin-bottom:40px}}
 .search-wrap form{{display:flex;gap:8px}}
@@ -75,7 +78,7 @@ h1{{font-size:20px;font-weight:500;color:{MUTED};letter-spacing:0.04em}}
   background:{CARD_BG};border:1px solid {BORDER};border-radius:4px;
   font-size:12px;color:{MUTED};display:flex;gap:16px;align-items:center}}
 </style>
-<header><h1>{greeting}</h1></header>
+<header><div class=brand>{LOGO_SVG}</div><h1>{greeting}</h1></header>
 <div class=search-wrap>
   {form_html}
   <p class=hint>Omnibox: @ddg &nbsp;@yt &nbsp;@gh &nbsp;@wiki</p>

@@ -1,3 +1,7 @@
+<p>
+  <img src="packaging/mmbrowser.svg" width="64" height="64" alt="mmbrowser logo">
+</p>
+
 # mmbrowser
 
 Minimal-memory web browser for Linux. Same engine discipline as any browser,

@@ -23,6 +23,7 @@ fn render_produces_valid_html_skeleton() {
         "https://www.google.com/search?q=%s",
     );
     assert!(html.contains("<!doctype html>"));
+    assert!(html.contains("<div class=brand><svg"));
     assert!(html.contains("action=\"https://www.google.com/search\""));
     assert!(html.contains("placeholder=\"Search Google...\""));
     assert!(html.contains("GitHub"));
