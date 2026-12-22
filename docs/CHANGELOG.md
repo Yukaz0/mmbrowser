@@ -1,5 +1,11 @@
 # CHANGELOG — mmbrowser
 
+## Phase 10.30 — One-line install and release packages
+
+- `install.sh` (Linux) and `install.ps1` (Windows) install or update from the latest GitHub release.
+- `scripts/package-linux.sh` builds `dist/mmbrowser-linux-x64.tar.gz`. Published binaries no longer
+  contain the builder's home folder path.
+
 ## Phase 10.29 — Windows build, first version
 
 - New `crates/mmbrowser-win` on WebView2, with the Linux tab policy, storage, search and new tab page

@@ -864,6 +864,9 @@ Organisation:
       `--lab-bookmarks` (20/20 PASS incl. `ff-folders-preserved` and
       `folders-export-roundtrip`).
 
+- [x] 10.30 One-line install and release packages (owner 2026-12-22).
+      Verify: `MMB_URL=file://$PWD/dist/mmbrowser-linux-x64.tar.gz sh install.sh` with a temporary HOME.
+
 ## Explicit non-goals (v1)
 
 Extensions/add-on system. Sync. ~~Password manager~~ (moved to Phase 8 via OS

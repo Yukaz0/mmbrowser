@@ -10,6 +10,8 @@ target=x86_64-pc-windows-gnu
 mkdir -p target
 export MMB_WIN_RES="$PWD/target/app.res"
 (cd assets && zig rc /:auto-includes none app.rc "$MMB_WIN_RES")
+# Keep the builder's home folder out of the published binary.
+export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME=/build"
 cargo zigbuild --release --locked --target "$target"
 out=../../dist
 stage=target/mmbrowser

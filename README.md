@@ -4,11 +4,36 @@
 
 # mmbrowser
 
-Minimal-memory web browser for Linux. Same engine discipline as any browser,
+Minimal-memory web browser for Linux and Windows. Same engine discipline as any browser,
 one different idea: **a tab you are not reading costs zero RAM.**
 
 Target (docs/DECISIONS.md D0): 10 tabs open, ≤5 active → ≤500MB sustained,
 vs >1GB in Brave with memory-saver on.
+
+## Install
+
+**Linux** (Ubuntu 24.04 or newer, Fedora, Arch):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Yukaz0/mmbrowser/master/install.sh | sh
+```
+
+**Windows 10 / 11** (PowerShell; early version, see below):
+
+```powershell
+irm https://raw.githubusercontent.com/Yukaz0/mmbrowser/master/install.ps1 | iex
+```
+
+Neither needs administrator rights. Run the same line again to update. Or download a package from
+[Releases](https://github.com/Yukaz0/mmbrowser/releases/latest).
+
+The Windows version has tabs, tab sleep, session restore, search and pinned sites. It has no ad
+blocker, private tabs, passwords, bookmarks, history or Settings pages yet.
+
+**Uninstall:** Linux: `rm -rf ~/.local/bin/mmbrowser ~/.local/lib/mmbrowser ~/.local/share/applications/mmbrowser.desktop`.
+Windows: delete `%LOCALAPPDATA%\Programs\mmbrowser` and the Start menu shortcut. Your tabs and settings stay.
+
+## Documentation
 
 - Read first: `AGENTS.md` (rules) → `docs/ROADMAP.md` (what/when/verify)
 - How it works: `docs/IMPLEMENTATION.md`
@@ -20,14 +45,7 @@ Status: Production-ready baseline (Phases 1-4 complete and verified); Zen-style 
 D0 Budget Verified: 10 tabs open, steady-state RSS 377 MB (PSS 224 MB) ≤ 500 MB budget.
 Engine: WebKitGTK 4.1 (system). GUI: GTK 3.24. Language: Rust.
 
-## Windows
-
-First version, on WebView2 (docs/DECISIONS.md D14). Build it on Linux with `./scripts/build-windows.sh`
-(needs zig, cargo-zigbuild and the `x86_64-pc-windows-gnu` Rust target), unpack
-`dist/mmbrowser-windows-x64.zip` anywhere and start `mmbrowser.exe`. Keep the DLL beside it.
-Settings: `%APPDATA%\mmbrowser\config.toml`. Tabs: `%LOCALAPPDATA%\mmbrowser`.
-
-## Quick Start
+## Build from source
 
 ```bash
 # Build
@@ -35,6 +53,10 @@ cargo build --release --manifest-path crates/mmbrowser/Cargo.toml
 
 # Run browser
 ./crates/mmbrowser/target/release/mmbrowser
+
+# Pack the release files (Windows needs zig, cargo-zigbuild, target x86_64-pc-windows-gnu)
+./scripts/package-linux.sh
+./scripts/build-windows.sh
 
 # Run verification gates (7/7 checks)
 ./scripts/verify.sh
@@ -46,7 +68,7 @@ cargo build --release --manifest-path crates/mmbrowser/Cargo.toml
 ./scripts/record_task10_d0_budget.sh
 ```
 
-## Install as a desktop app (no root)
+## Install from source (no root)
 
 ```bash
 # Build + install binary, icon, and app-menu launcher into ~/.local
