@@ -1,6 +1,0 @@
-[lab-close-suspend] victim=1 tab_gone=true row_gone=true page_gone=true snap_gone=true in_flight_clear=true SUMMARY: PASS
-exit=0
-[lab-close-suspend] victim=1 tab_gone=true row_gone=true page_gone=true snap_gone=true in_flight_clear=true SUMMARY: PASS
-exit=0
-[lab-close-suspend] victim=1 tab_gone=true row_gone=true page_gone=true snap_gone=true in_flight_clear=true SUMMARY: PASS
-exit=0

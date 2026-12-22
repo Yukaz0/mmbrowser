@@ -1,8 +1,8 @@
 target/
 *.png.tmp
-.omo/*
-!.omo/plans/
-!.omo/evidence/
+# Working files of tools: plans, test logs, editor index.
+.omo/
+.serena/
 __pycache__/
 *.pyc
 dist/

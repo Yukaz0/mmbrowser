@@ -1,3 +1,0 @@
-lab-idle: binary=/home/neu/Documents/code/pribadi/browser-local/scripts/../crates/mmbrowser/target/release/mmbrowser
-lab-idle: tab1 perf_loads=4 history_rows=4 suspend_events=1 db_live=0 verdict=SUMMARY: PASS
-lab-idle: SUMMARY: PASS
