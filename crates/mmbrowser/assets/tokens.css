@@ -1,0 +1,18 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: brand · redesign: full
+ * paper: #1a1816 · accent: #d98e5f · display: system-ui · body: system-ui
+ * nav: kept (sidebar and toolbar) · signature: the awake/asleep bar, taken from the two bars under the MM logo · states: empty, full
+ * axes: dark/grotesk-sans/warm · posture: accent marks state only · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · weakest: V, the brand and the shell are kept on purpose */
+/* Hallmark · waive 26b · the one form control is the search field · Search Google stays enabled for as long as the New Tab page is open */
+/* Hallmark · dismissed 41 · the accent only fills the awake bar, which carries no text */
+/* Hallmark · answered F23 · the new tab page is generated in the browser and never published or linked */
+/* Shared by the Linux and Windows builds. The same colours are defined for GTK in shell.css. */
+:root {
+  --color-paper: #1a1816; --color-paper-2: #23201d; --color-paper-3: #312c28;
+  --color-ink: #ece8e4; --color-muted: #a89f97; --color-rule: #3f3934; --color-edge: #81776f;
+  --color-accent: #d98e5f;
+  --font-body: system-ui, sans-serif;
+  --text-sm: 0.8125rem; --text-md: 0.9375rem; --text-lg: 1.0625rem; --text-figure: 2.25rem;
+  --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px;
+  --radius: 4px;
+}

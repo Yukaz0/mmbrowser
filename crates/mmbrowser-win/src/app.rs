@@ -1,0 +1,247 @@
+// The Windows browser window: tabs, sleep, session. Runs on one thread, driven by Ev.
+use std::time::{Duration, Instant};
+
+use tao::{
+    dpi::{LogicalPosition, LogicalSize},
+    event::{Event, WindowEvent},
+    event_loop::{ControlFlow, EventLoopBuilder},
+    window::{Fullscreen, Theme, Window, WindowBuilder},
+};
+use windows::core::{w, HSTRING};
+use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
+use windows::Win32::System::{
+    SystemInformation::GetLocalTime,
+    Threading::{CreateMutexW, GetCurrentProcess, TerminateProcess},
+};
+use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR};
+use wry::{MemoryUsageLevel, Rect, WebContext, WebView, WebViewExtWindows};
+
+use crate::scheduler::{decide, decide_admission, Cmd, SchedCfg, TabMeta, TabState};
+use crate::shell::{js_str, state_js, Row, State, SIDEBAR_W, TOOLBAR_H};
+use crate::view::{self, Ev, Proxy};
+use crate::{config::Config, homepage, procstat, sanitize, search, store::Store};
+
+const HOME: &str = "about:home";
+const TICK: Duration = Duration::from_secs(5);
+/// Pinned sites shown in the sidebar; the new tab page lists the rest.
+const SIDEBAR_PINS: usize = 6;
+
+mod tabs;
+mod ui;
+
+struct Tab {
+    id: i64,
+    url: String,
+    title: String,
+    /// None while asleep, and always for the new tab page (the shell draws that one).
+    view: Option<WebView>,
+    loading: bool,
+    audio: bool,
+    keep_alive: bool,
+    /// Waiting for Ev::Scrolled; closed on the next tick if the page does not answer.
+    going_to_sleep: bool,
+    scroll_y: i64,
+    focus_ms: i64,
+}
+
+impl Tab {
+    fn is_home(&self) -> bool {
+        self.url == HOME
+    }
+}
+
+struct App {
+    // Views before the window: they are dropped in this order and live inside it.
+    shell: WebView,
+    tabs: Vec<Tab>,
+    window: Window,
+    ready: bool,
+    ctx: WebContext,
+    proxy: Proxy,
+    store: Store,
+    cfg: Config,
+    active: i64,
+    sidebar: bool,
+    fullscreen: bool,
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64)
+}
+
+fn fail(text: &str) -> ! {
+    unsafe { MessageBoxW(None, &HSTRING::from(text), w!("mmbrowser"), MB_ICONERROR) };
+    std::process::exit(1);
+}
+
+pub fn run() {
+    // Two copies would share one session database and each write its own tabs into it.
+    let _one = unsafe { CreateMutexW(None, false, w!("Local\\mmbrowser")) };
+    if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+        fail("mmbrowser is already running.");
+    }
+    if wry::webview_version().is_err() {
+        fail("mmbrowser needs the Microsoft Edge WebView2 Runtime.\n\nInstall it from https://developer.microsoft.com/microsoft-edge/webview2/ and start mmbrowser again.");
+    }
+    let Some(dir) = dirs::data_local_dir().map(|d| d.join("mmbrowser")) else {
+        fail("Windows did not give a local application data folder.");
+    };
+    let store = Store::open(&dir.join("state.db")).unwrap_or_else(|e| {
+        fail(&format!(
+            "Cannot open the session file in {}: {e}",
+            dir.display()
+        ))
+    });
+
+    let event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
+    let proxy = event_loop.create_proxy();
+    let window = WindowBuilder::new()
+        .with_title("mmbrowser")
+        .with_theme(Some(Theme::Dark))
+        .with_window_icon(icon())
+        .with_inner_size(LogicalSize::new(1200.0, 800.0))
+        .with_min_inner_size(LogicalSize::new(560.0, 360.0))
+        .build(&event_loop)
+        .unwrap_or_else(|e| fail(&format!("Cannot open a window: {e}")));
+    let mut ctx = WebContext::new(Some(dir.join("webview2")));
+    let shell = view::shell(&window, &mut ctx, bounds(&window, 0.0, 0.0), &proxy)
+        .unwrap_or_else(|e| fail(&format!("WebView2 did not start: {e}")));
+
+    let sidebar = store.kv_get("sidebar_visible").as_deref() != Some("0");
+    let mut app = App {
+        window,
+        shell,
+        ready: false,
+        ctx,
+        proxy,
+        store,
+        cfg: Config::load(),
+        tabs: Vec::new(),
+        active: 0,
+        sidebar,
+        fullscreen: false,
+    };
+    app.restore();
+    let mut open = Some(app);
+
+    let mut next_tick = Instant::now() + TICK;
+    event_loop.run(move |event, _, flow| {
+        let Some(app) = &mut open else { return };
+        match event {
+            Event::UserEvent(e) => app.on(e),
+            Event::WindowEvent {
+                event: WindowEvent::Resized(_),
+                ..
+            } => app.layout(),
+            Event::WindowEvent {
+                event: WindowEvent::CloseRequested,
+                ..
+            } => {
+                app.save();
+                // Closes the views, then the window.
+                open = None;
+                // A normal exit was seen to hang in library cleanup (under Wine), and a process
+                // left behind would block the next start. Everything is saved and closed here.
+                let _ = unsafe { TerminateProcess(GetCurrentProcess(), 0) };
+                return;
+            }
+            _ => {}
+        }
+        if Instant::now() >= next_tick {
+            next_tick = Instant::now() + TICK;
+            app.tick();
+        }
+        *flow = ControlFlow::WaitUntil(next_tick);
+    });
+}
+
+/// The icon build-windows.sh linked into the exe; a build without it gets the default icon.
+fn icon() -> Option<tao::window::Icon> {
+    use tao::platform::windows::IconExtWindows;
+    tao::window::Icon::from_resource(1, None).ok()
+}
+
+/// The window area right of `x` and below `y`.
+fn bounds(w: &Window, x: f64, y: f64) -> Rect {
+    let s = w.inner_size().to_logical::<f64>(w.scale_factor());
+    Rect {
+        position: LogicalPosition::new(x, y).into(),
+        size: LogicalSize::new((s.width - x).max(1.0), (s.height - y).max(1.0)).into(),
+    }
+}
+
+impl App {
+    fn restore(&mut self) {
+        if let Err(e) = self.store.ensure_pinned_defaults() {
+            eprintln!("[store] {e}");
+        }
+        for r in self.store.all().unwrap_or_default() {
+            if r.url == HOME {
+                let _ = self.store.delete(r.id);
+                continue;
+            }
+            // Still marked live after a crash or a shutdown.
+            if r.live {
+                let _ = self
+                    .store
+                    .mark_suspended(r.id, r.scroll_y, None, now_ms(), None);
+            }
+            self.tabs.push(Tab {
+                id: r.id,
+                title: r
+                    .title
+                    .filter(|t| !t.is_empty())
+                    .unwrap_or_else(|| r.url.clone()),
+                url: r.url,
+                view: None,
+                loading: false,
+                audio: false,
+                keep_alive: r.keep_alive,
+                going_to_sleep: false,
+                scroll_y: r.scroll_y,
+                focus_ms: r.last_focus_ms,
+            });
+        }
+        let url = std::env::args().nth(1).map(|a| self.typed(&a));
+        self.new_tab(url.as_deref().unwrap_or(HOME), true);
+    }
+
+    fn save(&mut self) {
+        for t in self.tabs.iter().filter(|t| t.view.is_some()) {
+            let _ = self
+                .store
+                .mark_suspended(t.id, t.scroll_y, Some(&t.title), now_ms(), None);
+        }
+        let _ = self.store.checkpoint();
+        self.tabs.clear();
+    }
+
+    fn engine(&self) -> (String, String) {
+        let (e, c) = (
+            self.store.kv_get(search::KEY_ENGINE),
+            self.store.kv_get(search::KEY_CUSTOM),
+        );
+        (
+            search::engine_name(e.as_deref(), c.as_deref()),
+            search::template(e.as_deref(), c.as_deref()),
+        )
+    }
+
+    fn typed(&self, text: &str) -> String {
+        sanitize::normalize_url_input(text, &self.engine().1)
+    }
+
+    fn pos(&self, id: i64) -> Option<usize> {
+        self.tabs.iter().position(|t| t.id == id)
+    }
+
+    fn tab(&mut self, id: i64) -> Option<&mut Tab> {
+        self.tabs.iter_mut().find(|t| t.id == id)
+    }
+
+    fn active_view(&self) -> Option<&WebView> {
+        self.tabs[self.pos(self.active)?].view.as_ref()
+    }
+}

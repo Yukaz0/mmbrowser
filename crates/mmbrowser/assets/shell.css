@@ -1,0 +1,118 @@
+/* The GTK window (see DESIGN.md). Colours match home.css: the frame (toolbar, sidebar) is one
+ * step lighter than the page it holds, so no divider is needed between them.
+ * The mmb_ prefix keeps a colour of the same name in the user's own gtk.css from replacing ours. */
+@define-color mmb_paper #1a1816;
+@define-color mmb_frame #23201d;
+@define-color mmb_raised #312c28;
+@define-color mmb_rule #3f3934;
+@define-color mmb_edge #81776f;
+@define-color mmb_ink #ece8e4;
+@define-color mmb_muted #a89f97;
+@define-color mmb_accent #d98e5f;
+
+window { background-color: @mmb_paper; color: @mmb_ink; }
+
+/* Controls shared by every surface. */
+button, entry, spinbutton, combobox button { border-radius: 4px; box-shadow: none; text-shadow: none; }
+button:disabled, entry:disabled { color: alpha(@mmb_muted, 0.6); }
+entry { background: @mmb_paper; color: @mmb_ink; border: 1px solid @mmb_edge; caret-color: @mmb_accent; }
+entry:disabled { border-color: @mmb_rule; }
+entry selection { background-color: @mmb_accent; color: @mmb_paper; }
+entry progress { background-color: alpha(@mmb_accent, 0.22); border-bottom: 2px solid @mmb_accent; border-radius: 0; box-shadow: none; }
+
+/* GTK draws a dashed line where a list can scroll; the cut-off content already says so. */
+undershoot { background: none; }
+
+/* Toolbar. */
+headerbar { background: @mmb_frame; border: none; box-shadow: none; color: @mmb_ink; padding: 4px 8px; }
+headerbar button { background: transparent; color: @mmb_muted; border: none; padding: 2px 9px; min-width: 0; }
+headerbar button:hover { background: @mmb_raised; color: @mmb_ink; }
+headerbar button:active { background: @mmb_rule; }
+/* On-state everywhere: the accent bar under the mark, as in the MM logo. */
+headerbar button:checked { background: transparent; color: @mmb_ink; box-shadow: inset 0 -2px @mmb_accent; border-radius: 0; }
+headerbar button.bookmarked { color: @mmb_accent; }
+headerbar entry { padding: 4px 12px; }
+headerbar label.title { font-size: 0px; }
+
+/* Sidebar. */
+notebook { background: @mmb_paper; }
+.sidebar { background: @mmb_frame; padding: 4px 8px 6px; }
+.sidebar list { background: transparent; }
+.sidebar row { border-radius: 4px; margin: 1px 0; padding: 5px 4px 5px 8px; color: @mmb_ink; font-weight: normal; }
+.sidebar row:hover { background: alpha(@mmb_raised, 0.6); }
+.sidebar row:selected { background: @mmb_raised; color: @mmb_ink; }
+/* Set on the label itself: some GTK themes colour labels directly, which beats the row's colour. */
+.sidebar row label { color: @mmb_ink; }
+.sidebar row label.suspended { color: @mmb_muted; }
+.sidebar row label.private-tab { color: @mmb_accent; }
+.panel-nav row label { color: inherit; }
+.sidebar button { background: transparent; border: none; color: @mmb_muted; }
+.sidebar button:hover { background: @mmb_raised; color: @mmb_ink; }
+/* The close mark stays quiet until its row is pointed at or current. */
+.sidebar row button { padding: 2px 6px; opacity: 0.45; }
+.sidebar row:hover button, .sidebar row:selected button, .sidebar row button:hover, .sidebar row button:focus { opacity: 1; }
+.sidebar row button:hover { background: @mmb_rule; }
+.essentials button { padding: 6px 8px; color: @mmb_ink; }
+.ws-bar button { padding: 2px 8px; }
+.sidebar .ws-bar .ws-active { color: @mmb_ink; box-shadow: inset 0 -2px @mmb_accent; border-radius: 0; }
+label.suspend-hint { color: @mmb_muted; }
+label.private-tab { color: @mmb_accent; font-style: italic; }
+paned > separator { min-width: 4px; background: @mmb_frame; }
+paned > separator:hover { background: @mmb_accent; }
+
+/* Menus and bars over the page: the only surfaces that float, so the only ones with an edge. */
+popover, popover.background { background: @mmb_frame; border: 1px solid @mmb_rule; border-radius: 4px; box-shadow: 0 6px 20px rgba(0,0,0,0.45); }
+popover button { background: transparent; border: none; padding: 6px 10px; color: @mmb_ink; }
+popover button:hover { background: @mmb_raised; }
+popover separator { background: @mmb_rule; min-height: 1px; margin: 4px 6px; }
+popover label.menu-state { color: @mmb_muted; }
+.find-bar, .pw-bar { background: @mmb_frame; border: 1px solid @mmb_rule; border-radius: 4px; padding: 6px 8px; color: @mmb_ink; }
+.find-bar entry { padding: 2px 8px; }
+.find-bar button, .pw-bar button { background: @mmb_raised; color: @mmb_ink; border: 1px solid @mmb_rule; padding: 3px 8px; }
+.find-bar button:hover, .pw-bar button:hover { background: @mmb_rule; }
+
+/* Browser pages (Settings, History, ...). */
+.panel { padding: 24px 32px; }
+.panel-nav { padding: 24px 0 14px 16px; }
+.panel-nav list { background: transparent; }
+.panel-nav row { border-radius: 4px; padding: 7px 12px; color: @mmb_muted; }
+.panel-nav row:hover { background: @mmb_frame; color: @mmb_ink; }
+.panel-nav row:selected { background: @mmb_frame; color: @mmb_ink; }
+.panel-title { font-size: 1.45em; font-weight: 600; color: @mmb_ink; }
+.panel-heading { font-size: 1.1em; font-weight: 600; margin-top: 28px; padding-bottom: 6px; border-bottom: 1px solid @mmb_rule; color: @mmb_ink; }
+.panel-heading.first { margin-top: 0; }
+.panel entry { background: @mmb_frame; padding: 5px 10px; }
+.panel button { background: @mmb_frame; background-image: none; color: @mmb_ink; border: 1px solid @mmb_edge; padding: 5px 12px; }
+.panel button:hover { background: @mmb_raised; }
+.panel button:active { background: @mmb_rule; }
+.panel button:disabled { border-color: @mmb_rule; }
+.panel button.flat { background: transparent; border-color: transparent; padding: 4px 8px; }
+.panel button.flat:hover { background: @mmb_frame; }
+.panel spinbutton { background: @mmb_frame; border: 1px solid @mmb_edge; }
+.panel spinbutton entry, .panel spinbutton button { background: transparent; border: none; border-radius: 0; }
+.panel spinbutton button:hover { background: @mmb_raised; }
+.panel check { -gtk-icon-source: none; background: @mmb_frame; background-image: none; color: @mmb_ink; border: 1px solid @mmb_edge; border-radius: 2px; box-shadow: none; margin-right: 6px; }
+.panel check:checked { -gtk-icon-source: -gtk-icontheme("object-select-symbolic"); background: @mmb_accent; color: @mmb_paper; border-color: @mmb_accent; }
+.panel treeview.view { background: @mmb_paper; color: @mmb_ink; }
+.panel treeview.view:selected { background: @mmb_raised; color: @mmb_ink; }
+.panel treeview.view header button { background: @mmb_paper; color: @mmb_muted; border: none; border-bottom: 1px solid @mmb_rule; border-radius: 0; }
+.find-status, .dim-label { color: @mmb_muted; opacity: 1; }
+.dialog-list { background: @mmb_paper; }
+.dialog-list row { padding: 4px 0; border-bottom: 1px solid @mmb_frame; }
+.dialog-list row:hover { background: @mmb_frame; }
+
+/* Keyboard focus, one ring everywhere. */
+button:focus, entry:focus, row:focus, check:focus,
+headerbar button:focus, headerbar entry:focus,
+.sidebar button:focus, .sidebar row:focus,
+.find-bar button:focus, .find-bar entry:focus, .pw-bar button:focus,
+popover button:focus, .dialog-list row:focus, .panel-nav row:focus,
+.panel button:focus, .panel entry:focus {
+  outline-style: solid;
+  outline-width: 2px;
+  outline-color: @mmb_accent;
+  outline-offset: -2px;
+}
+/* GTK draws no outline on a text field, so the ring is its border plus an inner line. */
+entry:focus, headerbar entry:focus, .find-bar entry:focus, .panel entry:focus { border-color: @mmb_accent; box-shadow: inset 0 0 0 1px @mmb_accent; }
+.panel spinbutton entry:focus { box-shadow: inset 0 0 0 1px @mmb_accent; }

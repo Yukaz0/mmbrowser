@@ -843,6 +843,13 @@ Disk and process hygiene (owner 2026-11-29):
       Verify: `cargo test homepage` and `cargo test menu_icons`, plus `scripts/verify.sh`.
 - [x] 10.27 Settings and the other dialogs as in-window pages; URL click selects all (owner 2026-12-22).
       Verify: `scripts/runlabs.sh BIN OUT pages`, plus `scripts/verify.sh`.
+- [x] 10.28 Interface redesign with the Hallmark skill, `DESIGN.md` (owner 2026-12-22).
+      Verify: `cargo test homepage`, `scripts/runlabs.sh BIN OUT pages settings`, `scripts/verify.sh`.
+- [ ] 10.29 Windows build, first version (owner 2026-12-22, D14): tabs, address field, new tab page,
+      pinned sites, tab sleep, session restore. DONE except the last check: `crates/mmbrowser-win`,
+      `scripts/build-windows.sh`. Function-tested under Wine 11 with WebView2 159. Wine does not
+      paint WebView2, so OPEN: look at it once on a real Windows PC (text, page over the shell,
+      resize, video full screen, sound keeps a tab awake).
 
 Organisation:
 - [x] 10.11 Bookmark folders (store column + tree in the dialog); import keeps
@@ -861,7 +868,7 @@ Organisation:
 
 Extensions/add-on system. Sync. ~~Password manager~~ (moved to Phase 8 via OS
 Secret Service per D11). PDF viewer (open in external). Multi-window.
-Windows/macOS. JS API for tabs. ~~Private mode~~ (moved to Phase 10.4).
+~~Windows~~ (moved to 10.29, D14). macOS. JS API for tabs. ~~Private mode~~ (moved to Phase 10.4).
 
 ## Anti-hallucination protocol (applies to every task, every agent)
 

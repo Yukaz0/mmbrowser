@@ -1,0 +1,40 @@
+[package]
+name = "mmbrowser-win"
+version = "0.1.0"
+edition = "2021"
+description = "mmbrowser for Windows: the same tab policy and design on WebView2"
+license = "MIT"
+
+# Its own workspace and lock file: the Linux build must not pull in tao, wry or the windows crates.
+[workspace]
+
+[[bin]]
+name = "mmbrowser"
+path = "src/main.rs"
+
+[dependencies]
+rusqlite = { version = "0.40", features = ["bundled"] }
+dirs = "6"
+toml = "0.9"
+thiserror = "2"
+
+[target.'cfg(windows)'.dependencies]
+tao = "0.38"
+wry = "0.58"
+webview2-com = "0.39"
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_ProcessStatus",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

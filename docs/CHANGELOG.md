@@ -1,5 +1,31 @@
 # CHANGELOG — mmbrowser
 
+## Phase 10.29 — Windows build, first version
+
+- New `crates/mmbrowser-win` on WebView2, with the Linux tab policy, storage, search and new tab page
+  compiled from the same files. `scripts/build-windows.sh` builds it on Linux into
+  `dist/mmbrowser-windows-x64.zip` (portable, no installer).
+- Has: tabs with sleep and session restore, address and search field, pinned sites, full screen,
+  shortcuts (Ctrl+T, W, L, R, B, Tab). Find, print, zoom, downloads and developer tools are WebView2's.
+- Does not have yet: ad blocker, private tabs, passwords, bookmarks, history and Settings pages.
+- `js_blocked` storage moved from `site_js.rs` to `store_js.rs`, and design tokens to
+  `assets/tokens.css`, so both builds share them.
+
+## Phase 10.28 — Interface redesign with the Hallmark skill
+
+- New record of the design system: `DESIGN.md`. Copper, logo, system font and 4px radius are kept.
+- Warm charcoal replaces the violet grey. The frame is one step lighter than the page, so the
+  divider lines between toolbar, sidebar and page are gone.
+- New tab page: search across the top, memory with an awake/asleep bar on the left, sleeping tabs
+  grouped by age (last hour, last 24 hours, earlier) on the right.
+- Settings rows are a label on the left and a control on the right; controls no longer stretch, and
+  message lines take no room while empty.
+- Styles moved out of Rust into `assets/home.css` and `assets/shell.css`.
+- Text fields now show the focus ring (GTK draws no outline on them).
+- Fixed: tabs restored at start were not dimmed as sleeping in the sidebar.
+- Fixed: a GTK theme that colours labels directly could override the sidebar text colour.
+- Fixed: the URL on error, TLS and HTTPS-only pages was too faint (3.7:1, now 6.8:1).
+
 ## Phase 10.27 — Browser pages inside the window, URL select-all
 
 - Settings, Bookmarks, History, Downloads, Passwords, Site permissions, Site data, Zoom levels,

@@ -138,18 +138,18 @@ pub(crate) fn on_failed(v: &WebView, failing_uri: &str) -> bool {
 fn page_html(host: &str, proceed: Option<&str>) -> String {
     let link = proceed.map_or(String::new(), |p| {
         format!(
-            "<p><a id=\"proceed\" href=\"{}\" style=\"color:#777;font-size:12px\">\
+            "<p><a id=\"proceed\" href=\"{}\" style=\"color:#a89f97;font-size:12px\">\
 Continue to HTTP site</a></p>",
             escape_html(p)
         )
     });
     format!(
         "<!doctype html><meta charset=utf-8><title>mmb-https-only</title>\
-<body style=\"background:#1e1e1e;color:#ddd;font-family:system-ui;\
+<body style=\"background:#1a1816;color:#ece8e4;font-family:system-ui;\
 display:grid;place-items:center;height:100vh;margin:0\">\
 <div style=\"text-align:center\">\
 <p style=\"font-size:15px\">This site doesn't support a secure connection</p>\
-<p style=\"color:#777;font-size:12px\">{}</p>{link}</div></body>",
+<p style=\"color:#a89f97;font-size:12px\">{}</p>{link}</div></body>",
         escape_html(host)
     )
 }

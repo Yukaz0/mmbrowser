@@ -252,7 +252,32 @@ pub(crate) fn heading(area: &gtk::Box, text: &str) {
     let l = gtk::Label::new(Some(text));
     l.set_xalign(0.0);
     l.style_context().add_class("panel-heading");
+    if area.children().is_empty() {
+        l.style_context().add_class("first");
+    }
     area.pack_start(&l, false, false, 0);
+}
+
+/// Settings row: label on the left, control on the right edge.
+pub(crate) fn row(area: &gtk::Box, text: &str, control: &impl IsA<gtk::Widget>) {
+    let b = gtk::Box::new(gtk::Orientation::Horizontal, 24);
+    let l = gtk::Label::new(Some(text));
+    l.set_xalign(0.0);
+    b.pack_start(&l, false, false, 0);
+    control.set_valign(gtk::Align::Center);
+    b.pack_end(control, false, false, 0);
+    area.pack_start(&b, false, false, 0);
+}
+
+/// Message line under a control; takes no room while it is empty.
+pub(crate) fn hint(area: &gtk::Box) -> gtk::Label {
+    let l = gtk::Label::new(None);
+    l.set_xalign(0.0);
+    l.set_line_wrap(true);
+    l.set_no_show_all(true);
+    l.connect_label_notify(|l| l.set_visible(!l.text().is_empty()));
+    area.pack_start(&l, false, false, 0);
+    l
 }
 
 /// Dim line for a list with nothing in it.

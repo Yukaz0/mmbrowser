@@ -350,3 +350,14 @@ Source: `/usr/share/gir-1.0/WebKit2-4.1.gir` and `~/.cargo/registry/src/*/webkit
 | `gtk::TreeStore::new(&[Type])`, `TreeStoreExtManual::insert_with_values`, `gtk::TreeView::with_model`, `TreeViewExt::{expand_all, selection, connect_row_activated}` are bound | `gtk-0.18.2/src/{tree_store,auto/tree_view}.rs` | `insert_with_values` takes `&[(u32, &dyn ToValue)]` |
 | `FaviconDatabaseExt::clear(&self)` is bound | `webkit2gtk-2.0.2/src/auto/favicon_database.rs:32` | Clear favicon DB when clearing browsing history so visited page URLs are not retained on disk |
 | `ResponsePolicyDecisionExt::is_main_frame_main_resource(&self) -> bool` (`v2_40`) is bound; under PSON, calling `set_enable_javascript(false)` during `LoadEvent::Started` can miss the provisional WebProcess unless the load restarts (`stop_loading` + `load_uri`) or JS is applied before `load_uri` | `webkit2gtk-2.0.2/src/auto/response_policy_decision.rs:57`; `/usr/include/webkitgtk-4.1/webkit/WebKitResponsePolicyDecision.h:64`; verified by `--lab-tor` | Relying solely on `NavigationAction` lets subframes toggle JS; relying solely on `Started` without restart lets cross-site PSON loads execute initial `<script>` |
+
+## Phase 10.29 WebView2 facts (2026-12-22, wry 0.58.2, tao 0.38.0, webview2-com 0.39.1)
+
+| Fact | Location | Trap it avoids |
+|---|---|---|
+| Without `with_additional_browser_args`, wry passes `--disable-features=...msSmartScreenProtection` and an autoplay flag | `wry-0.58.2/src/webview2/mod.rs:343` | Silently turning phishing protection off |
+| Child views are created with `WS_CHILD \| WS_CLIPCHILDREN` and raised to `HWND_TOP` | `wry-0.58.2/src/webview2/mod.rs:274,317` | Without `WS_CLIPSIBLINGS` the lower view may paint over the upper one |
+| Views in one data folder must use equal environment options | `wry-0.58.2/src/web_context.rs:42` | A second view fails to open |
+| `ICoreWebView2_8::IsDocumentPlayingAudio`, `ICoreWebView2Environment8::GetProcessInfos` | `webview2-com-sys-0.39.1/src/bindings.rs:43813,16157` | Both need `cast()` from the base interface |
+| The process does not exit while a view is alive | seen under Wine 11, WebView2 159 | Drop the views, then the window, then end the process |
+| Browser arguments for tests: registry `HKLM\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments`, value `mmbrowser.exe` | seen under Wine 11 | The environment variable and HKCU had no effect there |

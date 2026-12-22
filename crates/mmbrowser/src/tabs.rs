@@ -95,6 +95,7 @@ pub(crate) fn restore_tabs(app: &crate::app::BrowserApp) -> usize {
             _ => row_url_display(&row.url),
         };
         let label = tab_label(&label_text);
+        mark_suspended(&label, true);
         let icon = crate::favicon::tab_icon();
         let mute_btn = crate::tab_mute::mute_button(&app.sidebar.on_mute, row.id);
         let stack = gtk::Stack::new();

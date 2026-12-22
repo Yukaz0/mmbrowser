@@ -1,0 +1,212 @@
+// WebView2 pieces: the shell view, tab views and what they report.
+//
+// Handlers only post an event. WebView2 forbids creating or closing a view inside its callbacks.
+use tao::{event_loop::EventLoopProxy, window::Window};
+use webview2_com::{
+    AcceleratorKeyPressedEventHandler, ContainsFullScreenElementChangedEventHandler,
+    IsDocumentPlayingAudioChangedEventHandler,
+    Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2Environment8, ICoreWebView2_8, COREWEBVIEW2_KEY_EVENT_KIND,
+        COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN, COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN,
+        COREWEBVIEW2_PROCESS_FAILED_KIND, COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
+        COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
+    },
+    ProcessFailedEventHandler, SourceChangedEventHandler,
+};
+use windows::core::{Interface, BOOL};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_MENU, VK_SHIFT};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetWindowLongPtrW, SetWindowLongPtrW, GWL_STYLE, WS_CLIPSIBLINGS,
+};
+use wry::{
+    NewWindowResponse, PageLoadEvent, Rect, WebContext, WebView, WebViewBuilder,
+    WebViewBuilderExtWindows, WebViewExtWindows,
+};
+
+pub enum Ev {
+    /// `command\nargument` from the shell page or a shortcut. Never from a web page.
+    Shell(String),
+    Url(i64),
+    Title(i64, String),
+    Loading(i64, bool),
+    Audio(i64, bool),
+    Fullscreen(i64, bool),
+    /// The scroll position read before a tab is put to sleep.
+    Scrolled(i64, i64),
+    /// The web engine, or the shell page's own process, is gone: the window can no longer work.
+    EngineGone,
+}
+
+pub type Proxy = EventLoopProxy<Ev>;
+
+/// Common to every view: WebView2 refuses a second view whose browser arguments differ.
+///
+/// wry's own arguments turn SmartScreen off and let pages start sound by themselves. Setting the
+/// arguments here keeps SmartScreen on and WebView2's normal autoplay rule.
+fn builder(ctx: &mut WebContext, bounds: Rect) -> WebViewBuilder<'_> {
+    WebViewBuilder::new_with_web_context(ctx)
+        .with_bounds(bounds)
+        .with_additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI")
+}
+
+/// The only view with an IPC handler, so it must never show anything but its own page.
+pub fn shell(
+    w: &Window,
+    ctx: &mut WebContext,
+    bounds: Rect,
+    proxy: &Proxy,
+) -> wry::Result<WebView> {
+    let p = proxy.clone();
+    let v = builder(ctx, bounds)
+        .with_background_color((0x23, 0x20, 0x1d, 0xff))
+        .with_browser_accelerator_keys(false)
+        .with_default_context_menus(false)
+        .with_hotkeys_zoom(false)
+        .with_navigation_handler(|url| url.starts_with("data:") || url.starts_with("about:"))
+        .with_new_window_req_handler(|_, _| NewWindowResponse::Deny)
+        .with_ipc_handler(move |req| {
+            let _ = p.send_event(Ev::Shell(req.into_body()));
+        })
+        .with_html(crate::shell::html())
+        .build_as_child(w)?;
+    finish(&v, proxy)?;
+    let p = proxy.clone();
+    let failed = ProcessFailedEventHandler::create(Box::new(move |_, args| {
+        let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND::default();
+        if let Some(args) = args {
+            unsafe { args.ProcessFailedKind(&mut kind) }?;
+        }
+        if kind == COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED
+            || kind == COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED
+        {
+            let _ = p.send_event(Ev::EngineGone);
+        }
+        Ok(())
+    }));
+    unsafe { v.webview().add_ProcessFailed(&failed, &mut 0) }?;
+    Ok(v)
+}
+
+pub fn tab(
+    w: &Window,
+    ctx: &mut WebContext,
+    bounds: Rect,
+    proxy: &Proxy,
+    id: i64,
+    url: &str,
+) -> wry::Result<WebView> {
+    let (popup, title, load) = (proxy.clone(), proxy.clone(), proxy.clone());
+    let v = builder(ctx, bounds)
+        .with_devtools(true)
+        .with_hotkeys_zoom(true)
+        // shortcut: a popup becomes a normal tab without window.opener; needed for some sign-ins.
+        .with_new_window_req_handler(move |url, _| {
+            if url.starts_with("http://") || url.starts_with("https://") {
+                let _ = popup.send_event(Ev::Shell(format!("popup\n{url}")));
+            }
+            NewWindowResponse::Deny
+        })
+        .with_document_title_changed_handler(move |t| {
+            let _ = title.send_event(Ev::Title(id, t));
+        })
+        .with_on_page_load_handler(move |e, _| {
+            let _ = load.send_event(Ev::Loading(id, matches!(e, PageLoadEvent::Started)));
+        })
+        .with_url(url)
+        .build_as_child(w)?;
+    finish(&v, proxy)?;
+
+    let wv = v.webview();
+    let mut token = 0;
+    let p = proxy.clone();
+    let source = SourceChangedEventHandler::create(Box::new(move |_, _| {
+        let _ = p.send_event(Ev::Url(id));
+        Ok(())
+    }));
+    let p = proxy.clone();
+    let full = ContainsFullScreenElementChangedEventHandler::create(Box::new(move |wv, _| {
+        let mut on = BOOL::default();
+        if let Some(wv) = wv {
+            unsafe { wv.ContainsFullScreenElement(&mut on) }?;
+        }
+        let _ = p.send_event(Ev::Fullscreen(id, on.as_bool()));
+        Ok(())
+    }));
+    let p = proxy.clone();
+    let audio = IsDocumentPlayingAudioChangedEventHandler::create(Box::new(move |wv, _| {
+        let mut on = BOOL::default();
+        if let Some(wv) = wv {
+            unsafe {
+                wv.cast::<ICoreWebView2_8>()?
+                    .IsDocumentPlayingAudio(&mut on)
+            }?;
+        }
+        let _ = p.send_event(Ev::Audio(id, on.as_bool()));
+        Ok(())
+    }));
+    unsafe {
+        wv.add_SourceChanged(&source, &mut token)?;
+        wv.add_ContainsFullScreenElementChanged(&full, &mut token)?;
+        wv.cast::<ICoreWebView2_8>()?
+            .add_IsDocumentPlayingAudioChanged(&audio, &mut token)?;
+    }
+    Ok(v)
+}
+
+/// Shared by both kinds: our shortcuts, and not painting over the view stacked on top.
+fn finish(v: &WebView, proxy: &Proxy) -> wry::Result<()> {
+    let p = proxy.clone();
+    let keys = AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
+        let Some(args) = args else { return Ok(()) };
+        let (mut kind, mut vk) = (COREWEBVIEW2_KEY_EVENT_KIND::default(), 0);
+        unsafe {
+            args.KeyEventKind(&mut kind)?;
+            args.VirtualKey(&mut vk)?;
+        }
+        if kind != COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN
+            && kind != COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN
+        {
+            return Ok(());
+        }
+        let down = |k: windows::Win32::UI::Input::KeyboardAndMouse::VIRTUAL_KEY| unsafe {
+            GetKeyState(k.0.into()) < 0
+        };
+        if let Some(cmd) =
+            crate::shell::shortcut(vk, down(VK_CONTROL), down(VK_SHIFT), down(VK_MENU))
+        {
+            unsafe { args.SetHandled(true) }?;
+            let _ = p.send_event(Ev::Shell(cmd.to_string()));
+        }
+        Ok(())
+    }));
+    let mut token = 0;
+    unsafe {
+        v.controller()
+            .add_AcceleratorKeyPressed(&keys, &mut token)?;
+        let style = GetWindowLongPtrW(v.hwnd(), GWL_STYLE);
+        SetWindowLongPtrW(v.hwnd(), GWL_STYLE, style | WS_CLIPSIBLINGS.0 as isize);
+    }
+    Ok(())
+}
+
+/// Memory of this program and every WebView2 process it started, in MB.
+pub fn memory_mb(v: &WebView) -> u64 {
+    let mut pids = vec![std::process::id()];
+    let mut read = || -> windows::core::Result<()> {
+        let list = unsafe {
+            v.environment()
+                .cast::<ICoreWebView2Environment8>()?
+                .GetProcessInfos()
+        }?;
+        let mut n = 0;
+        unsafe { list.Count(&mut n) }?;
+        for i in 0..n {
+            let mut pid = 0;
+            unsafe { list.GetValueAtIndex(i)?.ProcessId(&mut pid) }?;
+            pids.push(pid as u32);
+        }
+        Ok(())
+    };
+    let _ = read();
+    crate::procstat::private_mb(&pids)
+}

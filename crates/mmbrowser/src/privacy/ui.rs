@@ -12,10 +12,6 @@ use super::security_level::{self, SecurityLevel};
 pub(crate) fn attach(app: &Rc<BrowserApp>, area: &gtk::Box) {
     crate::panel::heading(area, "Privacy, proxy & Tor-like mode");
 
-    let grid = gtk::Grid::new();
-    grid.set_row_spacing(6);
-    grid.set_column_spacing(12);
-
     let p_combo = gtk::ComboBoxText::new();
     for (id, label) in [
         (ProxyMode::System.as_str(), "System proxy"),
@@ -29,12 +25,13 @@ pub(crate) fn attach(app: &Rc<BrowserApp>, area: &gtk::Box) {
 
     let p_entry = gtk::Entry::new();
     p_entry.set_placeholder_text(Some("socks5://127.0.0.1:1080"));
-    p_entry.set_hexpand(true);
+    p_entry.set_width_chars(34);
     p_entry.set_text(&proxy::custom_uri());
     p_entry.set_sensitive(proxy::current_mode() == ProxyMode::Custom);
 
-    let p_hint = gtk::Label::new(None);
-    p_hint.set_xalign(0.0);
+    crate::panel::row(area, "Proxy", &p_combo);
+    crate::panel::row(area, "Custom proxy", &p_entry);
+    let p_hint = crate::panel::hint(area);
 
     let apply_proxy = {
         let (app, combo, entry, hint) = (
@@ -83,21 +80,7 @@ pub(crate) fn attach(app: &Rc<BrowserApp>, area: &gtk::Box) {
         security_level::set_level(&a, lvl);
     });
 
-    for (i, (text, w)) in [
-        ("Proxy", p_combo.upcast_ref::<gtk::Widget>()),
-        ("Custom proxy", p_entry.upcast_ref::<gtk::Widget>()),
-        ("Security level", s_combo.upcast_ref::<gtk::Widget>()),
-    ]
-    .iter()
-    .enumerate()
-    {
-        let l = gtk::Label::new(Some(text));
-        l.set_xalign(0.0);
-        grid.attach(&l, 0, i as i32, 1, 1);
-        grid.attach(*w, 1, i as i32, 1, 1);
-    }
-    grid.attach(&p_hint, 1, 3, 1, 1);
-    area.pack_start(&grid, false, false, 0);
+    crate::panel::row(area, "Security level", &s_combo);
 
     let fp = gtk::CheckButton::with_label(
         "Reduce fingerprinting (fixed UA, 200x100 letterboxing, WebGL off, UTC)",

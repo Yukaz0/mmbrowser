@@ -5,7 +5,7 @@ use gtk::prelude::*;
 use std::rc::Rc;
 
 use crate::app::BrowserApp;
-use crate::panel::heading;
+use crate::panel::{heading, hint, row};
 use crate::search;
 
 pub(crate) fn build(app: &Rc<BrowserApp>, area: &gtk::Box) {
@@ -25,11 +25,12 @@ pub(crate) fn build(app: &Rc<BrowserApp>, area: &gtk::Box) {
     }
     let entry = gtk::Entry::new();
     entry.set_placeholder_text(Some("https://example.com/search?q=%s"));
-    entry.set_hexpand(true);
+    entry.set_width_chars(34);
     entry.set_text(custom.as_deref().unwrap_or(""));
     entry.set_sensitive(combo.active_id().as_deref() == Some(search::CUSTOM));
-    let hint = gtk::Label::new(None);
-    hint.set_xalign(0.0);
+    row(area, "Search engine", &combo);
+    row(area, "Custom URL", &entry);
+    let hint = hint(area);
 
     let apply = {
         let (app, combo, entry, hint) =
@@ -47,22 +48,7 @@ pub(crate) fn build(app: &Rc<BrowserApp>, area: &gtk::Box) {
     combo.connect_changed(move |_| a());
     entry.connect_changed(move |_| apply());
 
-    let grid = gtk::Grid::new();
-    grid.set_row_spacing(8);
-    grid.set_column_spacing(16);
-    let rows: [(&str, &gtk::Widget); 2] = [
-        ("Search engine", combo.upcast_ref()),
-        ("Custom URL", entry.upcast_ref()),
-    ];
-    for (i, (text, w)) in rows.iter().enumerate() {
-        let l = gtk::Label::new(Some(text));
-        l.set_xalign(0.0);
-        grid.attach(&l, 0, i as i32, 1, 1);
-        grid.attach(*w, 1, i as i32, 1, 1);
-    }
-    grid.attach(&hint, 1, 2, 1, 1);
-    attach_default_browser(&grid, 3);
-    area.pack_start(&grid, false, false, 0);
+    attach_default_browser(area);
 
     heading(area, "Web pages");
     let a = Rc::clone(app);
@@ -149,16 +135,12 @@ fn number(
     value: u32,
     set: impl Fn(u32) + 'static,
 ) {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    let l = gtk::Label::new(Some(label));
-    l.set_xalign(0.0);
-    row.pack_start(&l, true, true, 0);
     let (lo, hi) = range.into_inner();
     let spin = gtk::SpinButton::with_range(f64::from(lo), f64::from(hi), step);
+    spin.set_width_chars(5);
     spin.set_value(f64::from(value));
     spin.connect_value_changed(move |s| set(s.value() as u32));
-    row.pack_start(&spin, false, false, 0);
-    area.pack_start(&row, false, false, 0);
+    row(area, label, &spin);
 }
 
 const DESKTOP_ID: &str = "mmbrowser.desktop";
@@ -177,8 +159,8 @@ fn is_default() -> bool {
     })
 }
 
-/// 9.5: status label + button on grid row `row`. Needs the installed desktop file (scripts/install.sh).
-fn attach_default_browser(grid: &gtk::Grid, row: i32) {
+/// 9.5: button + status label. Needs the installed desktop file (scripts/install.sh).
+fn attach_default_browser(area: &gtk::Box) {
     let status = gtk::Label::new(None);
     status.set_xalign(0.0);
     let btn = gtk::Button::with_label("Make default browser");
@@ -211,9 +193,7 @@ fn attach_default_browser(grid: &gtk::Grid, row: i32) {
             Err(e) => status2.set_text(&e),
         }
     });
-    let l = gtk::Label::new(Some("Default browser"));
-    l.set_xalign(0.0);
-    grid.attach(&l, 0, row, 1, 1);
-    grid.attach(&btn, 1, row, 1, 1);
-    grid.attach(&status, 1, row + 1, 1, 1);
+    status.style_context().add_class("dim-label");
+    row(area, "Default browser", &btn);
+    area.pack_start(&status, false, false, 0);
 }

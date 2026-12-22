@@ -82,6 +82,35 @@ fn sleeping_tabs_are_listed_newest_first_and_escaped() {
     assert!(html.contains("<span>https://never.test/p</span><span>never.test</span><span></span>"));
     assert!(html.find("mmb-tab:4") < html.find("mmb-tab:3"));
     assert!(!html.contains("No sleeping tabs"));
+    let at = |s: &str| html.find(s).unwrap();
+    assert!(at("<h3>Last hour</h3>") < at("mmb-tab:4"));
+    assert!(at("mmb-tab:4") < at("<h3>Last 24 hours</h3>"));
+    assert!(at("<h3>Last 24 hours</h3>") < at("mmb-tab:3"));
+    assert_eq!(html.matches("<ul").count(), html.matches("</ul>").count());
+    assert!(html.contains("style=\"flex:2\"></i><i style=\"flex:3\"></i>"));
+}
+
+/// Writes the page to $MMB_DUMP_HOME for design checks in a browser.
+#[test]
+#[ignore = "writes a file; run by hand"]
+fn dump_home() {
+    let rows = [
+        sleeping(
+            4,
+            "https://mobalytics.gg/poe-2",
+            Some("PoE 2 Beginner Guide: classes, campaign and your first maps in one long title"),
+            9_280_000,
+        ),
+        sleeping(
+            3,
+            "https://docs.rs/webkit2gtk",
+            Some("WebView in webkit2gtk"),
+            2_800_000,
+        ),
+    ];
+    let pins = [site(1, "https://github.com", "GitHub")];
+    let html = home(&pins, &rows, ("Google", GOOGLE));
+    std::fs::write(std::env::var("MMB_DUMP_HOME").unwrap(), html).unwrap();
 }
 
 #[test]

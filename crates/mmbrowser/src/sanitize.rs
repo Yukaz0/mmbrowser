@@ -1,4 +1,6 @@
+#[cfg(target_os = "linux")]
 use std::rc::Rc;
+#[cfg(target_os = "linux")]
 use webkit2gtk::WebViewExt;
 
 /// Pure HTML entity escaping for user-controlled or external strings.
@@ -160,11 +162,11 @@ pub(crate) fn error_page_html(reason: &str, url: &str) -> String {
     let escaped_url = escape_html(url);
     format!(
         "<!doctype html><meta charset=utf-8>\
-<body style=\"background:#1e1e1e;color:#ddd;font-family:system-ui;\
+<body style=\"background:#1a1816;color:#ece8e4;font-family:system-ui;\
 display:grid;place-items:center;height:100vh;margin:0\">\
 <div style=\"text-align:center\">\
 <p style=\"font-size:15px\">{escaped_reason}</p>\
-<p style=\"color:#777;font-size:12px\">{escaped_url}</p>\
+<p style=\"color:#a89f97;font-size:12px\">{escaped_url}</p>\
 <a href=\"{escaped_url}\" style=\"color:#d98e5f\">Reload</a>\
 </div></body>"
     )
@@ -237,6 +239,7 @@ pub(crate) fn classify_load_failure(
 }
 
 /// Attaches both process termination (crash isolation) and load-failure handlers.
+#[cfg(target_os = "linux")]
 pub(crate) fn attach_error_handlers(
     view: &webkit2gtk::WebView,
     url: &str,

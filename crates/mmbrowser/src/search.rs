@@ -3,6 +3,7 @@
 // A template is an http(s) URL containing `%s`, replaced by the percent-encoded query.
 // The choice lives in the `kv` table (like sidebar_visible): it changes at runtime from
 // the Settings dialog and applies to the next navigation with no restart.
+#[cfg(target_os = "linux")]
 use crate::app::BrowserApp;
 
 pub(crate) const KEY_ENGINE: &str = "search_engine";
@@ -57,10 +58,12 @@ pub(crate) fn engine_name(engine: Option<&str>, custom: Option<&str>) -> String 
     }
 }
 
+#[cfg(target_os = "linux")]
 pub(crate) fn current_template(app: &BrowserApp) -> String {
     current_engine(app).1
 }
 
+#[cfg(target_os = "linux")]
 pub(crate) fn current_engine(app: &BrowserApp) -> (String, String) {
     let (e, c) = {
         let s = app.store.borrow();
@@ -73,6 +76,7 @@ pub(crate) fn current_engine(app: &BrowserApp) -> (String, String) {
 }
 
 /// Validates and persists the choice. `custom` is only stored when `engine` is Custom.
+#[cfg(target_os = "linux")]
 pub(crate) fn set_engine(app: &BrowserApp, engine: &str, custom: &str) -> Result<(), String> {
     if engine == CUSTOM {
         if !valid_custom(custom) {

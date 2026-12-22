@@ -19,7 +19,7 @@ pub(crate) fn render(url: &str, src: &[u8]) -> String {
         "<!doctype html><meta charset=utf-8>\
 <meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'none'\">\
 <title>Source of {}</title>\
-<body style=\"background:#1e1e1e;color:#ddd;margin:0;padding:12px\">{notice}\
+<body style=\"background:#1a1816;color:#ece8e4;margin:0;padding:12px\">{notice}\
 <pre style=\"font-family:monospace;font-size:13px;margin:0;white-space:pre-wrap;\
 overflow-wrap:anywhere\">{}</pre></body>",
         escape_html(url),

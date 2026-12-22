@@ -1,5 +1,24 @@
 # DECISIONS — architecture decision records (newest first)
 
+## D14 — A Windows build on WebView2 (owner request 2026-12-22, ROADMAP 10.29)
+
+**Why:** owner asked for a Windows `.exe`. WebKitGTK does not ship for Windows.
+
+**Resolution:** `crates/mmbrowser-win`, its own workspace and lock file, so the Linux build is
+unchanged. Engine: WebView2 (part of Windows 11, a free runtime on Windows 10) through wry + tao.
+The tab policy, storage, config, search and new tab page are the Linux files, included with
+`#[path]`. Code in them that needs GTK is behind `cfg(target_os = "linux")`.
+
+One shell view draws the toolbar, the sidebar and the new tab page; each awake tab has its own view
+on top. Only the shell view has an IPC handler, and it refuses to navigate, so no web page can send
+a command.
+
+**Kept on against wry's defaults:** SmartScreen, and the engine's rule against sound without a click.
+
+**Cost:** two engines behave differently. The Windows build has no ad blocker, private tabs,
+passwords, bookmarks, history page or Settings page yet.
+**Rejected:** a WebKit port for Windows (no maintained packages), CEF (ships its own Chromium).
+
 ## D13 — Drop retained pages 5 s after leaving them (2026-12-22, ROADMAP 10.25)
 
 **Why:** WebKit keeps the web process of a page after a cross-site navigation, and of a destroyed

@@ -5,3 +5,4 @@ target/
 !.omo/evidence/
 __pycache__/
 *.pyc
+dist/

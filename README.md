@@ -20,6 +20,13 @@ Status: Production-ready baseline (Phases 1-4 complete and verified); Zen-style 
 D0 Budget Verified: 10 tabs open, steady-state RSS 377 MB (PSS 224 MB) ≤ 500 MB budget.
 Engine: WebKitGTK 4.1 (system). GUI: GTK 3.24. Language: Rust.
 
+## Windows
+
+First version, on WebView2 (docs/DECISIONS.md D14). Build it on Linux with `./scripts/build-windows.sh`
+(needs zig, cargo-zigbuild and the `x86_64-pc-windows-gnu` Rust target), unpack
+`dist/mmbrowser-windows-x64.zip` anywhere and start `mmbrowser.exe`. Keep the DLL beside it.
+Settings: `%APPDATA%\mmbrowser\config.toml`. Tabs: `%LOCALAPPDATA%\mmbrowser`.
+
 ## Quick Start
 
 ```bash

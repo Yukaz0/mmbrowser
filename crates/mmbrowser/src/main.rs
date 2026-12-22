@@ -104,6 +104,7 @@ pub mod store;
 pub mod store_bookmarks;
 pub mod store_dark;
 pub mod store_history;
+pub mod store_js;
 pub mod store_passwords;
 pub mod store_permissions;
 pub mod store_pinned;

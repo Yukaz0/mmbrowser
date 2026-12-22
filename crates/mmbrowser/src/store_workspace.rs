@@ -34,7 +34,7 @@ pub(crate) fn extra_migrations() -> impl Iterator<Item = &'static (&'static str,
         .chain(crate::store_permissions::MIGRATIONS)
         .chain(crate::store_zoom::MIGRATIONS)
         .chain(crate::store_dark::MIGRATIONS)
-        .chain(crate::site_js::MIGRATIONS)
+        .chain(crate::store_js::MIGRATIONS)
 }
 
 impl Store {

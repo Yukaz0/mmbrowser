@@ -2,21 +2,21 @@
 // to, and the pinned sites when the sidebar is not already showing them.
 //
 // Produces a self-contained HTML string (inline CSS, no script, no external resources) displayed
-// via WebView::load_html(). Style constraints (AGENTS.md): dark theme, system font, max 4px
-// radius, no gradients, no glassmorphism. The accent marks focus only.
+// via WebView::load_html(). The look is assets/home.css, shared with the Windows build (DESIGN.md).
 
+#[cfg(target_os = "linux")]
 use std::rc::Rc;
+#[cfg(target_os = "linux")]
 use webkit2gtk::WebViewExt;
 
+#[cfg(target_os = "linux")]
 use crate::app::BrowserApp;
 use crate::store::{PinnedSite, TabRow};
 
-const BG: &str = "#1b1b20";
-const FG: &str = "#e6e6ea";
-const MUTED: &str = "#9c9ca9";
-const SURFACE: &str = "#23232a";
-const BORDER: &str = "#74747f";
-pub(crate) const ACCENT: &str = "#d98e5f";
+const CSS: &str = concat!(
+    include_str!("../assets/tokens.css"),
+    include_str!("../assets/home.css")
+);
 
 /// Links of this scheme focus an open tab; only honoured on the homepage (web_policy.rs).
 const TAB_SCHEME: &str = "mmb-tab:";
@@ -36,6 +36,7 @@ pub(crate) struct Home<'a> {
     pub engine_template: &'a str,
 }
 
+#[cfg(target_os = "linux")]
 pub(crate) fn load_homepage(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
     let (sleeping_ids, awake) = {
         let tabs = app.tabs.borrow();
@@ -89,44 +90,28 @@ pub(crate) fn render(h: &Home) -> String {
     let sleeping_html = render_sleeping(h);
     let pinned_html = render_pinned(h.pinned);
     let (ram, awake, asleep, clock) = (h.ram_mb, h.awake, h.sleeping.len(), h.clock);
+    let asleep_bar = match asleep {
+        0 => String::new(),
+        n => format!("<i style=\"flex:{n}\"></i>"),
+    };
     format!(
         r#"<!doctype html><html lang=en><meta charset=utf-8>
 <title>New Tab</title>
 <style>
-*{{box-sizing:border-box;margin:0;padding:0}}
-body{{background:{BG};color:{FG};font:15px/1.4 system-ui,sans-serif;
-  padding:11vh 24px 48px clamp(24px,9vw,140px)}}
-main{{max-width:680px}}
-h1{{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
-a{{color:inherit;text-decoration:none;cursor:pointer}}
-input{{width:100%;height:48px;padding:0 14px;font:inherit;font-size:17px;
-  background:{SURFACE};color:{FG};border:0;border-bottom:2px solid {BORDER};
-  border-radius:4px 4px 0 0;outline:0}}
-input:focus{{border-bottom-color:{ACCENT}}}
-input::placeholder{{color:{MUTED};opacity:1}}
-.now{{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:44px 0 28px}}
-.now strong{{font-size:34px;font-weight:600;line-height:1}}
-.now span,.note{{color:{MUTED}}}
-h2{{font-size:15px;font-weight:600;margin-bottom:6px}}
-.tabs{{list-style:none;margin:0 -10px}}
-.tabs a{{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,170px) 76px;gap:16px;
-  align-items:center;min-height:44px;padding:0 10px;border-radius:4px}}
-.tabs span{{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
-.tabs span+span{{color:{MUTED};font-size:13px}}
-.tabs span:last-child{{text-align:right}}
-.pins{{display:flex;flex-wrap:wrap;gap:0 4px;margin:28px -10px 0}}
-.pins a{{padding:0 10px;line-height:44px;border-radius:4px}}
-a:hover{{background:{SURFACE}}}
-a:active{{background:{BG}}}
-a:focus-visible{{outline:2px solid {ACCENT};outline-offset:-2px}}
-@media(max-width:520px){{.tabs a{{grid-template-columns:minmax(0,1fr) 76px}}.tabs span:nth-child(2){{display:none}}}}
-</style>
+{CSS}</style>
 <main>
 <h1>New Tab</h1>
 {form_html}
-<p class=now><strong>{ram} MB</strong><span>{awake} awake, {asleep} asleep at {clock}</span></p>
-{sleeping_html}
+<section aria-label="Memory in use">
+<p class=figure><strong>{ram} MB</strong></p>
+<div class=bar aria-hidden=true><i class=awake style="flex:{awake}"></i>{asleep_bar}</div>
+<p class=note>{awake} awake, {asleep} asleep at {clock}</p>
 {pinned_html}
+</section>
+<section class=ledger>
+<h2>Sleeping tabs</h2>
+{sleeping_html}
+</section>
 </main>
 "#
     )
@@ -141,7 +126,8 @@ fn render_sleeping(h: &Home) -> String {
     }
     let mut rows: Vec<&TabRow> = h.sleeping.iter().collect();
     rows.sort_by_key(|r| std::cmp::Reverse(r.last_focus_ms));
-    let mut items = String::new();
+    let mut out = String::new();
+    let mut group = "";
     for r in rows.into_iter().take(MAX_SLEEPING) {
         let host = crate::store_zoom::host_of(&r.url).unwrap_or_default();
         let title = r.title.as_deref().filter(|t| !t.is_empty());
@@ -149,14 +135,31 @@ fn render_sleeping(h: &Home) -> String {
             0 => String::new(),
             t => format!("{} ago", duration(h.now_ms - t)),
         };
-        items.push_str(&format!(
+        let g = age_group(h.now_ms - r.last_focus_ms);
+        if g != group {
+            if !group.is_empty() {
+                out.push_str("</ul>");
+            }
+            out.push_str(&format!("<h3>{g}</h3><ul class=tabs>"));
+            group = g;
+        }
+        out.push_str(&format!(
             "<li><a href=\"{TAB_SCHEME}{}\"><span>{}</span><span>{}</span><span>{ago}</span></a></li>",
             r.id,
             escape_html_inline(title.unwrap_or(&r.url)),
             escape_html_inline(host.trim_start_matches("www.")),
         ));
     }
-    format!("<h2>Sleeping tabs</h2><ul class=tabs>{items}</ul>")
+    out + "</ul>"
+}
+
+/// Heading a sleeping tab is listed under, from the time since it was last looked at.
+fn age_group(ms: i64) -> &'static str {
+    match ms / 3_600_000 {
+        i64::MIN..=0 => "Last hour",
+        1..=23 => "Last 24 hours",
+        _ => "Earlier",
+    }
 }
 
 /// Coarse length of time: "40 s", "12 min", "3 h", "2 d".
@@ -253,7 +256,7 @@ fn render_pinned(pinned: &[PinnedSite]) -> String {
     if items.is_empty() {
         return String::new();
     }
-    format!("<nav class=pins aria-label=\"Pinned sites\">{items}</nav>")
+    format!("<nav class=pins aria-label=\"Pinned sites\"><h2>Pinned</h2>{items}</nav>")
 }
 
 fn escape_html_inline(s: &str) -> String {

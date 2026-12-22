@@ -77,7 +77,7 @@ pub(crate) fn render(raw: &str) -> Option<String> {
             "<!doctype html><meta charset=utf-8>\
 <meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'none'\">\
 <meta name=referrer content=no-referrer><title>{title}</title>\
-<style>body{{background:#1e1e1e;color:#ddd;margin:0}}\
+<style>body{{background:#1a1816;color:#ece8e4;margin:0}}\
 article{{max-width:65ch;margin:0 auto;padding:24px 16px;font:18px/1.65 Georgia,serif}}\
 h1,h2,h3,h4,h5,h6{{font-family:system-ui,sans-serif;line-height:1.25}}\
 img{{max-width:100%;height:auto}}</style>\

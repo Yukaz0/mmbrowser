@@ -9,6 +9,9 @@
 | rusqlite | 0.40 (feature bundled) | tab/history store | json files — corruption risk |
 | dirs | 6 | XDG paths | manual env parsing |
 | toml + serde | 0.9 / 1 | config | — |
+| tao | 0.38 (Windows build only, D14) | window and event loop | winit — wry is tested against tao |
+| wry | 0.58 (Windows build only, D14) | WebView2 host; the process and view life we need is exposed there | raw webview2-com — much more unsafe code |
+| webview2-com, windows | 0.39 / 0.62 (Windows build only, D14) | events wry does not pass on (address, audio, full screen, engine failure, shortcuts), memory, message box; same versions as wry uses | — |
 | thiserror | 2 | error plumbing | anyhow — library-style error needed in store/scheduler |
 | cairo-rs | 0.18 (feature png) | snapshot Surface -> PNG file (Phase 1 spike 1.5); version MUST equal gtk 0.18's transitive cairo (0.18.5) so cargo unifies to one crate | write own FFI to cairo_surface_write_to_png — pointless |
 | javascriptcore-rs | 1.1 (alias `javascriptcore`) | read the value returned by `evaluate_javascript`/`run_javascript` (Phase 2.3 scroll capture via `window.scrollY`). BOTH async callbacks hand back a `javascriptcore::Value`; `to_double`/`to_str` are `ValueExt` trait methods, unreachable without the crate. Already a transitive dep of webkit2gtk 2.0.2 (unified to 1.1.2) so adds no new compiled code. | "use run_javascript strings instead" (old DEPENDENCIES line) — WRONG: run_javascript also returns javascriptcore::ValueRef (javascript_result.rs:41), so it needs the crate too. |
