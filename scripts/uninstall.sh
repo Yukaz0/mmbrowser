@@ -35,12 +35,13 @@ while [ "$#" -gt 0 ]; do
 done
 
 BIN="$PREFIX/bin/mmbrowser"
+LAUNCHER="$PREFIX/lib/mmbrowser/mmbrowser-launch"
 ICON="$PREFIX/share/icons/hicolor/scalable/apps/mmbrowser.svg"
 DESKTOP="$PREFIX/share/applications/mmbrowser.desktop"
 
 WEBEXT="$PREFIX/lib/mmbrowser/webext/libmmb_webext.so"
 
-for f in "$BIN" "$ICON" "$DESKTOP" "$WEBEXT"; do
+for f in "$BIN" "$ICON" "$DESKTOP" "$WEBEXT" "$LAUNCHER"; do
   if [ -e "$f" ]; then
     rm -f "$f"
     echo "removed $f"

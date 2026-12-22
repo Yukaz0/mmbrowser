@@ -766,8 +766,21 @@ Disk and process hygiene (owner 2026-11-29):
       network and web processes with PID, PSS and RSS in MB plus total PSS, refresh every 2 s
       (`task_manager.rs`, data in `procstat::task_rows`). No per-tab column (no pid API).
       `--lab-procnames`. Shift+Esc used to be HideUrlBar (same as Esc).
-  - [ ] (c) Optional `systemd-run --user --scope --unit=mmbrowser` desktop Exec: not done
-        (changes how the app is launched; needs a decision on single-instance and cgroup limits).
+  - [x] (c) Optional `systemd-run --user --scope` desktop launcher (D12): DONE
+        2026-12-21. `packaging/mmbrowser-launch.sh.in` installed to
+        `<prefix>/lib/mmbrowser/mmbrowser-launch` (`desktop` uses `TryExec=@EXEC@`,
+        `Exec=@LAUNCHER@ %u`) runs with `--user --scope --collect --quiet
+        --slice=app-mmbrowser.slice --description=mmbrowser` (no fixed `--unit=`
+        so second launches forward cleanly; grouping only, no cgroup `MemoryHigh`/
+        `MemoryMax`; automatic fallback without systemd or `MMB_NO_SYSTEMD_SCOPE=1`).
+        Verified: `desktop-file-validate` clean; cgroup path
+        `.../app.slice/app-mmbrowser.slice/run-p339772-i8745579.scope` grouped
+        `mmbrowser` + `WebKitNetworkProcess` + `bwrap` + `WebKitWebProcess`
+        (190.6M peak, exit 0); single-instance second launch `https://example.com`
+        exited 0 with empty stderr and persisted in `--tab-list`; fallback tests
+        (`MMB_NO_SYSTEMD_SCOPE=1` and missing `XDG_RUNTIME_DIR`) exited 0;
+        sandboxed `uninstall.sh` removed all 5 installed files (only
+        `update-desktop-database` caches remained); 0 failed transient scopes.
 
 - [x] 10.23 Per web process memory limit: `MemoryPressureSettings` on the shared
       WebContext (`set_memory_limit`, `set_kill_threshold(1.0)` because the default 0 never

@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+BIN="${MMB_BIN:-@EXEC@}"
+if [ -z "${MMB_NO_SYSTEMD_SCOPE:-}" ] \
+  && command -v systemd-run >/dev/null 2>&1 \
+  && [ -n "${XDG_RUNTIME_DIR:-}" ] \
+  && [ -S "$XDG_RUNTIME_DIR/systemd/private" ]; then
+  exec systemd-run --user --scope --collect --quiet \
+    --slice=app-mmbrowser.slice \
+    --description="mmbrowser" \
+    -- "$BIN" "$@"
+fi
+exec "$BIN" "$@"

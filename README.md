@@ -57,7 +57,10 @@ sudo ./scripts/install.sh --prefix /usr/local
 ```
 
 After install, launch `mmbrowser` from the application menu, or run
-`~/.local/bin/mmbrowser` from a terminal.
+`~/.local/bin/mmbrowser` from a terminal. The desktop launcher groups processes
+under `app-mmbrowser.slice` (`systemctl --user status app-mmbrowser.slice`),
+without a cgroup memory cap, and falls back to launching directly when systemd
+user sessions are unavailable or `MMB_NO_SYSTEMD_SCOPE=1` is set.
 
 ## CLI Flags
 

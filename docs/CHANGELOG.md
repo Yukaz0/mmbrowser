@@ -1,5 +1,15 @@
 # CHANGELOG — mmbrowser
 
+## Phase 10.22(c) — Systemd user scope desktop launcher
+
+- Added `packaging/mmbrowser-launch.sh.in` (installed to `<prefix>/lib/mmbrowser/mmbrowser-launch`)
+  to launch `mmbrowser` via `systemd-run --user --scope --collect --quiet --slice=app-mmbrowser.slice`
+  (grouping only, no fixed `--unit=` so single-instance forwarding works, no cgroup memory cap).
+- Falls back directly to the binary when `systemd-run` or `$XDG_RUNTIME_DIR/systemd/private` is
+  absent, or when `MMB_NO_SYSTEMD_SCOPE=1`.
+- Updated `packaging/mmbrowser.desktop.in` (`TryExec=@EXEC@`, `Exec=@LAUNCHER@ %u`),
+  `scripts/install.sh`, and `scripts/uninstall.sh`; recorded decision in `docs/DECISIONS.md` (D12).
+
 ## Branding — Monogram MM logo (SVG, PNG, WebP)
 
 - Replaced placeholder `packaging/mmbrowser.svg` with the symmetric flat-dark Monogram MM mark

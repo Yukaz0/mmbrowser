@@ -1,5 +1,29 @@
 # DECISIONS — architecture decision records (newest first)
 
+## D12 — Desktop launcher systemd user scope grouping (2026-12-21, ROADMAP 10.22c)
+
+**Why:** Grouping `mmbrowser` and its WebKit/bwrap child processes under one
+systemd user slice makes resource inspection and cleanup cleaner via
+`systemctl --user status app-mmbrowser.slice`.
+
+**Resolution:**
+- `packaging/mmbrowser-launch.sh.in` (installed to `<prefix>/lib/mmbrowser/mmbrowser-launch`)
+  wraps the binary with:
+  `systemd-run --user --scope --collect --quiet --slice=app-mmbrowser.slice --description=mmbrowser -- "$BIN" "$@"`.
+- `packaging/mmbrowser.desktop.in` sets `TryExec=@EXEC@` and `Exec=@LAUNCHER@ %u`.
+- **No fixed `--unit=mmbrowser`:** a fixed unit name fails on second launches /
+  URL handoffs (`already exists`), breaking `single_instance::forward`. Using
+  `--slice=app-mmbrowser.slice` with transient scopes avoids collisions while
+  grouping every launch in one slice, and `--collect` removes transient scopes
+  after exit or crash.
+- **No cgroup `MemoryHigh`/`MemoryMax`:** grouping only. Heavy pages like
+  YouTube Live reach 1.1–1.3 GB (10.24), so a low cgroup cap would OOM-kill the
+  browser; runaway web processes are bounded per process by 10.23
+  `MemoryPressureSettings`.
+- **Fallback:** checks `systemd-run` plus `[ -S "$XDG_RUNTIME_DIR/systemd/private" ]`
+  and falls back to direct `exec "$BIN" "$@"` when systemd user session is absent
+  or `MMB_NO_SYSTEMD_SCOPE=1` is set.
+
 ## D11 — Built-in Password Manager via OS Secret Service (owner override 2026-11-27)
 
 **Why:** Password management was originally listed under v1 non-goals to avoid
