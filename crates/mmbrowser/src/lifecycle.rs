@@ -1,7 +1,7 @@
 use gtk::prelude::*;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use webkit2gtk::{gio, glib, LoadEvent, WebViewExt};
+use webkit2gtk::{LoadEvent, WebViewExt, gio, glib};
 
 use crate::app::BrowserApp;
 use crate::procstat;
@@ -135,10 +135,10 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
         let form_url = url.clone();
         let app_rc = Rc::clone(app);
         view.connect_load_changed(move |_, ev| {
-            if ev == LoadEvent::Committed || ev == LoadEvent::Finished {
-                if let Some(t) = app_rc.tabs.borrow_mut().get_mut(&id) {
-                    t.state = scheduler::TabState::Live;
-                }
+            if (ev == LoadEvent::Committed || ev == LoadEvent::Finished)
+                && let Some(t) = app_rc.tabs.borrow_mut().get_mut(&id)
+            {
+                t.state = scheduler::TabState::Live;
             }
             let y = pending.get();
             if ev == LoadEvent::Finished {

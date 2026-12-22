@@ -4,7 +4,7 @@
 use std::rc::Rc;
 
 use gtk::prelude::*;
-use webkit2gtk::{glib, WebView, WebViewExt};
+use webkit2gtk::{WebView, WebViewExt, glib};
 
 use crate::app::{BrowserApp, KeyAction};
 use crate::labs_crash::{js, ms, report, spawn_fixture, wait};

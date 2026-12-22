@@ -1,12 +1,12 @@
-use gtk::gdk::keys::constants as kc;
 use gtk::gdk::ModifierType as MT;
+use gtk::gdk::keys::constants as kc;
 use gtk::prelude::*;
 use std::rc::Rc;
 use webkit2gtk::glib::translate::IntoGlib;
-use webkit2gtk::{glib, FindControllerExt, FindOptions, WebViewExt};
+use webkit2gtk::{FindControllerExt, FindOptions, WebViewExt, glib};
 
 use crate::app::BrowserApp;
-use crate::menu_icons::{icon_widget, Icon};
+use crate::menu_icons::{Icon, icon_widget};
 
 pub struct FindBar {
     pub root: gtk::Box,

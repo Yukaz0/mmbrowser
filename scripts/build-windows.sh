@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Builds the Windows browser on Linux and packs it: dist/mmbrowser-windows-x64.zip
-# Needs: rustup target x86_64-pc-windows-gnu, zig, cargo-zigbuild, zip. No Microsoft SDK.
+# Builds the Windows browser on Linux and packs it: dist/mmbrowser-setup.exe (for people)
+# and dist/mmbrowser-windows-x64.zip (for install.ps1 and the automatic update)
+# Needs: rustup target x86_64-pc-windows-gnu, zig, cargo-zigbuild, zip, makensis (NSIS 3). No Microsoft SDK.
 set -euo pipefail
 cd "$(dirname "$0")/../crates/mmbrowser-win"
-for tool in zig cargo-zigbuild zip; do
+for tool in zig cargo-zigbuild zip makensis; do
   command -v "$tool" >/dev/null || { echo "missing: $tool" >&2; exit 1; }
 done
 target=x86_64-pc-windows-gnu
@@ -22,4 +23,7 @@ loader=$(find "target/$target/release/build" -path '*/x64/WebView2Loader.dll' -p
 cp "$loader" "$stage/"
 rm -f "$out/mmbrowser-windows-x64.zip"
 (cd target && zip -qr "$OLDPWD/$out/mmbrowser-windows-x64.zip" mmbrowser)
-ls -l "$out/mmbrowser-windows-x64.zip" "$stage"
+version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+makensis -V2 -WX -DVERSION="$version" -DSTAGE="$PWD/$stage" -DASSETS="$PWD/assets" \
+  -DOUT="$(realpath "$out")/mmbrowser-setup.exe" ../../packaging/windows-setup.nsi
+ls -l "$out/mmbrowser-windows-x64.zip" "$out/mmbrowser-setup.exe" "$stage"

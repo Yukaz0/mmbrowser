@@ -7,7 +7,7 @@ use std::ffi::{c_char, c_int, c_void};
 const PR_SET_NAME: c_int = 15;
 const NAME: &[u8] = b"mmb-web\0";
 
-extern "C" {
+unsafe extern "C" {
     fn prctl(option: c_int, ...) -> c_int;
 }
 
@@ -19,7 +19,7 @@ pub fn set_process_name() -> bool {
 
 /// # Safety
 /// Called by WebKit with a valid (and here unused) WebKitWebExtension pointer.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn webkit_web_extension_initialize(_extension: *mut c_void) {
     set_process_name();
 }

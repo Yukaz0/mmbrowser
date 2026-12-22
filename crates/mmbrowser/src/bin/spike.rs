@@ -13,8 +13,8 @@ use std::time::Duration;
 
 use gtk::prelude::*;
 use webkit2gtk::{
-    gio, glib, CacheModel, LoadEvent, SnapshotOptions, SnapshotRegion, WebContext, WebContextExt,
-    WebViewExt,
+    CacheModel, LoadEvent, SnapshotOptions, SnapshotRegion, WebContext, WebContextExt, WebViewExt,
+    gio, glib,
 };
 
 fn rss_kb_self() -> u64 {

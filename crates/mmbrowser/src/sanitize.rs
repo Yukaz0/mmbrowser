@@ -42,14 +42,14 @@ pub(crate) fn url_decode(s: &str) -> String {
     let b = s.as_bytes();
     let mut i = 0;
     while i < b.len() {
-        if b[i] == b'%' && i + 2 < b.len() {
-            if let Ok(val) =
+        if b[i] == b'%'
+            && i + 2 < b.len()
+            && let Ok(val) =
                 u8::from_str_radix(std::str::from_utf8(&b[i + 1..=i + 2]).unwrap_or(""), 16)
-            {
-                out.push(val);
-                i += 3;
-                continue;
-            }
+        {
+            out.push(val);
+            i += 3;
+            continue;
         }
         out.push(if b[i] == b'+' { b' ' } else { b[i] });
         i += 1;
@@ -85,10 +85,11 @@ pub(crate) fn resolve_intent_url(url: &str) -> Option<String> {
                 }
             }
             for part in frag.split(';').map(str::trim) {
-                if let Some(scheme) = part.strip_prefix("scheme=") {
-                    if matches!(scheme, "http" | "https") && !hp.is_empty() {
-                        return Some(format!("{scheme}://{hp}"));
-                    }
+                if let Some(scheme) = part.strip_prefix("scheme=")
+                    && matches!(scheme, "http" | "https")
+                    && !hp.is_empty()
+                {
+                    return Some(format!("{scheme}://{hp}"));
                 }
             }
         }
@@ -139,15 +140,14 @@ pub(crate) fn normalize_url_input(text: &str, search_tmpl: &str) -> String {
     {
         return t.to_string();
     }
-    if let Some((scheme, _)) = t.split_once("://") {
-        if !scheme.is_empty()
-            && !scheme.contains(' ')
-            && scheme
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '+' || c == '-' || c == '.')
-        {
-            return t.to_string();
-        }
+    if let Some((scheme, _)) = t.split_once("://")
+        && !scheme.is_empty()
+        && !scheme.contains(' ')
+        && scheme
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '+' || c == '-' || c == '.')
+    {
+        return t.to_string();
     }
     if t.contains('.') && !t.contains(' ') {
         return format!("https://{t}");
@@ -227,10 +227,8 @@ pub(crate) fn classify_load_failure(
     if cancelled || policy_change {
         return LoadFailureAction::Unhandled;
     }
-    if cannot_show_uri {
-        if let Some(target) = resolve_intent_url(failing_uri) {
-            return LoadFailureAction::RecoverIntent(target);
-        }
+    if cannot_show_uri && let Some(target) = resolve_intent_url(failing_uri) {
+        return LoadFailureAction::RecoverIntent(target);
     }
     if is_internal_page_uri(failing_uri) {
         return LoadFailureAction::IgnoreInternal;

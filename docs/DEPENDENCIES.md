@@ -9,6 +9,8 @@
 | rusqlite | 0.40 (feature bundled) | tab/history store | json files — corruption risk |
 | dirs | 6 | XDG paths | manual env parsing |
 | toml + serde | 0.9 / 1 | config | — |
+| serde_json | 1 (Windows build only) | read the bookmarks file of Brave, Chrome and Edge | own JSON parser — strings and escapes are easy to get wrong |
+| NSIS (build tool) | 3 | `mmbrowser-setup.exe`, built on Linux | WiX/MSI — needs Windows; own installer — more code |
 | tao | 0.38 (Windows build only, D14) | window and event loop | winit — wry is tested against tao |
 | wry | 0.58 (Windows build only, D14) | WebView2 host; the process and view life we need is exposed there | raw webview2-com — much more unsafe code |
 | webview2-com, windows | 0.39 / 0.62 (Windows build only, D14) | events wry does not pass on (address, audio, full screen, engine failure, shortcuts), memory, message box; same versions as wry uses | — |

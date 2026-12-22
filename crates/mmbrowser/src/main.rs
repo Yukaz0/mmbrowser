@@ -2,7 +2,7 @@
 // (verified against vendored source, lib.rs:39).
 use std::rc::Rc;
 
-use webkit2gtk::{glib, WebViewExt};
+use webkit2gtk::{WebViewExt, glib};
 
 pub mod actions;
 pub mod adblock;
@@ -139,10 +139,10 @@ pub(crate) mod util {
     pub fn flag(flag: &str) -> bool {
         let a: Vec<String> = std::env::args().collect();
         if let Some(pos) = a.iter().position(|x| x == flag) {
-            if let Some(next) = a.get(pos + 1) {
-                if next == "0" || next == "false" {
-                    return false;
-                }
+            if let Some(next) = a.get(pos + 1)
+                && (next == "0" || next == "false")
+            {
+                return false;
             }
             return true;
         }
@@ -179,16 +179,17 @@ fn main() {
     }
 
     // 9.5: a later normal launch hands its URL to the running primary and exits.
-    if let Some(u) = single_instance::normal_launch_url(&args) {
-        if single_instance::forward(&u) {
-            return;
-        }
+    if let Some(u) = single_instance::normal_launch_url(&args)
+        && single_instance::forward(&u)
+    {
+        return;
     }
 
     // WebKit's file chooser is a GtkFileChooserNative; GTK3 only routes it through
     // xdg-desktop-portal when this is set. Respect an explicit user override.
     if std::env::var_os("GTK_USE_PORTAL").is_none() {
-        std::env::set_var("GTK_USE_PORTAL", "1");
+        // SAFETY: runs before gtk::init, so no other thread exists yet.
+        unsafe { std::env::set_var("GTK_USE_PORTAL", "1") };
     }
     gtk::init().expect("gtk init");
     web_ctx::boot();

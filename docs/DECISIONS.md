@@ -27,7 +27,7 @@ a command.
 
 **Kept on against wry's defaults:** SmartScreen, and the engine's rule against sound without a click.
 
-**Cost:** two engines behave differently. The Windows build has no private tabs, passwords, bookmarks or history page yet.
+**Cost:** two engines behave differently. The Windows build has no private tabs or passwords yet.
 **Rejected:** a WebKit port for Windows (no maintained packages), CEF (ships its own Chromium).
 
 ## D13 — Drop retained pages 5 s after leaving them (2026-12-22, ROADMAP 10.25)
@@ -138,7 +138,7 @@ Tab-switch / first-open latency (local fixture pages, `scripts/lab_latency.sh`,
 Idle-accounting regression (`scripts/lab_idle.sh`): before 16 self-reloads, 0
 suspends, `tabs.live=1` → FAIL; after 4 reloads then suspended,
 `tabs.live=0` → PASS.
-Raw evidence: `.omo/evidence/phase-7.7/`.
+Raw evidence: `.omo/evidence/phase-7.7/` (local, not in the repository).
 
 **Cost:** no extra steady-state memory; one lazy DB row per seeded tab.
 **Rejected:** staggering N loads with a delay (all N still end resident, so the

@@ -6,7 +6,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use crate::app::BrowserApp;
-use crate::sidebar::{fire, Cb};
+use crate::sidebar::{Cb, fire};
 
 pub struct WsState {
     pub current: Cell<i64>,

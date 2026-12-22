@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use gtk::prelude::*;
-use webkit2gtk::{glib, SettingsExt, WebView, WebViewExt};
+use webkit2gtk::{SettingsExt, WebView, WebViewExt, glib};
 
 use crate::app::BrowserApp;
 use crate::clear_data::{self, Range};

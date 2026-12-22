@@ -7,7 +7,7 @@
 //   - WAL mode: crash mid-write must not corrupt the tab graph (Phase 3.4).
 use std::path::Path;
 
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{Connection, OptionalExtension, params};
 use thiserror::Error;
 
 #[derive(Debug, Error)]

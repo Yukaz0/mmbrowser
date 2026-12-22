@@ -3,8 +3,8 @@ use javascriptcore::ValueExt;
 use std::cell::RefCell;
 use std::rc::Rc;
 use webkit2gtk::{
-    glib, LoadEvent, UserContentInjectedFrames, UserContentManagerExt, UserScript,
-    UserScriptInjectionTime, WebViewExt,
+    LoadEvent, UserContentInjectedFrames, UserContentManagerExt, UserScript,
+    UserScriptInjectionTime, WebViewExt, glib,
 };
 
 use crate::app::BrowserApp;
@@ -202,10 +202,10 @@ pub fn wire_password_capture(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
             let Some(origin) = uri.and_then(|u| extract_origin(u.as_str())) else {
                 return;
             };
-            if let Some((u, p)) = parse_auth_json(&raw) {
-                if !p.is_empty() {
-                    me.extras.pw_bar.show_save(origin, u, p);
-                }
+            if let Some((u, p)) = parse_auth_json(&raw)
+                && !p.is_empty()
+            {
+                me.extras.pw_bar.show_save(origin, u, p);
             }
         });
     }
@@ -230,13 +230,12 @@ pub fn wire_password_capture(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
                 Some(AUTH_WORLD),
                 None,
             );
-            if let Ok(val) = fut.await {
-                if val.to_boolean()
-                    && v2.uri().and_then(|u| extract_origin(u.as_str())).as_deref()
-                        == Some(origin.as_str())
-                {
-                    me2.extras.pw_bar.show_autofill(origin, first.username);
-                }
+            if let Ok(val) = fut.await
+                && val.to_boolean()
+                && v2.uri().and_then(|u| extract_origin(u.as_str())).as_deref()
+                    == Some(origin.as_str())
+            {
+                me2.extras.pw_bar.show_autofill(origin, first.username);
             }
         });
     });

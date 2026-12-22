@@ -8,7 +8,7 @@ use std::path::Path;
 use webkit2gtk::{WebsiteDataManagerExt, WebsiteDataTypes};
 
 use crate::app::BrowserApp;
-use crate::clear_data::{clear_web, manager, Range};
+use crate::clear_data::{Range, clear_web, manager};
 
 pub(crate) const KEY: &str = "disk_cache_mb";
 pub(crate) const DEFAULT_MB: u32 = 200;

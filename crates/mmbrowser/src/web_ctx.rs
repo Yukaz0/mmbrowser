@@ -271,7 +271,7 @@ pub(crate) fn set_limit_mb(app: &BrowserApp, mb: u32) {
 
 #[cfg(test)]
 mod tests {
-    use super::{default_limit_mb, CONSERVATIVE_THRESHOLD, STRICT_THRESHOLD};
+    use super::{CONSERVATIVE_THRESHOLD, STRICT_THRESHOLD, default_limit_mb};
 
     #[test]
     fn default_limit_is_an_eighth_of_ram_clamped() {

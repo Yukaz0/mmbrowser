@@ -140,10 +140,10 @@ fn extract_json_str(raw: &str, key: &str) -> Option<String> {
                 't' => out.push('\t'),
                 'u' => {
                     let hex: String = chars.by_ref().take(4).collect();
-                    if let Ok(code) = u32::from_str_radix(&hex, 16) {
-                        if let Some(ch) = char::from_u32(code) {
-                            out.push(ch);
-                        }
+                    if let Ok(code) = u32::from_str_radix(&hex, 16)
+                        && let Some(ch) = char::from_u32(code)
+                    {
+                        out.push(ch);
                     }
                 }
                 other => out.push(other),
@@ -155,15 +155,15 @@ fn extract_json_str(raw: &str, key: &str) -> Option<String> {
 }
 
 pub fn canonical_js_origin(origin: &str) -> &str {
-    if let Some(base) = origin.strip_suffix(":80") {
-        if base.starts_with("http://") {
-            return base;
-        }
+    if let Some(base) = origin.strip_suffix(":80")
+        && base.starts_with("http://")
+    {
+        return base;
     }
-    if let Some(base) = origin.strip_suffix(":443") {
-        if base.starts_with("https://") {
-            return base;
-        }
+    if let Some(base) = origin.strip_suffix(":443")
+        && base.starts_with("https://")
+    {
+        return base;
     }
     origin
 }

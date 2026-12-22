@@ -8,6 +8,9 @@
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 html, body { height: 100%; overflow: clip; }
+/* Lists the engine draws itself: folders, select. */
+html { color-scheme: dark; }
+input::-webkit-calendar-picker-indicator { display: none !important; }
 body { display: grid; grid: 52px minmax(0, 1fr) / 248px minmax(0, 1fr); background: var(--color-paper-2); color: var(--color-ink); font: var(--text-sm)/1.4 var(--font-body); user-select: none; }
 body.narrow { grid-template-columns: 0 minmax(0, 1fr); }
 body.narrow aside { visibility: hidden; }
@@ -17,7 +20,6 @@ header { padding-right: 0; }
 header form { flex: 0 1 880px; min-width: 0; margin: 0 auto; padding: 0 var(--space-lg); }
 header .win { width: 46px; height: 100%; padding: 0; border-radius: 0; display: grid; place-items: center; }
 header .win svg { width: 12px; height: 12px; stroke-width: 1.5; }
-#pin { margin-left: 0; }
 #menu { margin-right: var(--space-xs); }
 #edge { position: fixed; inset: 0 0 auto; height: 5px; cursor: ns-resize; }
 .max #edge { display: none; }
@@ -50,18 +52,38 @@ li:hover .shut, li.on .shut, .shut:focus-visible { opacity: 1; }
 .shut:hover { background: var(--color-rule) !important; }
 #new { display: flex; align-items: center; gap: var(--space-xs); width: 100%; padding: var(--space-xs); color: var(--color-muted); }
 #new:hover { color: var(--color-ink); }
-#settings { height: 100%; overflow: hidden auto; padding: var(--space-xl) var(--space-lg); background: var(--color-paper); font-size: var(--text-md); scrollbar-width: thin; scrollbar-color: var(--color-rule) transparent; }
-#settings > * { max-width: 640px; margin-inline: auto; }
-#settings h1 { font-size: var(--text-lg); outline: 0; }
-#settings h2 { margin-top: var(--space-xl); padding-bottom: var(--space-xs); border-bottom: 1px solid var(--color-rule); font-size: var(--text-md); }
-#settings label, #settings .row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); min-height: 48px; }
-#settings p { color: var(--color-muted); font-size: var(--text-sm); }
-#settings select, #settings input:not([type=checkbox]), #settings .row button { height: 34px; padding: 0 var(--space-sm); background: var(--color-paper-2); border: 1px solid var(--color-edge); border-radius: var(--radius); color: var(--color-ink); font: inherit; }
-#settings .row button:hover { background: var(--color-paper-3); }
+#settings, #library { height: 100%; overflow: hidden auto; padding: var(--space-xl) var(--space-lg); background: var(--color-paper); font-size: var(--text-md); scrollbar-width: thin; scrollbar-color: var(--color-rule) transparent; }
+#settings > *, #library > * { max-width: 640px; margin-inline: auto; }
+#settings h1, #library h1 { font-size: var(--text-lg); outline: 0; }
+#settings h2, #library h2 { margin-top: var(--space-xl); padding-bottom: var(--space-xs); border-bottom: 1px solid var(--color-rule); font-size: var(--text-md); }
+#settings label, #settings .row, #library .row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); min-height: 48px; }
+#settings p, #library p { color: var(--color-muted); font-size: var(--text-sm); }
+#settings select, #settings input:not([type=checkbox]), #settings .row button, #library .row input, #library .row button { height: 34px; padding: 0 var(--space-sm); background: var(--color-paper-2); border: 1px solid var(--color-edge); border-radius: var(--radius); color: var(--color-ink); font: inherit; }
+#settings .row button:hover, #library .row button:hover { background: var(--color-paper-3); }
 #custom { flex: 0 1 340px; min-width: 0; user-select: text; }
 #live { width: 72px; }
 #settings input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--color-accent); }
 #note:not(:empty) { margin-top: var(--space-md); color: var(--color-ink); font-weight: 600; }
+#library .row { margin-top: var(--space-md); }
+#search { flex: 1; min-width: 0; user-select: text; }
+#library li { margin: 0; }
+#library li:hover { background: var(--color-paper-2); }
+#library .open { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-md); padding: var(--space-xs); text-align: left; }
+#library .open span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#library .where, #library .when { color: var(--color-muted); font-size: var(--text-sm); }
+#library .when { grid-area: 1 / 2; align-self: center; }
+#library .where { grid-column: 1; }
+#library ::placeholder { color: var(--color-muted); opacity: 1; }
+#wipe, #import button { flex: none; white-space: nowrap; }
+.folder { flex: 0 1 220px; min-width: 0; height: 34px; padding: 0 var(--space-sm); background: var(--color-paper); border: 1px solid var(--color-edge); user-select: text; }
+#import { justify-content: flex-start !important; flex-wrap: wrap; }
+#library #said { margin-top: var(--space-md); }
+main { position: relative; min-height: 0; }
+#hints { position: absolute; inset: 0 0 auto; z-index: 1; padding: 0 var(--space-xs) var(--space-xs); background: var(--color-paper-2); }
+#hints li { display: flex; gap: var(--space-sm); height: 34px; margin: 0; padding: 0 var(--space-sm); cursor: default; }
+#hints span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#hints .where { flex: 1; min-width: 0; color: var(--color-muted); }
+#hints .what { flex: 0 1 auto; max-width: 60%; }
 #home { width: 100%; height: 100%; border: 0; background: var(--color-paper); }
 </style>
 <body>
@@ -70,7 +92,8 @@ li:hover .shut, li.on .shut, .shut:focus-visible { opacity: 1; }
 <button id=back title="Back (Alt+Left)" aria-label=Back><svg aria-hidden=true viewBox="0 0 16 16"><path d="M10.5 3l-5 5 5 5"/></svg></button>
 <button id=forward title="Forward (Alt+Right)" aria-label=Forward><svg aria-hidden=true viewBox="0 0 16 16"><path d="M5.5 3l5 5-5 5"/></svg></button>
 <button id=reload><svg aria-hidden=true viewBox="0 0 16 16"><g id=go-again><path d="M13 8.5A5 5 0 1 1 8 3.5"/><path class=solid d="M8 0v7l4.5-3.5z"/></g><path id=halt d="M4 4l8 8M12 4l-8 8"/></svg></button>
-<form id=bar><input id=url placeholder="Search or type a URL (Ctrl+L)" aria-label="Search or type a URL" autocomplete=off spellcheck=false></form>
+<form id=bar><input id=url placeholder="Search or type a URL (Ctrl+L)" aria-label="Search or type a URL" autocomplete=off spellcheck=false role=combobox aria-autocomplete=list aria-controls=hints aria-expanded=false></form>
+<button id=bookmark><svg aria-hidden=true viewBox="0 0 16 16"><path d="M4 2h8v11L8 9.5 4 13z"/></svg></button>
 <button id=pin><svg aria-hidden=true viewBox="0 0 16 16"><path class=solid d="M5 1h6v6H5z"/><path d="M3 8h10M8 8v7"/></svg></button>
 <button id=menu title="Menu (Alt+M)" aria-label=Menu aria-haspopup=menu><svg aria-hidden=true viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12"/></svg></button>
 <button id=minimize class=win title=Minimize aria-label=Minimize><svg aria-hidden=true viewBox="0 0 12 12"><path d="M1 6h10"/></svg></button>
@@ -83,7 +106,8 @@ li:hover .shut, li.on .shut, .shut:focus-visible { opacity: 1; }
 <ul id=tabs aria-label=Tabs></ul>
 <button id=new title="New tab (Ctrl+T)"><svg aria-hidden=true viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>New Tab</button>
 </aside>
-<main><iframe id=home title="New Tab" hidden></iframe>
+<main><ul id=hints role=listbox aria-label=Suggestions hidden></ul>
+<iframe id=home title="New Tab" hidden></iframe>
 <section id=settings aria-labelledby=st hidden>
 <h1 id=st tabindex=-1>Settings</h1>
 <p id=note role=alert></p>
@@ -100,6 +124,15 @@ li:hover .shut, li.on .shut, .shut:focus-visible { opacity: 1; }
 <h2>About</h2>
 <label>Update automatically (checks GitHub once a day) <input id=update type=checkbox></label>
 <div class=row>Version <span id=version></span></div>
+</section>
+<section id=library aria-labelledby=lt hidden>
+<h1 id=lt></h1>
+<div class=row><input id=search type=search autocomplete=off spellcheck=false> <button id=wipe>Delete all…</button></div>
+<div class=row id=import></div>
+<p id=done role=status></p>
+<p id=said role=status></p>
+<datalist id=folders></datalist>
+<div id=found></div>
 </section></main>
 <script>
 const $ = id => document.getElementById(id);
@@ -108,10 +141,10 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const url = $('url');
 let now = {active: 0, url: '', loading: false};
 
-for (const id of ['sidebar', 'back', 'forward', 'pin', 'minimize', 'maximize', 'quit']) $(id).onclick = () => send(id);
+for (const id of ['sidebar', 'back', 'forward', 'bookmark', 'pin', 'minimize', 'maximize', 'quit']) $(id).onclick = () => send(id);
 $('reload').onclick = () => send(now.loading ? 'stop' : 'reload');
 $('new').onclick = () => send('newtab');
-$('bar').onsubmit = e => { e.preventDefault(); if (url.value.trim()) send('go', url.value); };
+$('bar').onsubmit = e => { e.preventDefault(); showHints(false); if (url.value.trim()) send('go', url.value); };
 // The menu is a native one: a web page would cover a menu drawn here.
 function menu() {
   const r = $('menu').getBoundingClientRect();
@@ -127,8 +160,56 @@ $('edge').onmousedown = e => { if (!e.button) send('sizetop'); };
 // The first click selects the whole address; later clicks place the caret.
 let fresh = false;
 url.onfocus = () => { fresh = true; url.select(); };
-url.onmouseup = e => { if (fresh && url.selectionStart === url.selectionEnd) url.select(); fresh = false; };
-url.onkeydown = e => { fresh = false; if (e.key === 'Escape') { url.value = now.url; url.select(); } };
+url.onmouseup = () => {
+  const chosen = url.selectionEnd - url.selectionStart;
+  // Later, because a click on selected text drops the selection after this event.
+  if (fresh && (!chosen || chosen === url.value.length)) setTimeout(() => url.select());
+  fresh = false;
+};
+url.onkeydown = e => {
+  fresh = false;
+  const open = !$('hints').hidden;
+  if (open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); moveHint(e.key === 'ArrowDown' ? 1 : -1); }
+  if (e.key !== 'Escape') return;
+  if (open) { url.value = typed; showHints(false); } else { url.value = now.url; url.select(); }
+};
+
+// Suggestions. A web page covers this document, so Rust moves it down by the height of the list.
+let typed = '', pick = -1;
+function hints(query, list) {
+  if (query !== url.value || document.activeElement !== url || !document.hasFocus()) return;
+  typed = query;
+  pick = -1;
+  $('hints').replaceChildren(...list.map(([u, title], i) => {
+    const li = el('li');
+    li.id = 'hint' + i;
+    li.role = 'option';
+    li.dataset.url = u;
+    if (title) li.append(el('span', 'what', title));
+    li.append(el('span', 'where', u));
+    li.onmousedown = e => { e.preventDefault(); if (!e.button) { url.value = u; send('go', u); } };
+    return li;
+  }));
+  showHints(list.length > 0);
+}
+function showHints(on) {
+  if (on === $('hints').hidden || on) {
+    $('hints').hidden = !on;
+    url.ariaExpanded = on;
+    send('room', on ? $('hints').offsetHeight : 0);
+  }
+  if (!on) { pick = -1; url.removeAttribute('aria-activedescendant'); }
+}
+function moveHint(by) {
+  const all = [...$('hints').children];
+  // One step past either end is the text as typed.
+  pick = (pick + 1 + by + all.length + 1) % (all.length + 1) - 1;
+  all.forEach((li, i) => { li.className = i === pick ? 'on' : ''; li.ariaSelected = i === pick; });
+  url.value = pick < 0 ? typed : all[pick].dataset.url;
+  if (pick < 0) url.removeAttribute('aria-activedescendant'); else url.setAttribute('aria-activedescendant', 'hint' + pick);
+}
+url.oninput = () => send('hints', url.value);
+url.onblur = () => showHints(false);
 
 function focusUrl() { url.focus(); url.select(); }
 
@@ -149,6 +230,9 @@ function state(s) {
   $('reload').title = s.loading ? 'Stop' : 'Reload (Ctrl+R / F5)';
   $('reload').ariaLabel = s.loading ? 'Stop' : 'Reload';
   $('reload').disabled = $('pin').disabled = !s.url;
+  $('bookmark').disabled = !/^https?:/.test(s.url);
+  $('bookmark').ariaPressed = s.saved;
+  $('bookmark').title = $('bookmark').ariaLabel = s.saved ? 'Remove bookmark (Ctrl+D)' : 'Bookmark this page (Ctrl+D)';
   $('pin').ariaPressed = s.pinned;
   $('pin').title = $('pin').ariaLabel = s.pinned ? 'Unpin this site' : 'Pin this site';
   $('pins').replaceChildren(...s.pins.map(([u, label]) => {
@@ -237,6 +321,98 @@ $('live').onchange = e => set('live', e.target.value);
 $('adblock').onchange = e => set('adblock', e.target.checked);
 $('update').onchange = e => set('update', e.target.checked);
 $('clear').onclick = () => set('clear', '');
-$('settings').onkeydown = e => { if (e.key === 'Escape') send('settings'); };
+// Bookmarks and History share one page: a search field over a list. Rust answers find() with rows().
+let kind = null;
+function library(name, from = []) {
+  kind = name;
+  $('library').hidden = !name;
+  if (!name) { $('found').replaceChildren(); return; }
+  $('lt').textContent = name;
+  $('search').value = '';
+  $('search').placeholder = $('search').ariaLabel = 'Search ' + name.toLowerCase();
+  $('wipe').hidden = name !== 'History';
+  $('import').hidden = !from.length;
+  $('import').replaceChildren(...from.map(n => {
+    const b = el('button', '', 'Import from ' + n);
+    b.onclick = () => send('import', n);
+    return b;
+  }));
+  $('done').textContent = '';
+  $('library').scrollTop = 0;
+  $('search').focus();
+  find();
+}
+function find() { if (kind) send('find', $('search').value); }
+const imported = text => { $('done').textContent = text; };
+// The folder of one bookmark, edited in its row. A new name makes a new folder.
+function editFolder(li, u, folder) {
+  const f = el('input', 'folder');
+  f.value = folder;
+  f.placeholder = f.ariaLabel = 'Folder, or empty for none';
+  f.setAttribute('list', 'folders');
+  let over = false;
+  const end = save => {
+    if (over) return;
+    over = true;
+    if (save && f.value.trim() !== folder) send('folder', u + '\n' + f.value.trim()); else find();
+  };
+  f.onkeydown = e => {
+    if (e.key === 'Enter') end(true);
+    if (e.key === 'Escape') { e.stopPropagation(); end(false); }
+  };
+  f.onblur = () => end(true);
+  li.querySelector('.move').replaceWith(f);
+  f.focus();
+  f.select();
+}
+function rows(list, more) {
+  const from = document.activeElement?.closest?.('#found li');
+  const at = from ? [...document.querySelectorAll('#found li')].indexOf(from) : -1;
+  const none = $('search').value.trim() ? 'Nothing found.'
+    : kind === 'History' ? 'No pages visited yet.' : 'No bookmarks yet. Press Ctrl+D on a page to add one.';
+  $('said').textContent = !list.length ? none : more ? `Showing the first ${list.length}. Search to find the others.` : '';
+  $('wipe').disabled = !list.length;
+  const out = [];
+  let group = null, ul = null;
+  $('folders').replaceChildren(...[...new Set(list.map(r => r[3]).filter(Boolean))].map(f => new Option(f)));
+  for (const [u, title, ms, folder] of list) {
+    const d = new Date(ms), today = d.toLocaleDateString(undefined, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
+    const head = kind === 'History' ? today : folder;
+    if (!ul || head !== group) {
+      if (head) out.push(el('h2', '', head.replaceAll('/', ' / ')));
+      out.push(ul = el('ul'));
+      group = head;
+    }
+    const li = el('li'), open = el('button', 'open');
+    open.title = u;
+    open.append(el('span', '', title), el('span', 'where', u));
+    if (kind === 'History') open.append(el('span', 'when', d.toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'})));
+    open.onclick = e => send(e.ctrlKey ? 'open' : 'go', u);
+    open.onauxclick = e => { if (e.button === 1) send('open', u); };
+    li.append(open);
+    if (kind === 'Bookmarks') {
+      const move = el('button', 'shut move');
+      move.innerHTML = '<svg aria-hidden=true viewBox="0 0 16 16"><path d="M2 13V3h4l2 2h6v8z"/></svg>';
+      move.title = 'Move to a folder';
+      move.ariaLabel = 'Move to a folder: ' + title;
+      move.onclick = () => editFolder(li, u, folder);
+      li.append(move);
+    }
+    const drop = el('button', 'shut drop');
+    drop.innerHTML = '<svg aria-hidden=true viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+    const past = kind === 'History';
+    drop.title = past ? 'Delete from history' : 'Remove bookmark';
+    drop.ariaLabel = drop.title + ': ' + title;
+    drop.onclick = () => past ? send('forget', ms + '\n' + u) : send('unbookmark', u);
+    li.append(drop);
+    ul.append(li);
+  }
+  $('found').replaceChildren(...out);
+  // The list was rebuilt under the keyboard focus: stay near the row that was used.
+  if (at >= 0) ([...document.querySelectorAll('#found .drop')][Math.min(at, list.length - 1)] ?? $('search')).focus();
+}
+$('search').oninput = find;
+$('wipe').onclick = () => send('clearhistory');
+for (const id of ['settings', 'library']) $(id).onkeydown = e => { if (e.key === 'Escape') send('back'); };
 send('ready');
 </script>

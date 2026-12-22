@@ -5,7 +5,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gtk::prelude::*;
-use webkit2gtk::{glib, PrintOperation, PrintOperationExt};
+use webkit2gtk::{PrintOperation, PrintOperationExt, glib};
 
 use crate::app::BrowserApp;
 

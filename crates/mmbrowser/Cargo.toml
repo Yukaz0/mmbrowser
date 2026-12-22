@@ -1,7 +1,7 @@
 [package]
 name = "mmbrowser"
-version = "0.1.1"
-edition = "2021"
+version = "0.1.2"
+edition = "2024"
 description = "Minimal-memory browser: tabs you are not reading cost zero RAM"
 license = "MIT"
 

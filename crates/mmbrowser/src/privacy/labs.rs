@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 
 use gtk::prelude::*;
-use webkit2gtk::{glib, SettingsExt, WebContext, WebContextExt, WebView, WebViewExt};
+use webkit2gtk::{SettingsExt, WebContext, WebContextExt, WebView, WebViewExt, glib};
 
 use crate::app::BrowserApp;
 use crate::labs_crash::{js, ms, report, spawn_fixture, wait};

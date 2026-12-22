@@ -6,8 +6,8 @@
 // background with luminance < 0.4). No app-state borrow is held across WebKit calls.
 use std::rc::Rc;
 use webkit2gtk::{
-    glib, LoadEvent, UserContentInjectedFrames, UserContentManagerExt, UserStyleLevel,
-    UserStyleSheet, WebView, WebViewExt,
+    LoadEvent, UserContentInjectedFrames, UserContentManagerExt, UserStyleLevel, UserStyleSheet,
+    WebView, WebViewExt, glib,
 };
 
 use crate::app::BrowserApp;

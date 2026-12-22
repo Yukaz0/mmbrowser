@@ -5,7 +5,7 @@ use std::rc::Rc;
 use std::sync::atomic::Ordering::Relaxed;
 
 use gtk::prelude::EntryExt;
-use webkit2gtk::{glib, WebView, WebViewExt};
+use webkit2gtk::{WebView, WebViewExt, glib};
 
 use crate::app::BrowserApp;
 use crate::labs_crash::{js, ms, report, spawn_fixture, wait};

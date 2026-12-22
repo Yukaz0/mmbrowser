@@ -2,15 +2,15 @@ mod engine;
 mod rules;
 
 pub use engine::ContentFilter;
-use engine::{box_rc, on_fetch, store_get, MgrEntry};
+use engine::{MgrEntry, box_rc, on_fetch, store_get};
 pub use rules::{escape_json_string, filter_dir, make_block_filter_json, rules_json_path};
 
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
+use webkit2gtk::UserContentManager;
 use webkit2gtk::ffi as wk;
 use webkit2gtk::glib::translate::ToGlibPtr;
-use webkit2gtk::UserContentManager;
 
 pub struct Adblock {
     pub(crate) filters: RefCell<Vec<Rc<ContentFilter>>>,

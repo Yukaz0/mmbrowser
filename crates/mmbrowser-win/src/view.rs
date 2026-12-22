@@ -5,24 +5,24 @@ use std::rc::Rc;
 
 use tao::{event_loop::EventLoopProxy, window::Window};
 use webview2_com::{
-    take_pwstr, AcceleratorKeyPressedEventHandler, ContainsFullScreenElementChangedEventHandler,
+    AcceleratorKeyPressedEventHandler, ContainsFullScreenElementChangedEventHandler,
     IsDocumentPlayingAudioChangedEventHandler,
     Microsoft::Web::WebView2::Win32::{
-        ICoreWebView2, ICoreWebView2Environment8, ICoreWebView2_8, ICoreWebView2_9,
         COREWEBVIEW2_KEY_EVENT_KIND, COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN,
         COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN, COREWEBVIEW2_PROCESS_FAILED_KIND,
         COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
         COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
-        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT, ICoreWebView2, ICoreWebView2_8, ICoreWebView2_9,
+        ICoreWebView2Environment8,
     },
     NavigationStartingEventHandler, ProcessFailedEventHandler, SourceChangedEventHandler,
-    WebResourceRequestedEventHandler,
+    WebResourceRequestedEventHandler, take_pwstr,
 };
-use windows::core::{w, Interface, BOOL, PWSTR};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_MENU, VK_SHIFT};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetWindowLongPtrW, SetWindowLongPtrW, GWL_STYLE, WS_CLIPSIBLINGS,
+    GWL_STYLE, GetWindowLongPtrW, SetWindowLongPtrW, WS_CLIPSIBLINGS,
 };
+use windows::core::{BOOL, Interface, PWSTR, w};
 use wry::{
     NewWindowResponse, PageLoadEvent, Rect, WebContext, WebView, WebViewBuilder,
     WebViewBuilderExtWindows, WebViewExtWindows,

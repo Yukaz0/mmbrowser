@@ -9,18 +9,18 @@ use tao::{
     platform::windows::{WindowBuilderExtWindows, WindowExtWindows},
     window::{Fullscreen, ResizeDirection, Theme, Window, WindowBuilder},
 };
-use windows::core::{w, HSTRING};
-use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, WPARAM};
+use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HWND, LPARAM, WPARAM};
 use windows::Win32::System::{
     SystemInformation::GetLocalTime,
     Threading::{CreateMutexW, GetCurrentProcess, TerminateProcess},
 };
-use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, PostMessageW, MB_ICONERROR, WM_CLOSE};
+use windows::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MessageBoxW, PostMessageW, WM_CLOSE};
+use windows::core::{HSTRING, w};
 use wry::{MemoryUsageLevel, Rect, WebContext, WebView, WebViewExtWindows};
 
 use crate::adblock::Blocklist;
-use crate::scheduler::{decide, decide_admission, Cmd, SchedCfg, TabMeta, TabState};
-use crate::shell::{js_str, state_js, Row, State, SIDEBAR_W, TOOLBAR_H};
+use crate::scheduler::{Cmd, SchedCfg, TabMeta, TabState, decide, decide_admission};
+use crate::shell::{Row, SIDEBAR_W, State, TOOLBAR_H, js_str, state_js};
 use crate::view::{self, Ev, Proxy};
 use crate::{config::Config, homepage, procstat, sanitize, search, store::Store, update};
 
@@ -29,6 +29,8 @@ const TICK: Duration = Duration::from_secs(5);
 /// Pinned sites shown in the sidebar; the new tab page lists the rest.
 const SIDEBAR_PINS: usize = 6;
 
+mod import;
+mod library;
 mod settings;
 mod tabs;
 mod ui;
@@ -37,6 +39,8 @@ struct Tab {
     id: i64,
     url: String,
     title: String,
+    /// The last address this tab wrote to the history.
+    visited: String,
     /// None while asleep, and always for the new tab page (the shell draws that one).
     view: Option<WebView>,
     loading: bool,
@@ -69,8 +73,10 @@ struct App {
     sidebar: bool,
     fullscreen: bool,
     maximized: bool,
-    /// Settings is showing in place of the current page.
-    settings: bool,
+    /// Settings or a list, showing in place of the current web page.
+    page: Option<library::Page>,
+    /// Height of the open suggestion list. A web page covers the shell, so it moves down by this.
+    room: f64,
 }
 
 fn now_ms() -> i64 {
@@ -91,7 +97,9 @@ pub fn run() {
         fail("mmbrowser is already running.");
     }
     if wry::webview_version().is_err() {
-        fail("mmbrowser needs the Microsoft Edge WebView2 Runtime.\n\nInstall it from https://developer.microsoft.com/microsoft-edge/webview2/ and start mmbrowser again.");
+        fail(
+            "mmbrowser needs the Microsoft Edge WebView2 Runtime.\n\nInstall it from https://developer.microsoft.com/microsoft-edge/webview2/ and start mmbrowser again.",
+        );
     }
     let Some(dir) = dirs::data_local_dir().map(|d| d.join("mmbrowser")) else {
         fail("Windows did not give a local application data folder.");
@@ -138,7 +146,8 @@ pub fn run() {
         sidebar,
         fullscreen: false,
         maximized: false,
-        settings: false,
+        page: None,
+        room: 0.0,
     };
     app.restore();
     let auto = app.store.kv_get(update::KEY);
@@ -215,6 +224,7 @@ impl App {
                     .title
                     .filter(|t| !t.is_empty())
                     .unwrap_or_else(|| r.url.clone()),
+                visited: r.url.clone(),
                 url: r.url,
                 view: None,
                 loading: false,

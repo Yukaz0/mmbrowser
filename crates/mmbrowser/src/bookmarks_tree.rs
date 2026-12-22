@@ -4,7 +4,7 @@ use std::rc::Rc;
 use gtk::prelude::*;
 
 use crate::app::BrowserApp;
-use crate::store_bookmarks::{clean_folder, BookmarkRow};
+use crate::store_bookmarks::{BookmarkRow, clean_folder};
 
 type RefreshCb = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
 use std::cell::RefCell;
@@ -200,12 +200,12 @@ pub(crate) fn build(app: &Rc<BrowserApp>, area: &gtk::Box) {
     });
     let (a, tv, sl) = (Rc::clone(app), tree.clone(), Rc::clone(&slot));
     btn_move.connect_clicked(move |_| {
-        if let Some((u, cur)) = selected_bookmark(&tv) {
-            if let Some(next) = prompt_folder(&a.window, &cur) {
-                a.store.borrow_mut().bookmark_set_folder(&u, &next).ok();
-                if let Some(f) = sl.borrow().clone() {
-                    f();
-                }
+        if let Some((u, cur)) = selected_bookmark(&tv)
+            && let Some(next) = prompt_folder(&a.window, &cur)
+        {
+            a.store.borrow_mut().bookmark_set_folder(&u, &next).ok();
+            if let Some(f) = sl.borrow().clone() {
+                f();
             }
         }
     });

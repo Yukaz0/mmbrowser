@@ -15,7 +15,7 @@ use webkit2gtk::{WebView, WebViewExt};
 use crate::app::BrowserApp;
 use crate::cache_cap::{dir_size, last_prune};
 use crate::labs_crash::{js, ms, report, spawn_fixture, wait, web_pids};
-use crate::procstat::{task_rows, Kind};
+use crate::procstat::{Kind, task_rows};
 use crate::util;
 
 const MB: usize = 1024 * 1024;

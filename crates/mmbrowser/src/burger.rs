@@ -12,7 +12,7 @@ use std::rc::Rc;
 use webkit2gtk::WebViewExt;
 
 use crate::app::{BrowserApp, KeyAction};
-use crate::menu_icons::{icon_widget, Icon};
+use crate::menu_icons::{Icon, icon_widget};
 
 fn add_item(
     vbox: &gtk::Box,
@@ -297,11 +297,7 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
 }
 
 fn ds_text(on: bool) -> &'static str {
-    if on {
-        "On"
-    } else {
-        "Off"
-    }
+    if on { "On" } else { "Off" }
 }
 
 fn menu_button(icon: Icon, text: &str, state: &str) -> (gtk::Button, gtk::Label) {
@@ -341,19 +337,19 @@ fn export_session(app: &Rc<BrowserApp>, parent: &gtk::Window) {
     dialog.content_area().pack_start(&fc, true, true, 0);
     dialog.show_all();
 
-    if dialog.run() == gtk::ResponseType::Accept {
-        if let Some(path) = fc.filename() {
-            let rows = app.store.borrow().all().unwrap_or_default();
-            let content = rows
-                .iter()
-                .map(|r| r.url.as_str())
-                .collect::<Vec<_>>()
-                .join("\n");
-            if let Err(e) = std::fs::write(&path, &content) {
-                eprintln!("[export] failed to write session: {e}");
-            } else {
-                eprintln!("[export] session saved to {}", path.display());
-            }
+    if dialog.run() == gtk::ResponseType::Accept
+        && let Some(path) = fc.filename()
+    {
+        let rows = app.store.borrow().all().unwrap_or_default();
+        let content = rows
+            .iter()
+            .map(|r| r.url.as_str())
+            .collect::<Vec<_>>()
+            .join("\n");
+        if let Err(e) = std::fs::write(&path, &content) {
+            eprintln!("[export] failed to write session: {e}");
+        } else {
+            eprintln!("[export] session saved to {}", path.display());
         }
     }
     dialog.close();
@@ -367,10 +363,10 @@ pub(crate) fn apply_data_saver(app: &Rc<BrowserApp>, enabled: bool) {
     use webkit2gtk::SettingsExt;
     let tabs = app.tabs.borrow();
     for tab in tabs.values() {
-        if let Some(view) = &tab.view {
-            if let Some(s) = webkit2gtk::WebViewExt::settings(view) {
-                s.set_auto_load_images(!enabled);
-            }
+        if let Some(view) = &tab.view
+            && let Some(s) = webkit2gtk::WebViewExt::settings(view)
+        {
+            s.set_auto_load_images(!enabled);
         }
     }
     eprintln!(

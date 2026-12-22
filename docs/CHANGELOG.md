@@ -1,5 +1,21 @@
 # CHANGELOG — mmbrowser
 
+## Phase 10.35 — Windows: setup program
+
+- `mmbrowser-setup.exe` in the release: installs without administrator rights, with a Start menu
+  shortcut, the ad block lists and an entry in Settings > Apps to uninstall. Not signed.
+- Clicking the address field again selects the whole address again; the second click lost it.
+- All crates use Rust edition 2024, the newest stable one.
+- `.omo/` and `.serena/` (working files of tools) are no longer in the repository.
+
+## Phase 10.34 — Windows: bookmarks and history
+
+- Bookmark button in the toolbar (Ctrl+D), and a Bookmarks page (Ctrl+Shift+O) with search and remove.
+- Pages you visit are kept in the history (newest 5000, as on Linux). History page (Ctrl+H) by day,
+  with search, delete one, and Delete all. Waking or restoring a tab is not a new visit.
+- Bookmark folders, and import straight from the Brave, Chrome and Edge profiles on this PC.
+- The address field suggests bookmarks and visited pages while you type.
+
 ## Phase 10.33 — Automatic update
 
 - Linux and Windows check the GitHub releases once a day, verify the checksum and install the new

@@ -40,8 +40,8 @@ fn pixels(icon: Icon) -> Vec<u8> {
     let cr = Context::new(&surface).unwrap();
     draw(&cr, icon);
     drop(cr);
-    let data = surface.data().unwrap().to_vec();
-    data
+
+    surface.data().unwrap().to_vec()
 }
 
 #[test]

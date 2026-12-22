@@ -112,7 +112,7 @@ pub fn navigate_focused(app: &Rc<BrowserApp>, text: &str) {
                     .page_to_id
                     .borrow()
                     .iter()
-                    .find(|(_, &tid)| tid == first_id)
+                    .find(|&(_, &tid)| tid == first_id)
                     .map(|(&p, _)| p);
                 if let Some(p) = page {
                     app.notebook.set_current_page(Some(p));

@@ -19,7 +19,7 @@ use gtk::prelude::*;
 
 use crate::app::BrowserApp;
 use crate::scheduler::TabState;
-use crate::tabs::{row_url_display, tab_label, Tab};
+use crate::tabs::{Tab, row_url_display, tab_label};
 
 /// Tabs loaded immediately when a startup seed opens several at once. One is
 /// enough to paint the window; everything else waits for a click (I2/I3-safe).

@@ -10,7 +10,7 @@ use gtk::prelude::*;
 use crate::app::BrowserApp;
 use crate::sanitize::escape_html;
 use crate::store::Store;
-use crate::store_bookmarks::{clean_folder, BookmarkRow};
+use crate::store_bookmarks::{BookmarkRow, clean_folder};
 
 pub(crate) const MAX_BYTES: u64 = 20 * 1024 * 1024;
 pub(crate) const MAX_ENTRIES: usize = 50_000;
@@ -474,8 +474,9 @@ mod tests {
         );
         let l = s.bookmark_list().unwrap();
         assert_eq!(l.len(), 2);
-        assert!(l
-            .iter()
-            .any(|r| r.url == "https://a.test/" && r.title == "Mine"));
+        assert!(
+            l.iter()
+                .any(|r| r.url == "https://a.test/" && r.title == "Mine")
+        );
     }
 }

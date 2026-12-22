@@ -4,7 +4,7 @@
 // process-swap moves a tab between processes anyway.
 use gtk::prelude::*;
 
-use crate::procstat::{task_rows, ProcRow};
+use crate::procstat::{ProcRow, task_rows};
 
 /// kB as MB with one decimal, e.g. 153600 -> "150.0".
 pub(crate) fn mb(kb: u64) -> String {

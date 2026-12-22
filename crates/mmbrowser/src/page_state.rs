@@ -6,7 +6,7 @@ use webkit2gtk::WebViewExt;
 use crate::app::BrowserApp;
 use crate::download::DownloadItem;
 use crate::findbar::FindBar;
-use crate::menu_icons::{icon_widget, Icon};
+use crate::menu_icons::{Icon, icon_widget};
 use crate::passwords::PasswordBar;
 use crate::permissions::PermBar;
 use crate::tabs::Tab;

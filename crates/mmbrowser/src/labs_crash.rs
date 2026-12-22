@@ -8,7 +8,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use javascriptcore::ValueExt;
-use webkit2gtk::{glib, WebView, WebViewExt};
+use webkit2gtk::{WebView, WebViewExt, glib};
 
 use crate::app::BrowserApp;
 use crate::crash_tls::{AUTO_RELOADS, CRASH_LOOPS};

@@ -78,22 +78,21 @@ pub(crate) fn wire_history(
         let store = Rc::clone(&store);
         let app = Rc::clone(app);
         view.connect_load_changed(move |v, ev| {
-            if ev == LoadEvent::Committed {
-                if let Some(uri) = v.uri() {
-                    if uri.starts_with("http") {
-                        if ephemeral {
-                            if let Some(t) = app.tabs.borrow_mut().get_mut(&id) {
-                                t.url = uri.to_string();
-                            }
-                        } else {
-                            let mut s = store.borrow_mut();
-                            s.record_history(&uri, None, now_ms()).ok();
-                            s.set_url(id, &uri).ok();
-                        }
-                        if crate::split::target(&app) == Some(id) {
-                            app.url_entry.set_text(&uri);
-                        }
+            if ev == LoadEvent::Committed
+                && let Some(uri) = v.uri()
+                && uri.starts_with("http")
+            {
+                if ephemeral {
+                    if let Some(t) = app.tabs.borrow_mut().get_mut(&id) {
+                        t.url = uri.to_string();
                     }
+                } else {
+                    let mut s = store.borrow_mut();
+                    s.record_history(&uri, None, now_ms()).ok();
+                    s.set_url(id, &uri).ok();
+                }
+                if crate::split::target(&app) == Some(id) {
+                    app.url_entry.set_text(&uri);
                 }
             }
         });
@@ -104,13 +103,14 @@ pub(crate) fn wire_history(
     {
         let store = Rc::clone(&store);
         view.connect_notify_local(Some("title"), move |v2, _| {
-            if let (Some(uri), Some(title)) = (v2.uri(), v2.title()) {
-                if uri.starts_with("http") && !title.is_empty() {
-                    store
-                        .borrow_mut()
-                        .set_history_title(&uri, title.as_ref())
-                        .ok();
-                }
+            if let (Some(uri), Some(title)) = (v2.uri(), v2.title())
+                && uri.starts_with("http")
+                && !title.is_empty()
+            {
+                store
+                    .borrow_mut()
+                    .set_history_title(&uri, title.as_ref())
+                    .ok();
             }
         });
     }

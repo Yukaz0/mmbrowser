@@ -6,7 +6,7 @@
 use std::rc::Rc;
 
 use crate::app::BrowserApp;
-use crate::bookmarks_io::{export_file, import_file, MAX_BYTES};
+use crate::bookmarks_io::{MAX_BYTES, export_file, import_file};
 use crate::labs_crash::{ms, report};
 use crate::store::Store;
 

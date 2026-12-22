@@ -15,6 +15,7 @@ pub(crate) fn boot(s: &Store) {
     security_level::boot(s);
     fingerprint::boot(s);
     if security_level::current() != security_level::SecurityLevel::Standard {
-        std::env::set_var("JSC_useJIT", "0");
+        // SAFETY: runs at startup, before this program starts a thread of its own.
+        unsafe { std::env::set_var("JSC_useJIT", "0") };
     }
 }

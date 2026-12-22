@@ -1,6 +1,6 @@
 use rusqlite::params;
 
-use crate::store::{Store, StoreError, MAX_HISTORY_ROWS};
+use crate::store::{MAX_HISTORY_ROWS, Store, StoreError};
 
 impl Store {
     pub fn record_history(

@@ -870,10 +870,14 @@ Organisation:
       compare Task Manager on the owner's PC before and after.
 - [ ] 10.32 Windows: menu, Settings page, toolbar as title bar (owner 2026-12-22). DONE except: look on a
       real Windows PC (drag, snap, resize at the top edge, menu colours). Still missing against Linux:
-      bookmarks, history, passwords, private tabs, workspaces, split view, per-site settings.
+      passwords, private tabs, workspaces, split view, per-site settings.
 - [x] 10.33 Automatic update with a switch in Settings (owner 2026-12-22, D15).
       Verify: `cargo test update::`, then an installed copy with `MMB_UPDATE_URL` set to a local copy
       of the releases folder.
+- [x] 10.34 Windows: bookmarks and history (owner 2026-12-22), with folders, import from Brave, Chrome
+      and Edge, and suggestions in the address field. Not there: import and export as an HTML file.
+- [ ] 10.35 Windows: `mmbrowser-setup.exe` in the release (owner 2026-12-22). DONE except: run it on a
+      real Windows PC.
 
 ## Explicit non-goals (v1)
 

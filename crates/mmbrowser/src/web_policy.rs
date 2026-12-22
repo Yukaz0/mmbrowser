@@ -1,9 +1,9 @@
 use std::rc::Rc;
 use webkit2gtk::{
-    glib, HardwareAccelerationPolicy, NavigationPolicyDecision, NavigationPolicyDecisionExt,
+    HardwareAccelerationPolicy, NavigationPolicyDecision, NavigationPolicyDecisionExt,
     PolicyDecisionExt, PolicyDecisionType, ResponsePolicyDecision, ResponsePolicyDecisionExt,
     SettingsExt, URIRequestExt, UserContentInjectedFrames, UserContentManagerExt, UserScript,
-    UserScriptInjectionTime, WebView, WebViewExt,
+    UserScriptInjectionTime, WebView, WebViewExt, glib,
 };
 
 use crate::app::BrowserApp;
@@ -50,88 +50,75 @@ pub fn wire_policy_decision(app: &Rc<BrowserApp>, view: &WebView) {
     let last = Rc::clone(&last_handoff);
     view.connect_decide_policy(move |_, decision, decision_type| match decision_type {
         PolicyDecisionType::NewWindowAction => {
-            if let Some(nd) = decision.downcast_ref::<NavigationPolicyDecision>() {
-                if let Some(action) = nd.navigation_action() {
-                    if let Some(uri) = action.request().and_then(|r| r.uri()) {
-                        if crate::scheme_guard::is_handoff(uri.as_str()) {
-                            crate::scheme_guard::handoff(
-                                &last,
-                                action.is_user_gesture(),
-                                uri.as_str(),
-                            );
-                        } else {
-                            crate::scheme_guard::open_from_page_ex(
-                                &app_rc,
-                                uri.as_str(),
-                                v_clone.is_ephemeral(),
-                            );
-                        }
-                    }
+            if let Some(nd) = decision.downcast_ref::<NavigationPolicyDecision>()
+                && let Some(action) = nd.navigation_action()
+                && let Some(uri) = action.request().and_then(|r| r.uri())
+            {
+                if crate::scheme_guard::is_handoff(uri.as_str()) {
+                    crate::scheme_guard::handoff(&last, action.is_user_gesture(), uri.as_str());
+                } else {
+                    crate::scheme_guard::open_from_page_ex(
+                        &app_rc,
+                        uri.as_str(),
+                        v_clone.is_ephemeral(),
+                    );
                 }
             }
             decision.ignore();
             true
         }
         PolicyDecisionType::NavigationAction => {
-            if let Some(nd) = decision.downcast_ref::<NavigationPolicyDecision>() {
-                if let Some(action) = nd.navigation_action() {
-                    if let Some(req) = action.request() {
-                        if let Some(uri) = req.uri() {
-                            let uri_str = uri.as_str();
-                            if crate::crash_tls::try_proceed(&v_clone, uri_str) {
-                                decision.ignore();
-                                return true;
-                            }
-                            if let Some(id) = crate::homepage::tab_link_id(uri_str) {
-                                let home = v_clone.uri().is_some_and(|u| u == HOME_BASE_URI);
-                                if home && action.is_user_gesture() {
-                                    let me = Rc::clone(&app_rc);
-                                    // Deferred: focusing resumes a tab, not from inside a signal.
-                                    glib::idle_add_local_once(move || me.focus_tab(id));
-                                }
-                                decision.ignore();
-                                return true;
-                            }
-                            let is_middle = action.mouse_button() == 2;
-                            let is_ctrl = (action.modifiers()
-                                & gtk::gdk::ModifierType::CONTROL_MASK.bits())
-                                != 0;
-                            if (is_middle || is_ctrl) && !crate::scheme_guard::is_handoff(uri_str) {
-                                crate::scheme_guard::open_from_page_ex(
-                                    &app_rc,
-                                    uri_str,
-                                    v_clone.is_ephemeral(),
-                                );
-                                decision.ignore();
-                                return true;
-                            }
-                            if let Some(target) = crate::sanitize::resolve_intent_url(uri_str) {
-                                v_clone.load_uri(&target);
-                                decision.ignore();
-                                return true;
-                            }
-                            if crate::scheme_guard::is_handoff(uri_str) {
-                                crate::scheme_guard::handoff(
-                                    &last,
-                                    action.is_user_gesture(),
-                                    uri_str,
-                                );
-                                decision.ignore();
-                                return true;
-                            }
-                        }
+            if let Some(nd) = decision.downcast_ref::<NavigationPolicyDecision>()
+                && let Some(action) = nd.navigation_action()
+                && let Some(req) = action.request()
+                && let Some(uri) = req.uri()
+            {
+                let uri_str = uri.as_str();
+                if crate::crash_tls::try_proceed(&v_clone, uri_str) {
+                    decision.ignore();
+                    return true;
+                }
+                if let Some(id) = crate::homepage::tab_link_id(uri_str) {
+                    let home = v_clone.uri().is_some_and(|u| u == HOME_BASE_URI);
+                    if home && action.is_user_gesture() {
+                        let me = Rc::clone(&app_rc);
+                        // Deferred: focusing resumes a tab, not from inside a signal.
+                        glib::idle_add_local_once(move || me.focus_tab(id));
                     }
+                    decision.ignore();
+                    return true;
+                }
+                let is_middle = action.mouse_button() == 2;
+                let is_ctrl =
+                    (action.modifiers() & gtk::gdk::ModifierType::CONTROL_MASK.bits()) != 0;
+                if (is_middle || is_ctrl) && !crate::scheme_guard::is_handoff(uri_str) {
+                    crate::scheme_guard::open_from_page_ex(
+                        &app_rc,
+                        uri_str,
+                        v_clone.is_ephemeral(),
+                    );
+                    decision.ignore();
+                    return true;
+                }
+                if let Some(target) = crate::sanitize::resolve_intent_url(uri_str) {
+                    v_clone.load_uri(&target);
+                    decision.ignore();
+                    return true;
+                }
+                if crate::scheme_guard::is_handoff(uri_str) {
+                    crate::scheme_guard::handoff(&last, action.is_user_gesture(), uri_str);
+                    decision.ignore();
+                    return true;
                 }
             }
             false
         }
         PolicyDecisionType::Response => {
-            if let Some(rd) = decision.downcast_ref::<ResponsePolicyDecision>() {
-                if rd.is_main_frame_main_resource() {
-                    if let Some(uri) = rd.request().and_then(|r| r.uri()) {
-                        crate::site_js::apply_for_url(&app_rc, &v_clone, uri.as_str());
-                    }
-                }
+            if let Some(rd) = decision.downcast_ref::<ResponsePolicyDecision>()
+                && rd.is_main_frame_main_resource()
+                && let Some(uri) = rd.request().and_then(|r| r.uri())
+            {
+                crate::site_js::apply_for_url(&app_rc, &v_clone, uri.as_str());
             }
             false
         }
@@ -140,21 +127,17 @@ pub fn wire_policy_decision(app: &Rc<BrowserApp>, view: &WebView) {
 
     let app_rc2 = Rc::clone(app);
     view.connect_create(move |v, nav_action| {
-        if let Some(req) = nav_action.request() {
-            if let Some(uri) = req.uri() {
-                if crate::scheme_guard::is_handoff(uri.as_str()) {
-                    crate::scheme_guard::handoff(
-                        &last_handoff,
-                        nav_action.is_user_gesture(),
-                        uri.as_str(),
-                    );
-                } else {
-                    crate::scheme_guard::open_from_page_ex(
-                        &app_rc2,
-                        uri.as_str(),
-                        v.is_ephemeral(),
-                    );
-                }
+        if let Some(req) = nav_action.request()
+            && let Some(uri) = req.uri()
+        {
+            if crate::scheme_guard::is_handoff(uri.as_str()) {
+                crate::scheme_guard::handoff(
+                    &last_handoff,
+                    nav_action.is_user_gesture(),
+                    uri.as_str(),
+                );
+            } else {
+                crate::scheme_guard::open_from_page_ex(&app_rc2, uri.as_str(), v.is_ephemeral());
             }
         }
         None
@@ -163,10 +146,10 @@ pub fn wire_policy_decision(app: &Rc<BrowserApp>, view: &WebView) {
 
 pub fn configure_web_view(app: &Rc<BrowserApp>, view: &WebView) {
     setup_web_view_settings(view);
-    if app.data_saver.get() {
-        if let Some(s) = WebViewExt::settings(view) {
-            s.set_auto_load_images(false);
-        }
+    if app.data_saver.get()
+        && let Some(s) = WebViewExt::settings(view)
+    {
+        s.set_auto_load_images(false);
     }
     wire_policy_decision(app, view);
     crate::gesture::wire_swipe(app, view);

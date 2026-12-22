@@ -48,6 +48,7 @@ pub struct State<'a> {
     pub sidebar: bool,
     pub maximized: bool,
     pub pinned: bool,
+    pub saved: bool,
 }
 
 /// The call that brings the shell page up to date.
@@ -63,9 +64,18 @@ pub fn state_js(s: &State) -> String {
         .map(|(url, label)| format!("[{},{}]", js_str(url), js_str(label)))
         .collect();
     format!(
-        "state({{tabs:[{}],pins:[{}],active:{},url:{},loading:{},back:{},forward:{},sidebar:{},maximized:{},pinned:{}}})",
-        tabs.join(","), pins.join(","), s.active, js_str(s.url),
-        s.loading, s.back, s.forward, s.sidebar, s.maximized, s.pinned
+        "state({{tabs:[{}],pins:[{}],active:{},url:{},loading:{},back:{},forward:{},sidebar:{},maximized:{},pinned:{},saved:{}}})",
+        tabs.join(","),
+        pins.join(","),
+        s.active,
+        js_str(s.url),
+        s.loading,
+        s.back,
+        s.forward,
+        s.sidebar,
+        s.maximized,
+        s.pinned,
+        s.saved
     )
 }
 
@@ -83,6 +93,9 @@ pub fn shortcut(vk: u32, ctrl: bool, shift: bool, alt: bool) -> Option<&'static 
         (true, false, b'L') => Some("focusurl"),
         (true, false, b'R') => Some("reload"),
         (true, false, b'B') => Some("sidebar"),
+        (true, false, b'D') => Some("bookmark"),
+        (true, false, b'H') => Some("history"),
+        (true, true, b'O') => Some("bookmarks"),
         (true, false, _) if vk == COMMA => Some("settings"),
         (false, false, b'M') if alt && !ctrl => Some("askmenu"),
         (true, _, _) if vk == TAB => Some(if shift { "prev" } else { "next" }),
@@ -155,6 +168,7 @@ mod tests {
             sidebar: true,
             maximized: false,
             pinned: false,
+            saved: false,
         };
         let home = crate::homepage::render(&crate::homepage::Home {
             pinned: &[],

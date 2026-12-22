@@ -4,8 +4,8 @@ use gtk::prelude::*;
 use webkit2gtk::{WebView, WebViewExt};
 
 use crate::app::BrowserApp;
-use crate::menu_icons::{icon_widget, Icon};
-use crate::sidebar::{fire, Cb};
+use crate::menu_icons::{Icon, icon_widget};
+use crate::sidebar::{Cb, fire};
 
 pub(crate) const CLASS: &str = "tab-mute";
 

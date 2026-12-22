@@ -6,7 +6,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gtk::prelude::*;
-use webkit2gtk::{glib, WebContextExt, WebViewExt};
+use webkit2gtk::{WebContextExt, WebViewExt, glib};
 
 use crate::app::BrowserApp;
 use crate::search;

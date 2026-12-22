@@ -1,4 +1,4 @@
-use crate::menu_icons::{icon_widget, Icon};
+use crate::menu_icons::{Icon, icon_widget};
 use crate::page_state::BrowserExtras;
 use gtk::prelude::*;
 use std::cell::{Cell, RefCell};

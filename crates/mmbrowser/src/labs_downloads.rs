@@ -5,7 +5,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gtk::prelude::*;
-use webkit2gtk::{glib, DownloadExt, WebViewExt};
+use webkit2gtk::{DownloadExt, WebViewExt, glib};
 
 use crate::app::BrowserApp;
 
@@ -120,10 +120,10 @@ pub fn run(app: &Rc<BrowserApp>) {
                 !dir.join("prompted.txt").exists(),
             );
             for w in gtk::Window::list_toplevels() {
-                if let Ok(d) = w.downcast::<gtk::Dialog>() {
-                    if d.title().as_deref() == Some("Confirm download") {
-                        d.response(gtk::ResponseType::Cancel);
-                    }
+                if let Ok(d) = w.downcast::<gtk::Dialog>()
+                    && d.title().as_deref() == Some("Confirm download")
+                {
+                    d.response(gtk::ResponseType::Cancel);
                 }
             }
             let cancelled = wait(5, || {

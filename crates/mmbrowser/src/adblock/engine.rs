@@ -8,8 +8,8 @@ use glib::translate::{FromGlibPtrFull, ToGlibPtr};
 use webkit2gtk::ffi as wk;
 use webkit2gtk::{gio, glib};
 
-use super::rules::{filter_dir, rules_json_path};
 use super::Adblock;
+use super::rules::{filter_dir, rules_json_path};
 
 pub type GMainPtr = glib::ffi::gpointer;
 
@@ -18,8 +18,10 @@ pub struct ContentFilter(*mut wk::WebKitUserContentFilter);
 
 impl ContentFilter {
     pub(crate) unsafe fn from_raw_full(ptr: *mut wk::WebKitUserContentFilter) -> Self {
-        wk::webkit_user_content_filter_ref(ptr);
-        Self(ptr)
+        unsafe {
+            wk::webkit_user_content_filter_ref(ptr);
+            Self(ptr)
+        }
     }
 
     pub(crate) fn as_ptr(&self) -> *mut wk::WebKitUserContentFilter {
@@ -44,7 +46,7 @@ pub(crate) unsafe fn box_rc(a: &Rc<Adblock>) -> GMainPtr {
 }
 
 pub(crate) unsafe fn unbox_rc(p: GMainPtr) -> Rc<Adblock> {
-    *Box::from_raw(p as *mut Rc<Adblock>)
+    unsafe { *Box::from_raw(p as *mut Rc<Adblock>) }
 }
 
 fn err_msg(err: *mut glib::ffi::GError) -> String {
@@ -60,43 +62,45 @@ pub(crate) unsafe extern "C" fn on_fetch(
     res: *mut gio::ffi::GAsyncResult,
     ud: GMainPtr,
 ) {
-    if ud.is_null() {
-        return;
-    }
-    let a = unbox_rc(ud);
-    let st = store_get();
-    if st.is_null() {
-        eprintln!("[adblock] store is null in on_fetch");
-        return;
-    }
-    let ids = wk::webkit_user_content_filter_store_fetch_identifiers_finish(st, res);
-    let have_cache = if ids.is_null() {
-        eprintln!("[adblock] fetch_identifiers returned NULL (empty store)");
-        false
-    } else {
-        let mut found = false;
-        let mut it = ids;
-        while !(*it).is_null() {
-            if std::ffi::CStr::from_ptr(*it).to_string_lossy() == "easylist" {
-                found = true;
-            }
-            it = it.add(1);
+    unsafe {
+        if ud.is_null() {
+            return;
         }
-        glib::ffi::g_strfreev(ids);
-        found
-    };
-    let json = rules_json_path();
-    // WebKit names a compiled list `ContentRuleList-<identifier>`.
-    let cache = filter_dir().join("ContentRuleList-easylist");
-    if !have_cache {
-        start_compile(&a, "easylist", &json, on_compile);
-    } else if cache_is_stale(&cache, &json) {
-        start_compile(&a, "easylist", &json, on_recompile);
-    } else {
-        start_load(&a, "easylist");
-    }
-    for (id, path) in a.extra.clone() {
-        start_compile(&a, &id, &path, on_compile);
+        let a = unbox_rc(ud);
+        let st = store_get();
+        if st.is_null() {
+            eprintln!("[adblock] store is null in on_fetch");
+            return;
+        }
+        let ids = wk::webkit_user_content_filter_store_fetch_identifiers_finish(st, res);
+        let have_cache = if ids.is_null() {
+            eprintln!("[adblock] fetch_identifiers returned NULL (empty store)");
+            false
+        } else {
+            let mut found = false;
+            let mut it = ids;
+            while !(*it).is_null() {
+                if std::ffi::CStr::from_ptr(*it).to_string_lossy() == "easylist" {
+                    found = true;
+                }
+                it = it.add(1);
+            }
+            glib::ffi::g_strfreev(ids);
+            found
+        };
+        let json = rules_json_path();
+        // WebKit names a compiled list `ContentRuleList-<identifier>`.
+        let cache = filter_dir().join("ContentRuleList-easylist");
+        if !have_cache {
+            start_compile(&a, "easylist", &json, on_compile);
+        } else if cache_is_stale(&cache, &json) {
+            start_compile(&a, "easylist", &json, on_recompile);
+        } else {
+            start_load(&a, "easylist");
+        }
+        for (id, path) in a.extra.clone() {
+            start_compile(&a, &id, &path, on_compile);
+        }
     }
 }
 
@@ -105,27 +109,29 @@ pub(crate) unsafe extern "C" fn on_load(
     res: *mut gio::ffi::GAsyncResult,
     ud: GMainPtr,
 ) {
-    if ud.is_null() {
-        return;
+    unsafe {
+        if ud.is_null() {
+            return;
+        }
+        let a = unbox_rc(ud);
+        let st = store_get();
+        if st.is_null() {
+            eprintln!("[adblock] store is null in on_load");
+            return;
+        }
+        let mut err: *mut glib::ffi::GError = std::ptr::null_mut();
+        let f = wk::webkit_user_content_filter_store_load_finish(st, res, &mut err);
+        if f.is_null() {
+            // err_msg takes ownership of err and frees it.
+            eprintln!("[adblock] load failed: {}", err_msg(err));
+            a.settled.set(a.settled.get() + 1);
+            return;
+        }
+        if !err.is_null() {
+            glib::ffi::g_error_free(err);
+        }
+        on_filter_ready(&a, f);
     }
-    let a = unbox_rc(ud);
-    let st = store_get();
-    if st.is_null() {
-        eprintln!("[adblock] store is null in on_load");
-        return;
-    }
-    let mut err: *mut glib::ffi::GError = std::ptr::null_mut();
-    let f = wk::webkit_user_content_filter_store_load_finish(st, res, &mut err);
-    if f.is_null() {
-        // err_msg takes ownership of err and frees it.
-        eprintln!("[adblock] load failed: {}", err_msg(err));
-        a.settled.set(a.settled.get() + 1);
-        return;
-    }
-    if !err.is_null() {
-        glib::ffi::g_error_free(err);
-    }
-    on_filter_ready(&a, f);
 }
 
 pub(crate) unsafe extern "C" fn on_compile(
@@ -133,13 +139,15 @@ pub(crate) unsafe extern "C" fn on_compile(
     res: *mut gio::ffi::GAsyncResult,
     ud: GMainPtr,
 ) {
-    if ud.is_null() {
-        return;
-    }
-    let a = unbox_rc(ud);
-    match save_finish(res) {
-        Some(f) => on_filter_ready(&a, f),
-        None => a.settled.set(a.settled.get() + 1),
+    unsafe {
+        if ud.is_null() {
+            return;
+        }
+        let a = unbox_rc(ud);
+        match save_finish(res) {
+            Some(f) => on_filter_ready(&a, f),
+            None => a.settled.set(a.settled.get() + 1),
+        }
     }
 }
 
@@ -150,35 +158,39 @@ unsafe extern "C" fn on_recompile(
     res: *mut gio::ffi::GAsyncResult,
     ud: GMainPtr,
 ) {
-    if ud.is_null() {
-        return;
-    }
-    let a = unbox_rc(ud);
-    match save_finish(res) {
-        Some(f) => on_filter_ready(&a, f),
-        None => start_load(&a, "easylist"),
+    unsafe {
+        if ud.is_null() {
+            return;
+        }
+        let a = unbox_rc(ud);
+        match save_finish(res) {
+            Some(f) => on_filter_ready(&a, f),
+            None => start_load(&a, "easylist"),
+        }
     }
 }
 
 unsafe fn save_finish(
     res: *mut gio::ffi::GAsyncResult,
 ) -> Option<*mut wk::WebKitUserContentFilter> {
-    let st = store_get();
-    if st.is_null() {
-        eprintln!("[adblock] store is null after compile");
-        return None;
+    unsafe {
+        let st = store_get();
+        if st.is_null() {
+            eprintln!("[adblock] store is null after compile");
+            return None;
+        }
+        let mut err: *mut glib::ffi::GError = std::ptr::null_mut();
+        let f = wk::webkit_user_content_filter_store_save_from_file_finish(st, res, &mut err);
+        if f.is_null() {
+            // err_msg takes ownership of err and frees it.
+            eprintln!(
+                "[adblock] compile (save_from_file) failed: {}",
+                err_msg(err)
+            );
+            return None;
+        }
+        Some(f)
     }
-    let mut err: *mut glib::ffi::GError = std::ptr::null_mut();
-    let f = wk::webkit_user_content_filter_store_save_from_file_finish(st, res, &mut err);
-    if f.is_null() {
-        // err_msg takes ownership of err and frees it.
-        eprintln!(
-            "[adblock] compile (save_from_file) failed: {}",
-            err_msg(err)
-        );
-        return None;
-    }
-    Some(f)
 }
 
 /// True when the rules JSON was refreshed after the cache was compiled from it.
@@ -188,24 +200,26 @@ fn cache_is_stale(cache: &Path, json: &Path) -> bool {
 }
 
 unsafe fn on_filter_ready(a: &Rc<Adblock>, f: *mut wk::WebKitUserContentFilter) {
-    if f.is_null() {
-        a.settled.set(a.settled.get() + 1);
-        return;
-    }
-    let filter = Rc::new(ContentFilter::from_raw_full(f));
-    let n = a.live_managers.borrow().len();
-    for m in a.live_managers.borrow().iter() {
-        if !m.0.is_null() {
-            wk::webkit_user_content_manager_add_filter(m.0, filter.as_ptr());
+    unsafe {
+        if f.is_null() {
+            a.settled.set(a.settled.get() + 1);
+            return;
         }
+        let filter = Rc::new(ContentFilter::from_raw_full(f));
+        let n = a.live_managers.borrow().len();
+        for m in a.live_managers.borrow().iter() {
+            if !m.0.is_null() {
+                wk::webkit_user_content_manager_add_filter(m.0, filter.as_ptr());
+            }
+        }
+        a.filters.borrow_mut().push(filter);
+        a.settled.set(a.settled.get() + 1);
+        eprintln!(
+            "[adblock] filter {}/{} ready (attached to {n} manager(s))",
+            a.filters.borrow().len(),
+            a.expected
+        );
     }
-    a.filters.borrow_mut().push(filter);
-    a.settled.set(a.settled.get() + 1);
-    eprintln!(
-        "[adblock] filter {}/{} ready (attached to {n} manager(s))",
-        a.filters.borrow().len(),
-        a.expected
-    );
 }
 
 thread_local! {
@@ -244,57 +258,61 @@ type ReadyFn =
     unsafe extern "C" fn(*mut gobject_ffi::GObject, *mut gio::ffi::GAsyncResult, GMainPtr);
 
 unsafe fn start_compile(a: &Rc<Adblock>, id: &str, json: &PathBuf, done: ReadyFn) {
-    if !json.exists() {
-        eprintln!(
-            "[adblock] rules JSON missing ({}), skipping filter '{id}'",
-            json.display()
+    unsafe {
+        if !json.exists() {
+            eprintln!(
+                "[adblock] rules JSON missing ({}), skipping filter '{id}'",
+                json.display()
+            );
+            a.settled.set(a.settled.get() + 1);
+            return;
+        }
+        let st = store_get();
+        if st.is_null() {
+            eprintln!("[adblock] filter store unavailable, skipping compile for '{id}'");
+            a.settled.set(a.settled.get() + 1);
+            return;
+        }
+        let gfile = gio::File::for_path(json);
+        let Ok(cid) = CString::new(id) else {
+            eprintln!("[adblock] filter id '{id}' contains NUL");
+            a.settled.set(a.settled.get() + 1);
+            return;
+        };
+        wk::webkit_user_content_filter_store_save_from_file(
+            st,
+            cid.as_ptr(),
+            gfile.to_glib_none().0,
+            std::ptr::null_mut(),
+            Some(done),
+            box_rc(a),
         );
-        a.settled.set(a.settled.get() + 1);
-        return;
+        eprintln!("[adblock] compiling '{id}' from {}", json.display());
     }
-    let st = store_get();
-    if st.is_null() {
-        eprintln!("[adblock] filter store unavailable, skipping compile for '{id}'");
-        a.settled.set(a.settled.get() + 1);
-        return;
-    }
-    let gfile = gio::File::for_path(json);
-    let Ok(cid) = CString::new(id) else {
-        eprintln!("[adblock] filter id '{id}' contains NUL");
-        a.settled.set(a.settled.get() + 1);
-        return;
-    };
-    wk::webkit_user_content_filter_store_save_from_file(
-        st,
-        cid.as_ptr(),
-        gfile.to_glib_none().0,
-        std::ptr::null_mut(),
-        Some(done),
-        box_rc(a),
-    );
-    eprintln!("[adblock] compiling '{id}' from {}", json.display());
 }
 
 pub(crate) unsafe fn start_load(a: &Rc<Adblock>, id: &str) {
-    let st = store_get();
-    if st.is_null() {
-        eprintln!("[adblock] filter store unavailable, skipping load for '{id}'");
-        a.settled.set(a.settled.get() + 1);
-        return;
+    unsafe {
+        let st = store_get();
+        if st.is_null() {
+            eprintln!("[adblock] filter store unavailable, skipping load for '{id}'");
+            a.settled.set(a.settled.get() + 1);
+            return;
+        }
+        let Ok(cid) = CString::new(id) else {
+            eprintln!("[adblock] filter id '{id}' contains NUL");
+            a.settled.set(a.settled.get() + 1);
+            return;
+        };
+        wk::webkit_user_content_filter_store_load(
+            st,
+            cid.as_ptr(),
+            std::ptr::null_mut(),
+            Some(on_load),
+            box_rc(a),
+        );
+        eprintln!("[adblock] loading compiled '{id}' cache");
     }
-    let Ok(cid) = CString::new(id) else {
-        eprintln!("[adblock] filter id '{id}' contains NUL");
-        a.settled.set(a.settled.get() + 1);
-        return;
-    };
-    wk::webkit_user_content_filter_store_load(
-        st,
-        cid.as_ptr(),
-        std::ptr::null_mut(),
-        Some(on_load),
-        box_rc(a),
-    );
-    eprintln!("[adblock] loading compiled '{id}' cache");
 }
 
 #[cfg(test)]

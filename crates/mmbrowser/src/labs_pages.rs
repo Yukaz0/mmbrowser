@@ -9,7 +9,7 @@ use gtk::{gdk, glib};
 
 use crate::app::{BrowserApp, KeyAction};
 use crate::labs_crash::{ms, report, wait};
-use crate::panel::{self, Page, PAGES};
+use crate::panel::{self, PAGES, Page};
 
 /// The GDK window that belongs to the entry itself (its text area).
 fn text_window(entry: &gtk::Entry) -> Option<gdk::Window> {

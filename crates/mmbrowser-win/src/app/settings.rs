@@ -2,20 +2,23 @@
 use windows::Win32::Foundation::POINT;
 use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, DestroyMenu, SetForegroundWindow, TrackPopupMenu, IDYES,
-    MB_ICONWARNING, MB_YESNO, MF_GRAYED, MF_SEPARATOR, MF_STRING, TPM_RETURNCMD, TPM_RIGHTALIGN,
+    AppendMenuW, CreatePopupMenu, DestroyMenu, IDYES, MB_ICONWARNING, MB_YESNO, MF_GRAYED,
+    MF_SEPARATOR, MF_STRING, SetForegroundWindow, TPM_RETURNCMD, TPM_RIGHTALIGN, TrackPopupMenu,
 };
 
 use super::*;
 
 /// Command, label, and whether it needs a web page. An empty command is a divider.
-const MENU: [(&str, &str, bool); 13] = [
+const MENU: [(&str, &str, bool); 16] = [
     ("newtab", "New Tab\tCtrl+T", false),
     ("", "", false),
     ("zoomin", "Zoom In\tCtrl++", true),
     ("zoomout", "Zoom Out\tCtrl+-", true),
     ("zoomreset", "Actual Size\tCtrl+0", true),
     ("print", "Print…\tCtrl+P", true),
+    ("", "", false),
+    ("bookmarks", "Bookmarks\tCtrl+Shift+O", false),
+    ("history", "History\tCtrl+H", false),
     ("downloads", "Downloads\tCtrl+J", true),
     ("", "", false),
     ("pin", "Pin or Unpin This Site", true),
@@ -105,18 +108,6 @@ impl App {
         }
     }
 
-    /// Opens Settings over the current page, or goes back to the page.
-    pub(super) fn toggle_settings(&mut self) {
-        if self.settings {
-            return self.activate(self.active);
-        }
-        self.settings = true;
-        if let Some(v) = self.active_view() {
-            let _ = v.set_visible(false);
-        }
-        self.show_home();
-    }
-
     pub(super) fn settings_js(&self) -> String {
         let engine = self.store.kv_get(search::KEY_ENGINE);
         let custom = self.store.kv_get(search::KEY_CUSTOM);
@@ -190,7 +181,9 @@ impl App {
                 let sure = unsafe {
                     MessageBoxW(
                         Some(HWND(self.window.hwnd() as _)),
-                        w!("Delete cookies, cached files and all other site data?\n\nYou will be signed out of websites. Your tabs and pinned sites stay."),
+                        w!(
+                            "Delete cookies, cached files and all other site data?\n\nYou will be signed out of websites. Your tabs, pinned sites, bookmarks and history stay."
+                        ),
                         w!("mmbrowser"),
                         MB_YESNO | MB_ICONWARNING,
                     )

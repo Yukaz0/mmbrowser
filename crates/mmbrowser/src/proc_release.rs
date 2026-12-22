@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use gtk::prelude::*;
 use webkit2gtk::{
-    glib, LoadEvent, WebView, WebViewExt, WebsiteDataManager, WebsiteDataManagerExtManual,
-    WebsiteDataTypes,
+    LoadEvent, WebView, WebViewExt, WebsiteDataManager, WebsiteDataManagerExtManual,
+    WebsiteDataTypes, glib,
 };
 
 use crate::store_zoom::host_of;

@@ -1,12 +1,12 @@
 // 10.7 Clear data on exit (Settings: cookies/site data, cache, history).
 // Runs in BrowserApp::run() right after gtk::main() returns and before WAL checkpoint.
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use gtk::prelude::*;
-use webkit2gtk::{glib, WebsiteDataManagerExtManual, WebsiteDataTypes as T};
+use webkit2gtk::{WebsiteDataManagerExtManual, WebsiteDataTypes as T, glib};
 
 use crate::app::BrowserApp;
 use crate::clear_data::{cache_types, manager, site_types};
@@ -85,22 +85,22 @@ pub(crate) fn run(app: &BrowserApp) {
         crate::clear_data::clear_favicon_db();
     }
     let types = cfg.web_types();
-    if !types.is_empty() {
-        if let Some(mgr) = manager() {
-            let done = Arc::new(AtomicBool::new(false));
-            let d = Arc::clone(&done);
-            mgr.clear(types, glib::TimeSpan(0), gio::Cancellable::NONE, move |r| {
-                if let Err(e) = r {
-                    eprintln!("[clear-on-exit] web clear failed: {e}");
-                }
-                d.store(true, Ordering::Release);
-            });
-            let ctx = glib::MainContext::default();
-            let deadline = Instant::now() + MAX_WAIT;
-            while !done.load(Ordering::Acquire) && Instant::now() < deadline {
-                if !ctx.iteration(false) {
-                    std::thread::sleep(Duration::from_millis(10));
-                }
+    if !types.is_empty()
+        && let Some(mgr) = manager()
+    {
+        let done = Arc::new(AtomicBool::new(false));
+        let d = Arc::clone(&done);
+        mgr.clear(types, glib::TimeSpan(0), gio::Cancellable::NONE, move |r| {
+            if let Err(e) = r {
+                eprintln!("[clear-on-exit] web clear failed: {e}");
+            }
+            d.store(true, Ordering::Release);
+        });
+        let ctx = glib::MainContext::default();
+        let deadline = Instant::now() + MAX_WAIT;
+        while !done.load(Ordering::Acquire) && Instant::now() < deadline {
+            if !ctx.iteration(false) {
+                std::thread::sleep(Duration::from_millis(10));
             }
         }
     }

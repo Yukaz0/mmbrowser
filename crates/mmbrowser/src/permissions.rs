@@ -1,15 +1,16 @@
 //! Site permissions (Phase 9.1): camera / microphone / screen / geolocation /
 //! notifications. One pending prompt at a time; every request handled here ends
 //! in exactly one `allow()` or `deny()`.
-use gtk::glib::translate::ToGlibPtr;
 use gtk::glib::Cast;
+use gtk::glib::translate::ToGlibPtr;
 use gtk::prelude::*;
 use std::cell::RefCell;
 use std::rc::Rc;
 use webkit2gtk::{
-    glib, DeviceInfoPermissionRequest, GeolocationPermissionRequest, LoadEvent, NotificationExt,
+    DeviceInfoPermissionRequest, GeolocationPermissionRequest, LoadEvent, NotificationExt,
     NotificationPermissionRequest, PermissionRequest, PermissionRequestExt,
     UserMediaPermissionRequest, UserMediaPermissionRequestExt, WebContextExt, WebView, WebViewExt,
+    glib,
 };
 
 use crate::app::BrowserApp;

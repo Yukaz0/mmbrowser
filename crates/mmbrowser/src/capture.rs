@@ -1,13 +1,13 @@
 use javascriptcore::ValueExt;
 use std::time::Duration;
-use webkit2gtk::{glib, WebViewExt};
+use webkit2gtk::{WebViewExt, glib};
 
 /// Race `fut` against a timeout timer; whichever wins. `None` on timeout.
 pub(crate) async fn with_timeout<F: std::future::Future + Unpin>(
     fut: F,
     dur: Duration,
 ) -> Option<F::Output> {
-    use futures_util::future::{select, Either};
+    use futures_util::future::{Either, select};
     let timer = glib::timeout_future(dur);
     match select(fut, timer).await {
         Either::Left((out, _)) => Some(out),
@@ -37,10 +37,10 @@ pub(crate) fn parse_scroll(s: &str) -> i64 {
 }
 
 pub(crate) fn parse_title(s: &str) -> String {
-    if let Some(rest) = s.split("\"t\":\"").nth(1) {
-        if let Some(end) = rest.find('"') {
-            return rest[..end].to_string();
-        }
+    if let Some(rest) = s.split("\"t\":\"").nth(1)
+        && let Some(end) = rest.find('"')
+    {
+        return rest[..end].to_string();
     }
     String::new()
 }

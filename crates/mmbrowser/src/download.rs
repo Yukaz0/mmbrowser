@@ -232,10 +232,8 @@ pub(crate) fn connect_downloads(app: &Rc<BrowserApp>) {
                     item.reserved.then(|| item.path.clone())
                 });
                 entry.set_placeholder_text(None);
-                if cancelled {
-                    if let Some(p) = path {
-                        let _ = std::fs::remove_file(p);
-                    }
+                if cancelled && let Some(p) = path {
+                    let _ = std::fs::remove_file(p);
                 }
             });
         }

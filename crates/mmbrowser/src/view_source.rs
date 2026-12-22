@@ -1,7 +1,7 @@
 // 9.13 view source (Ctrl+U): the current page's main resource, shown as an escaped <pre> in a
 // new tab. Escaping plus a script-src 'none' CSP keep the page's own scripts from running.
 use std::rc::Rc;
-use webkit2gtk::{glib, SettingsExt, WebResourceExt, WebView, WebViewExt};
+use webkit2gtk::{SettingsExt, WebResourceExt, WebView, WebViewExt, glib};
 
 use crate::app::BrowserApp;
 use crate::sanitize::escape_html;
@@ -29,10 +29,10 @@ overflow-wrap:anywhere\">{}</pre></body>",
 
 /// Raw bytes of the main resource; falls back to the live DOM if it is unavailable.
 async fn fetch(view: &WebView) -> Vec<u8> {
-    if let Some(res) = view.main_resource() {
-        if let Ok(b) = res.data_future().await {
-            return b;
-        }
+    if let Some(res) = view.main_resource()
+        && let Ok(b) = res.data_future().await
+    {
+        return b;
     }
     use javascriptcore::ValueExt;
     match view

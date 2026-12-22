@@ -191,13 +191,13 @@ pub(crate) fn close_store_tab(app: &crate::app::BrowserApp, id: i64) {
         Ok(Some(snap_str)) => {
             let snap_path = std::path::PathBuf::from(&snap_str);
             if crate::snapshot::is_safe_snapshot_path(&app.snap_dir, id, &snap_path) {
-                if let Err(e) = std::fs::remove_file(&snap_path) {
-                    if e.kind() != std::io::ErrorKind::NotFound {
-                        eprintln!(
-                            "[close] failed to unlink snapshot {}: {e}",
-                            snap_path.display()
-                        );
-                    }
+                if let Err(e) = std::fs::remove_file(&snap_path)
+                    && e.kind() != std::io::ErrorKind::NotFound
+                {
+                    eprintln!(
+                        "[close] failed to unlink snapshot {}: {e}",
+                        snap_path.display()
+                    );
                 }
             } else {
                 eprintln!("[close] rejecting unsafe snapshot path '{snap_str}' for tab {id}");

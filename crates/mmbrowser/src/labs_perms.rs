@@ -4,7 +4,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gtk::prelude::*;
-use webkit2gtk::{glib, WebView, WebViewExt};
+use webkit2gtk::{WebView, WebViewExt, glib};
 
 use crate::app::BrowserApp;
 
@@ -30,10 +30,10 @@ async fn logged(v: &WebView, entry: &str) -> bool {
     use javascriptcore::ValueExt;
     for _ in 0..80 {
         let code = format!("window.__log.includes('{entry}')");
-        if let Ok(r) = v.evaluate_javascript_future(&code, None, None).await {
-            if r.to_boolean() {
-                return true;
-            }
+        if let Ok(r) = v.evaluate_javascript_future(&code, None, None).await
+            && r.to_boolean()
+        {
+            return true;
         }
         ms(100).await;
     }

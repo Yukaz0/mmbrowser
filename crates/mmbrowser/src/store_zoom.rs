@@ -1,5 +1,5 @@
 // 9.12 per-site zoom: one row per host (no scheme or port, so 127.0.0.1 and localhost differ).
-use rusqlite::{params, OptionalExtension};
+use rusqlite::{OptionalExtension, params};
 
 use crate::store::{Store, StoreError};
 

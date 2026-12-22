@@ -10,7 +10,7 @@ use webkit2gtk::glib::{self, object::ObjectType};
 use webkit2gtk::{WebView, WebViewExt};
 
 use crate::app::BrowserApp;
-use crate::sanitize::{escape_html, HOME_BASE_URI};
+use crate::sanitize::{HOME_BASE_URI, escape_html};
 
 /// Largest `<article>`/`<main>`, else the parent holding the most `<p>` text; fewer than 200
 /// characters counts as "no article". Title: the article's first h1, then og:title, then

@@ -82,12 +82,11 @@ pub(crate) fn toggle_site(app: &BrowserApp) -> Option<(String, bool)> {
         .filter_map(|t| t.view.clone())
         .collect();
     for v in views {
-        if v.is_ephemeral() == is_eph {
-            if let Some(u) = v.uri() {
-                if host_of(u.as_str()).as_deref() == Some(host.as_str()) {
-                    crate::privacy::security_level::apply_to_view(app, &v, Some(u.as_str()));
-                }
-            }
+        if v.is_ephemeral() == is_eph
+            && let Some(u) = v.uri()
+            && host_of(u.as_str()).as_deref() == Some(host.as_str())
+        {
+            crate::privacy::security_level::apply_to_view(app, &v, Some(u.as_str()));
         }
     }
     active.reload();
@@ -98,15 +97,15 @@ pub(crate) fn toggle_site(app: &BrowserApp) -> Option<(String, bool)> {
 pub(crate) fn wire(app: &Rc<BrowserApp>, view: &WebView) {
     let me = Rc::clone(app);
     view.connect_load_changed(move |v, ev| {
-        if matches!(ev, LoadEvent::Started | LoadEvent::Redirected) {
-            if let Some(u) = v.uri() {
-                let was_js = WebViewExt::settings(v).is_some_and(|s| s.enables_javascript());
-                apply_for_url(&me, v, u.as_str());
-                let now_js = WebViewExt::settings(v).is_some_and(|s| s.enables_javascript());
-                if was_js && !now_js && host_of(u.as_str()).is_some() {
-                    v.stop_loading();
-                    v.load_uri(u.as_str());
-                }
+        if matches!(ev, LoadEvent::Started | LoadEvent::Redirected)
+            && let Some(u) = v.uri()
+        {
+            let was_js = WebViewExt::settings(v).is_some_and(|s| s.enables_javascript());
+            apply_for_url(&me, v, u.as_str());
+            let now_js = WebViewExt::settings(v).is_some_and(|s| s.enables_javascript());
+            if was_js && !now_js && host_of(u.as_str()).is_some() {
+                v.stop_loading();
+                v.load_uri(u.as_str());
             }
         }
     });

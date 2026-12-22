@@ -12,11 +12,7 @@ fn sleep(secs: u64) -> impl std::future::Future<Output = ()> {
 }
 
 fn pass_str(ok: bool) -> &'static str {
-    if ok {
-        "PASS"
-    } else {
-        "FAIL"
-    }
+    if ok { "PASS" } else { "FAIL" }
 }
 
 pub fn run_if_requested(app: &Rc<BrowserApp>, adblock: &Rc<Adblock>) -> bool {
@@ -103,7 +99,7 @@ fn run_lab_urlbar(app: &Rc<BrowserApp>) {
 }
 
 fn run_lab_keys(app: &Rc<BrowserApp>) {
-    use gtk::gdk::keys::constants::{l, t, w, Escape, Tab, _3};
+    use gtk::gdk::keys::constants::{_3, Escape, Tab, l, t, w};
     let app2 = Rc::clone(app);
     glib::MainContext::default().spawn_local(async move {
         sleep(2).await;

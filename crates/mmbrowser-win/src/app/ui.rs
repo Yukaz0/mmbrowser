@@ -1,4 +1,5 @@
 // What the window reacts to and what it shows: events, commands, layout and the shell page.
+use super::library::Page;
 use super::*;
 
 impl App {
@@ -20,11 +21,15 @@ impl App {
                 }
                 t.url.clone_from(&url);
                 let _ = self.store.set_url(id, &url);
+                self.record_visit(id);
             }
-            Ev::Title(id, title) => match self.tab(id) {
-                Some(t) if !title.is_empty() => t.title = title,
-                _ => return,
-            },
+            Ev::Title(id, title) => {
+                match self.tab(id) {
+                    Some(t) if !title.is_empty() => t.title = title,
+                    _ => return,
+                }
+                self.record_title(id);
+            }
             Ev::Loading(id, on) => {
                 let Some(t) = self.tab(id) else { return };
                 t.loading = on;
@@ -45,7 +50,9 @@ impl App {
             }
             Ev::EngineGone => {
                 self.save();
-                fail("The WebView2 web engine stopped working. Your tabs are saved; start mmbrowser again to go on.");
+                fail(
+                    "The WebView2 web engine stopped working. Your tabs are saved; start mmbrowser again to go on.",
+                );
             }
             Ev::Scrolled(id, y) => match self.tab(id) {
                 // The user may have come back to the tab in the meantime.
@@ -76,8 +83,8 @@ impl App {
             "newtab" => self.new_tab(HOME, true),
             "tab" => self.activate(id),
             "close" => self.close(id),
-            // On the Settings page these two leave it; the tab behind it is not touched.
-            "back" | "closeactive" if self.settings => self.toggle_settings(),
+            // On a shell page these two leave it; the tab behind it is not touched.
+            "back" | "closeactive" if self.page.is_some() => self.activate(self.active),
             "closeactive" => self.close(self.active),
             "next" => self.step(1),
             "prev" => self.step(self.tabs.len() - 1),
@@ -95,7 +102,18 @@ impl App {
             "pin" => self.toggle_pin(),
             "askmenu" => self.js("menu()"),
             "menu" => self.menu(arg),
-            "settings" => self.toggle_settings(),
+            "settings" => self.toggle_page(Page::Settings),
+            "bookmarks" => self.toggle_page(Page::Bookmarks),
+            "history" => self.toggle_page(Page::History),
+            "bookmark" => self.toggle_bookmark(),
+            "unbookmark" => self.remove_bookmark(arg),
+            "find" => self.find(arg),
+            "folder" => self.move_bookmark(arg),
+            "forget" => self.forget(arg),
+            "import" => self.import(arg),
+            "hints" => self.hints(arg),
+            "room" => self.make_room(arg),
+            "clearhistory" => self.clear_history(),
             "set" => self.set(arg),
             "zoomin" | "zoomout" | "zoomreset" => self.zoom(cmd),
             "drag" => drop(self.window.drag_window()),
@@ -134,7 +152,13 @@ impl App {
     pub(super) fn layout(&self) {
         let _ = self.shell.set_bounds(bounds(&self.window, 0.0, 0.0));
         if let Some(v) = self.active_view() {
-            let _ = v.set_bounds(self.page_bounds());
+            let mut at = self.page_bounds();
+            if !self.fullscreen && self.room > 0.0 {
+                // Moved, not resized: the page keeps its layout.
+                let x = if self.sidebar { SIDEBAR_W } else { 0.0 };
+                at.position = LogicalPosition::new(x, TOOLBAR_H + self.room).into();
+            }
+            let _ = v.set_bounds(at);
         }
     }
 
@@ -164,12 +188,10 @@ impl App {
         if !self.ready {
             return;
         }
-        if self.settings {
-            let _ = self.shell.focus();
-            self.js("home(null)");
-            return self.js(&self.settings_js());
+        self.js("settings(null);library(null)");
+        if let Some(page) = self.page {
+            return self.show_page(page);
         }
-        self.js("settings(null)");
         if !self
             .pos(self.active)
             .is_some_and(|i| self.tabs[i].is_home())
@@ -184,15 +206,11 @@ impl App {
         let mut sleeping = self.store.all().unwrap_or_default();
         sleeping.retain(|r| asleep(r.id));
         let pins = self.store.pinned_list().unwrap_or_default();
-        let shown = if self.sidebar {
-            SIDEBAR_PINS.min(pins.len())
-        } else {
-            0
-        };
+        let in_sidebar = if self.sidebar { SIDEBAR_PINS } else { 0 };
         let (engine_name, engine_template) = self.engine();
         let t = unsafe { GetLocalTime() };
         let html = homepage::render(&homepage::Home {
-            pinned: &pins[shown..],
+            pinned: &pins[in_sidebar.min(pins.len())..],
             sleeping: &sleeping,
             awake: self.tabs.len() - sleeping.len(),
             ram_mb: view::memory_mb(&self.shell),
@@ -239,6 +257,7 @@ impl App {
             sidebar: self.sidebar,
             maximized: self.maximized,
             pinned: pins.iter().any(|p| p.url == t.url),
+            saved: self.store.bookmark_exists(&t.url),
         }));
         self.window.set_title(&format!("{} - mmbrowser", t.title));
     }

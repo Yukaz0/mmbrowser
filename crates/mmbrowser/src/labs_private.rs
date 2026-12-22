@@ -3,7 +3,7 @@
 // when the last private tab closes.
 use std::rc::Rc;
 
-use webkit2gtk::{glib, SettingsExt, WebContextExt, WebView, WebViewExt, WebsiteDataManagerExt};
+use webkit2gtk::{SettingsExt, WebContextExt, WebView, WebViewExt, WebsiteDataManagerExt, glib};
 
 use crate::app::BrowserApp;
 use crate::labs_crash::{js, ms, report, spawn_fixture, wait};

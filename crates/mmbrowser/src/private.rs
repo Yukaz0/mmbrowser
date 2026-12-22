@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicI64, Ordering};
 
 use webkit2gtk::{
-    glib, WebContext, WebContextExt, WebView, WebsiteDataManagerExtManual, WebsiteDataTypes,
+    WebContext, WebContextExt, WebView, WebsiteDataManagerExtManual, WebsiteDataTypes, glib,
 };
 
 use crate::app::BrowserApp;

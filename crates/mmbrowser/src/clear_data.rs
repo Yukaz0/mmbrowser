@@ -8,8 +8,8 @@ use std::time::Duration;
 use gtk::prelude::*;
 use std::rc::Rc;
 use webkit2gtk::{
-    glib, WebContextExt, WebsiteData, WebsiteDataManager, WebsiteDataManagerExt,
-    WebsiteDataManagerExtManual, WebsiteDataTypes as T,
+    WebContextExt, WebsiteData, WebsiteDataManager, WebsiteDataManagerExt,
+    WebsiteDataManagerExtManual, WebsiteDataTypes as T, glib,
 };
 
 use crate::app::BrowserApp;

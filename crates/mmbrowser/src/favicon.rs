@@ -1,6 +1,6 @@
 use gtk::cairo;
 use gtk::prelude::*;
-use webkit2gtk::{glib, FaviconDatabaseExt, WebContextExt, WebView, WebViewExt};
+use webkit2gtk::{FaviconDatabaseExt, WebContextExt, WebView, WebViewExt, glib};
 
 const ICON_PX: i32 = 16;
 

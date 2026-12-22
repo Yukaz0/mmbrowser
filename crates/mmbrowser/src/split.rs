@@ -48,11 +48,7 @@ impl SplitView {
 
 /// Tab that toolbar actions (URL bar, Ctrl+W, reload, zoom, pin) apply to.
 pub(crate) fn pick_target(focused: Option<i64>, split: Option<i64>, active: bool) -> Option<i64> {
-    if active {
-        split.or(focused)
-    } else {
-        focused
-    }
+    if active { split.or(focused) } else { focused }
 }
 
 pub(crate) fn target(app: &BrowserApp) -> Option<i64> {

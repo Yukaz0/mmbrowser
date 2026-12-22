@@ -1,6 +1,6 @@
 use gtk::prelude::*;
 use std::rc::Rc;
-use webkit2gtk::{glib, LoadEvent, WebViewExt};
+use webkit2gtk::{LoadEvent, WebViewExt, glib};
 
 use crate::app::BrowserApp;
 use crate::sanitize::{attach_error_handlers, normalize_url_input};

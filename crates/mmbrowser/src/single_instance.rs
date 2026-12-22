@@ -31,7 +31,7 @@ struct Ucred {
     gid: u32,
 }
 
-extern "C" {
+unsafe extern "C" {
     fn getuid() -> u32;
     fn umask(mask: u32) -> u32;
     #[cfg(target_os = "linux")]
@@ -238,16 +238,18 @@ pub fn listen(app: &Rc<BrowserApp>) -> bool {
     let _ = listener.set_nonblocking(true);
     let app = Rc::clone(app);
     let fd = listener.as_raw_fd();
-    let src_id = glib::source::unix_fd_add_local(fd, glib::IOCondition::IN, move |_, _| loop {
-        match listener.accept() {
-            Ok((s, _)) => handle(&app, s),
-            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                return glib::ControlFlow::Continue;
-            }
-            Err(e) => {
-                eprintln!("[single] accept error (stopping listener): {e}");
-                LISTENER_SRC.with(|c| c.set(None));
-                return glib::ControlFlow::Break;
+    let src_id = glib::source::unix_fd_add_local(fd, glib::IOCondition::IN, move |_, _| {
+        loop {
+            match listener.accept() {
+                Ok((s, _)) => handle(&app, s),
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    return glib::ControlFlow::Continue;
+                }
+                Err(e) => {
+                    eprintln!("[single] accept error (stopping listener): {e}");
+                    LISTENER_SRC.with(|c| c.set(None));
+                    return glib::ControlFlow::Break;
+                }
             }
         }
     });
@@ -260,10 +262,10 @@ pub fn cleanup() {
     if let Some(id) = LISTENER_SRC.with(|c| c.take()) {
         id.remove();
     }
-    if OWNS_SOCKET.with(|c| c.replace(false)) {
-        if let Some(path) = sock_path() {
-            let _ = std::fs::remove_file(path);
-        }
+    if OWNS_SOCKET.with(|c| c.replace(false))
+        && let Some(path) = sock_path()
+    {
+        let _ = std::fs::remove_file(path);
     }
 }
 

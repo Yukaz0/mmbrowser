@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use webkit2gtk::{WebContextExt, WebProcessTerminationReason as Reason, WebView, WebViewExt};
 
 use crate::sanitize::{
-    error_page_html, escape_html, is_internal_page_uri, load_base_uri, INTERSTITIAL_BASE_URI,
+    INTERSTITIAL_BASE_URI, error_page_html, escape_html, is_internal_page_uri, load_base_uri,
 };
 
 /// A second crash inside this window after an auto-reload stops the retries.

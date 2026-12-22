@@ -4,8 +4,8 @@
 // The running browser is not disturbed; the new version is used from the next start.
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 pub(crate) const KEY: &str = "auto_update";
@@ -218,7 +218,7 @@ fn tool(name: &str) -> Command {
 
 #[cfg(windows)]
 fn sha256(bytes: &[u8]) -> Option<String> {
-    use windows::Win32::Security::Cryptography::{BCryptHash, BCRYPT_SHA256_ALG_HANDLE};
+    use windows::Win32::Security::Cryptography::{BCRYPT_SHA256_ALG_HANDLE, BCryptHash};
     let mut out = [0u8; 32];
     unsafe { BCryptHash(BCRYPT_SHA256_ALG_HANDLE, None, bytes, &mut out) }
         .ok()

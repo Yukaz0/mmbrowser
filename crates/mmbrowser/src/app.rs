@@ -6,12 +6,12 @@ use std::time::Duration;
 
 use gtk::prelude::*;
 use javascriptcore::ValueExt;
-use webkit2gtk::{glib, WebViewExt};
+use webkit2gtk::{WebViewExt, glib};
 
 use crate::capture::with_timeout;
+pub(crate) use crate::keymap::KeyAction;
 #[cfg(feature = "labs")]
 pub(crate) use crate::keymap::map_key;
-pub(crate) use crate::keymap::KeyAction;
 use crate::scheduler;
 use crate::store::{Store, StoreError};
 use crate::tabs::Tab;

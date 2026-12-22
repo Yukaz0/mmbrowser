@@ -24,10 +24,10 @@ impl App {
         if url == HOME {
             t.view = None;
             (t.loading, t.audio) = (false, false);
-        } else if let Some(v) = &t.view {
-            if let Err(e) = v.load_url(url) {
-                eprintln!("[load] {url}: {e}");
-            }
+        } else if let Some(v) = &t.view
+            && let Err(e) = v.load_url(url)
+        {
+            eprintln!("[load] {url}: {e}");
         }
         self.activate(id);
     }
@@ -45,6 +45,7 @@ impl App {
                 url.to_string()
             },
             url: url.to_string(),
+            visited: String::new(),
             view: None,
             loading: false,
             audio: false,
@@ -67,7 +68,8 @@ impl App {
         if self.fullscreen {
             self.set_fullscreen(false);
         }
-        self.settings = false;
+        self.page = None;
+        self.room = 0.0;
         let old = std::mem::replace(&mut self.active, id);
         for touched in [old, id] {
             let _ = self.store.touch_focus(touched, now_ms());
@@ -75,11 +77,11 @@ impl App {
                 t.focus_ms = now_ms();
             }
         }
-        if old != id {
-            if let Some(v) = self.tab(old).and_then(|t| t.view.as_ref()) {
-                let _ = v.set_visible(false);
-                let _ = v.set_memory_usage_level(MemoryUsageLevel::Low);
-            }
+        if old != id
+            && let Some(v) = self.tab(old).and_then(|t| t.view.as_ref())
+        {
+            let _ = v.set_visible(false);
+            let _ = v.set_memory_usage_level(MemoryUsageLevel::Low);
         }
         self.wake(id);
         self.layout();

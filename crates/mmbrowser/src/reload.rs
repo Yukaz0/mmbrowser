@@ -6,7 +6,7 @@
 // adblock acceptance lab working on lazily seeded tabs).
 use std::rc::Rc;
 
-use webkit2gtk::{glib, WebViewExt};
+use webkit2gtk::{WebViewExt, glib};
 
 use crate::app::BrowserApp;
 use crate::scheduler::TabState;

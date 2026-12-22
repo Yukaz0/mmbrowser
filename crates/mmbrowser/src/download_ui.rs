@@ -6,7 +6,7 @@ use gtk::{gio, glib};
 use webkit2gtk::{DownloadExt, URIRequestExt, WebContextExt};
 
 use crate::app::BrowserApp;
-use crate::download::{retry_download, DownloadItem};
+use crate::download::{DownloadItem, retry_download};
 
 type Shown = (Vec<u8>, Vec<(usize, gtk::Label)>);
 

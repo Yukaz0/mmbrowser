@@ -11,8 +11,8 @@ use std::rc::Rc;
 use std::sync::atomic::Ordering;
 
 use webkit2gtk::{
-    glib, CookieManagerExt, SettingsExt, TLSErrorsPolicy, WebContextExt, WebView, WebViewExt,
-    WebsiteDataManagerExt,
+    CookieManagerExt, SettingsExt, TLSErrorsPolicy, WebContextExt, WebView, WebViewExt,
+    WebsiteDataManagerExt, glib,
 };
 
 use crate::app::BrowserApp;

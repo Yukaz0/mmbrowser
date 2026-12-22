@@ -1,5 +1,5 @@
-use gtk::gdk::keys::constants as kc;
 use gtk::gdk::ModifierType as MT;
+use gtk::gdk::keys::constants as kc;
 
 /// Phase 4.1 (extended 4.5): an action produced by the keymap. The toplevel
 /// key-press handler and the --lab-keys driver both execute these via
@@ -180,9 +180,9 @@ pub(crate) fn map_key(keyval: u32, state: u32) -> Option<KeyAction> {
 
 #[cfg(test)]
 mod keymap_tests {
-    use super::{map_key, KeyAction};
-    use gtk::gdk::keys::constants as kc;
+    use super::{KeyAction, map_key};
     use gtk::gdk::ModifierType as MT;
+    use gtk::gdk::keys::constants as kc;
 
     fn ctrl() -> u32 {
         MT::CONTROL_MASK.bits()
