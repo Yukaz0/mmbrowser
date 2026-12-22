@@ -6,3 +6,5 @@ target/
 __pycache__/
 *.pyc
 dist/
+# Private notes.
+docs/CONSIDER.md
