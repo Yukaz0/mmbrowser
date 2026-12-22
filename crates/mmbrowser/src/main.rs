@@ -117,6 +117,7 @@ pub mod tab_search;
 pub mod tabs;
 pub mod task_manager;
 pub mod ui;
+mod update;
 pub mod url_emphasis;
 pub mod urlbar;
 pub mod view_source;
@@ -152,7 +153,7 @@ pub(crate) mod util {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|a| a == "--version" || a == "-V") {
-        println!("mmbrowser 0.1.0");
+        println!("mmbrowser {}", env!("CARGO_PKG_VERSION"));
         return;
     }
     if args.iter().any(|a| a == "--help" || a == "-h") {
@@ -274,6 +275,9 @@ fn main() {
     glib::MainContext::default().spawn_local(async {
         cache_cap::prune_at_startup().await;
     });
+    // 10.33: once a day, for a copy install.sh put in place.
+    let auto = app.store.borrow().kv_get(update::KEY);
+    update::start(update::enabled(auto.as_deref()));
     app.run();
     if owns_socket {
         single_instance::cleanup();

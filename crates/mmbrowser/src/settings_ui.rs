@@ -118,6 +118,27 @@ pub(crate) fn build(app: &Rc<BrowserApp>, area: &gtk::Box) {
     crate::privacy::ui::attach(app, area);
     crate::clear_data::attach(app, area);
     crate::clear_on_exit::attach(app, area);
+
+    heading(area, "Updates");
+    let auto = app.store.borrow().kv_get(crate::update::KEY);
+    let a = Rc::clone(app);
+    check(
+        area,
+        "Update automatically (checks GitHub once a day)",
+        crate::update::enabled(auto.as_deref()),
+        move |on| {
+            crate::update::set(on);
+            let v = if on { "1" } else { "0" };
+            if let Err(e) = a.store.borrow_mut().kv_set(crate::update::KEY, v) {
+                eprintln!("[update] cannot save the setting: {e}");
+            }
+        },
+    );
+    let version = match crate::update::waiting() {
+        Some(v) => format!("{v} is installed. Restart mmbrowser to use it."),
+        None => env!("CARGO_PKG_VERSION").to_string(),
+    };
+    row(area, "Version", &gtk::Label::new(Some(&version)));
 }
 
 fn check(area: &gtk::Box, label: &str, on: bool, set: impl Fn(bool) + 'static) {

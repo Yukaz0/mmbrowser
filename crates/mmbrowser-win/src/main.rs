@@ -36,7 +36,10 @@ mod store_pinned;
 mod store_workspace;
 #[path = "../../mmbrowser/src/store_zoom.rs"]
 mod store_zoom;
+#[path = "../../mmbrowser/src/update.rs"]
+mod update;
 
+mod adblock;
 mod app;
 mod procstat;
 mod shell;

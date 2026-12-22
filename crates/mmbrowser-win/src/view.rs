@@ -1,19 +1,24 @@
 // WebView2 pieces: the shell view, tab views and what they report.
 //
 // Handlers only post an event. WebView2 forbids creating or closing a view inside its callbacks.
+use std::rc::Rc;
+
 use tao::{event_loop::EventLoopProxy, window::Window};
 use webview2_com::{
-    AcceleratorKeyPressedEventHandler, ContainsFullScreenElementChangedEventHandler,
+    take_pwstr, AcceleratorKeyPressedEventHandler, ContainsFullScreenElementChangedEventHandler,
     IsDocumentPlayingAudioChangedEventHandler,
     Microsoft::Web::WebView2::Win32::{
-        ICoreWebView2Environment8, ICoreWebView2_8, COREWEBVIEW2_KEY_EVENT_KIND,
-        COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN, COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN,
-        COREWEBVIEW2_PROCESS_FAILED_KIND, COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
+        ICoreWebView2, ICoreWebView2Environment8, ICoreWebView2_8, ICoreWebView2_9,
+        COREWEBVIEW2_KEY_EVENT_KIND, COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN,
+        COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN, COREWEBVIEW2_PROCESS_FAILED_KIND,
+        COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
         COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT,
     },
-    ProcessFailedEventHandler, SourceChangedEventHandler,
+    NavigationStartingEventHandler, ProcessFailedEventHandler, SourceChangedEventHandler,
+    WebResourceRequestedEventHandler,
 };
-use windows::core::{Interface, BOOL};
+use windows::core::{w, Interface, BOOL, PWSTR};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_MENU, VK_SHIFT};
 use windows::Win32::UI::WindowsAndMessaging::{
     GetWindowLongPtrW, SetWindowLongPtrW, GWL_STYLE, WS_CLIPSIBLINGS,
@@ -22,6 +27,8 @@ use wry::{
     NewWindowResponse, PageLoadEvent, Rect, WebContext, WebView, WebViewBuilder,
     WebViewBuilderExtWindows, WebViewExtWindows,
 };
+
+use crate::adblock::Blocklist;
 
 pub enum Ev {
     /// `command\nargument` from the shell page or a shortcut. Never from a web page.
@@ -43,10 +50,11 @@ pub type Proxy = EventLoopProxy<Ev>;
 ///
 /// wry's own arguments turn SmartScreen off and let pages start sound by themselves. Setting the
 /// arguments here keeps SmartScreen on and WebView2's normal autoplay rule.
+/// BackForwardCache off: it keeps the page you left in memory, with its process (D13).
 fn builder(ctx: &mut WebContext, bounds: Rect) -> WebViewBuilder<'_> {
     WebViewBuilder::new_with_web_context(ctx)
         .with_bounds(bounds)
-        .with_additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI")
+        .with_additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI,BackForwardCache")
 }
 
 /// The only view with an IPC handler, so it must never show anything but its own page.
@@ -94,6 +102,7 @@ pub fn tab(
     proxy: &Proxy,
     id: i64,
     url: &str,
+    ads: &Rc<Blocklist>,
 ) -> wry::Result<WebView> {
     let (popup, title, load) = (proxy.clone(), proxy.clone(), proxy.clone());
     let v = builder(ctx, bounds)
@@ -112,9 +121,10 @@ pub fn tab(
         .with_on_page_load_handler(move |e, _| {
             let _ = load.send_event(Ev::Loading(id, matches!(e, PageLoadEvent::Started)));
         })
-        .with_url(url)
+        // The address is loaded once the ad blocker is attached.
         .build_as_child(w)?;
     finish(&v, proxy)?;
+    block_ads(&v, ads)?;
 
     let wv = v.webview();
     let mut token = 0;
@@ -150,7 +160,49 @@ pub fn tab(
         wv.cast::<ICoreWebView2_8>()?
             .add_IsDocumentPlayingAudioChanged(&audio, &mut token)?;
     }
+    v.load_url(url)?;
     Ok(v)
+}
+
+/// Refuses scripts and frames from ad hosts, so the frames never get a process.
+fn block_ads(v: &WebView, ads: &Rc<Blocklist>) -> wry::Result<()> {
+    let page = |wv: Option<ICoreWebView2>| -> windows::core::Result<String> {
+        let mut s = PWSTR::null();
+        if let Some(wv) = wv {
+            unsafe { wv.Source(&mut s) }?;
+        }
+        Ok(take_pwstr(s))
+    };
+    let list = Rc::clone(ads);
+    let frames = NavigationStartingEventHandler::create(Box::new(move |wv, args| {
+        let Some(args) = args else { return Ok(()) };
+        let mut uri = PWSTR::null();
+        unsafe { args.Uri(&mut uri) }?;
+        if list.blocks(&take_pwstr(uri), &page(wv)?) {
+            unsafe { args.SetCancel(true) }?;
+        }
+        Ok(())
+    }));
+    let list = Rc::clone(ads);
+    let env = v.environment();
+    let scripts = WebResourceRequestedEventHandler::create(Box::new(move |wv, args| {
+        let Some(args) = args else { return Ok(()) };
+        let mut uri = PWSTR::null();
+        unsafe { args.Request()?.Uri(&mut uri) }?;
+        if list.blocks(&take_pwstr(uri), &page(wv)?) {
+            let no = unsafe { env.CreateWebResourceResponse(None, 403, w!("Blocked"), w!("")) }?;
+            unsafe { args.SetResponse(&no) }?;
+        }
+        Ok(())
+    }));
+    let wv = v.webview();
+    let mut token = 0;
+    unsafe {
+        wv.add_FrameNavigationStarting(&frames, &mut token)?;
+        wv.AddWebResourceRequestedFilter(w!("*"), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT)?;
+        wv.add_WebResourceRequested(&scripts, &mut token)?;
+    }
+    Ok(())
 }
 
 /// Shared by both kinds: our shortcuts, and not painting over the view stacked on top.
@@ -187,6 +239,16 @@ fn finish(v: &WebView, proxy: &Proxy) -> wry::Result<()> {
         SetWindowLongPtrW(v.hwnd(), GWL_STYLE, style | WS_CLIPSIBLINGS.0 as isize);
     }
     Ok(())
+}
+
+/// WebView2's own download list, over the page.
+pub fn show_downloads(v: &WebView) -> wry::Result<()> {
+    unsafe {
+        v.webview()
+            .cast::<ICoreWebView2_9>()?
+            .OpenDefaultDownloadDialog()
+    }
+    .map_err(Into::into)
 }
 
 /// Memory of this program and every WebView2 process it started, in MB.

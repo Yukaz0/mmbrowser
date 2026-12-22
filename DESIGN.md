@@ -26,6 +26,7 @@ prefixed `mmb_`). A colour changes in both. The Windows toolbar and sidebar are
 `crates/mmbrowser-win/assets/shell.html`.
 
 ## Rules
+- Windows only: the toolbar is the title bar; the window buttons sit at its right end, 46px wide each.
 - The frame is one step lighter than the page. That step separates them; there is no divider line.
 - Only surfaces that float (menus, find bar) have both an edge and a shadow.
 - A settings row is a label on the left and its control on the right (`panel::row`).

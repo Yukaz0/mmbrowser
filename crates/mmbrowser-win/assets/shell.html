@@ -6,12 +6,21 @@
 /* The frame is one step lighter than the page it holds, so there is no divider (DESIGN.md).
  * 248px and 52px are SIDEBAR_W and TOOLBAR_H in shell.rs. */
 * { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
 html, body { height: 100%; overflow: clip; }
 body { display: grid; grid: 52px minmax(0, 1fr) / 248px minmax(0, 1fr); background: var(--color-paper-2); color: var(--color-ink); font: var(--text-sm)/1.4 var(--font-body); user-select: none; }
 body.narrow { grid-template-columns: 0 minmax(0, 1fr); }
 body.narrow aside { visibility: hidden; }
 header { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-2xs); padding: 0 var(--space-xs); }
-header form { flex: 1; margin: 0 var(--space-xs); }
+/* The header is also the title bar: the gaps beside the address field move the window. */
+header { padding-right: 0; }
+header form { flex: 0 1 880px; min-width: 0; margin: 0 auto; padding: 0 var(--space-lg); }
+header .win { width: 46px; height: 100%; padding: 0; border-radius: 0; display: grid; place-items: center; }
+header .win svg { width: 12px; height: 12px; stroke-width: 1.5; }
+#pin { margin-left: 0; }
+#menu { margin-right: var(--space-xs); }
+#edge { position: fixed; inset: 0 0 auto; height: 5px; cursor: ns-resize; }
+.max #edge { display: none; }
 button, input { font: inherit; color: inherit; border: 0; border-radius: var(--radius); background: none; }
 :focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
@@ -41,6 +50,18 @@ li:hover .shut, li.on .shut, .shut:focus-visible { opacity: 1; }
 .shut:hover { background: var(--color-rule) !important; }
 #new { display: flex; align-items: center; gap: var(--space-xs); width: 100%; padding: var(--space-xs); color: var(--color-muted); }
 #new:hover { color: var(--color-ink); }
+#settings { height: 100%; overflow: hidden auto; padding: var(--space-xl) var(--space-lg); background: var(--color-paper); font-size: var(--text-md); scrollbar-width: thin; scrollbar-color: var(--color-rule) transparent; }
+#settings > * { max-width: 640px; margin-inline: auto; }
+#settings h1 { font-size: var(--text-lg); outline: 0; }
+#settings h2 { margin-top: var(--space-xl); padding-bottom: var(--space-xs); border-bottom: 1px solid var(--color-rule); font-size: var(--text-md); }
+#settings label, #settings .row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); min-height: 48px; }
+#settings p { color: var(--color-muted); font-size: var(--text-sm); }
+#settings select, #settings input:not([type=checkbox]), #settings .row button { height: 34px; padding: 0 var(--space-sm); background: var(--color-paper-2); border: 1px solid var(--color-edge); border-radius: var(--radius); color: var(--color-ink); font: inherit; }
+#settings .row button:hover { background: var(--color-paper-3); }
+#custom { flex: 0 1 340px; min-width: 0; user-select: text; }
+#live { width: 72px; }
+#settings input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--color-accent); }
+#note:not(:empty) { margin-top: var(--space-md); color: var(--color-ink); font-weight: 600; }
 #home { width: 100%; height: 100%; border: 0; background: var(--color-paper); }
 </style>
 <body>
@@ -51,13 +72,35 @@ li:hover .shut, li.on .shut, .shut:focus-visible { opacity: 1; }
 <button id=reload><svg aria-hidden=true viewBox="0 0 16 16"><g id=go-again><path d="M13 8.5A5 5 0 1 1 8 3.5"/><path class=solid d="M8 0v7l4.5-3.5z"/></g><path id=halt d="M4 4l8 8M12 4l-8 8"/></svg></button>
 <form id=bar><input id=url placeholder="Search or type a URL (Ctrl+L)" aria-label="Search or type a URL" autocomplete=off spellcheck=false></form>
 <button id=pin><svg aria-hidden=true viewBox="0 0 16 16"><path class=solid d="M5 1h6v6H5z"/><path d="M3 8h10M8 8v7"/></svg></button>
+<button id=menu title="Menu (Alt+M)" aria-label=Menu aria-haspopup=menu><svg aria-hidden=true viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12"/></svg></button>
+<button id=minimize class=win title=Minimize aria-label=Minimize><svg aria-hidden=true viewBox="0 0 12 12"><path d="M1 6h10"/></svg></button>
+<button id=maximize class=win><svg aria-hidden=true viewBox="0 0 12 12"><path id=grow d="M1.5 1.5h9v9h-9z"/><path id=shrink d="M1.5 3.5h7v7h-7zM3.5 3.5v-2h7v7h-2"/></svg></button>
+<button id=quit class=win title=Close aria-label="Close window"><svg aria-hidden=true viewBox="0 0 12 12"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9"/></svg></button>
+<div id=edge></div>
 </header>
 <aside>
 <nav id=pins aria-label="Pinned sites"></nav>
 <ul id=tabs aria-label=Tabs></ul>
 <button id=new title="New tab (Ctrl+T)"><svg aria-hidden=true viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>New Tab</button>
 </aside>
-<main><iframe id=home title="New Tab" hidden></iframe></main>
+<main><iframe id=home title="New Tab" hidden></iframe>
+<section id=settings aria-labelledby=st hidden>
+<h1 id=st tabindex=-1>Settings</h1>
+<p id=note role=alert></p>
+<h2>Search</h2>
+<label>Search engine <select id=engine></select></label>
+<label id=customrow>Search address, with %s for the words <input id=custom placeholder="https://example.com/search?q=%s" spellcheck=false></label>
+<h2>Memory</h2>
+<label>Put unused tabs to sleep after <select id=sleep></select></label>
+<label>Most tabs awake at once <input id=live type=number min=1 max=50></label>
+<h2>Privacy</h2>
+<label>Block ads and trackers <input id=adblock type=checkbox></label>
+<p id=nolists>The block lists are missing, so nothing is blocked. Run the install line again to download them.</p>
+<div class=row>Cookies, cached files and other site data <button id=clear>Delete…</button></div>
+<h2>About</h2>
+<label>Update automatically (checks GitHub once a day) <input id=update type=checkbox></label>
+<div class=row>Version <span id=version></span></div>
+</section></main>
 <script>
 const $ = id => document.getElementById(id);
 const send = (cmd, arg = '') => window.ipc.postMessage(cmd + '\n' + arg);
@@ -65,10 +108,22 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const url = $('url');
 let now = {active: 0, url: '', loading: false};
 
-for (const id of ['sidebar', 'back', 'forward', 'pin']) $(id).onclick = () => send(id);
+for (const id of ['sidebar', 'back', 'forward', 'pin', 'minimize', 'maximize', 'quit']) $(id).onclick = () => send(id);
 $('reload').onclick = () => send(now.loading ? 'stop' : 'reload');
 $('new').onclick = () => send('newtab');
 $('bar').onsubmit = e => { e.preventDefault(); if (url.value.trim()) send('go', url.value); };
+// The menu is a native one: a web page would cover a menu drawn here.
+function menu() {
+  const r = $('menu').getBoundingClientRect();
+  send('menu', r.right + ',' + r.bottom);
+}
+$('menu').onclick = menu;
+document.querySelector('header').onmousedown = e => {
+  if (e.button || !e.target.matches('header, #bar')) return;
+  e.preventDefault();
+  send(e.detail === 2 ? 'maximize' : 'drag');
+};
+$('edge').onmousedown = e => { if (!e.button) send('sizetop'); };
 // The first click selects the whole address; later clicks place the caret.
 let fresh = false;
 url.onfocus = () => { fresh = true; url.select(); };
@@ -82,6 +137,10 @@ function state(s) {
   if (!typing || s.active !== now.active) url.value = s.url;
   now = s;
   document.body.classList.toggle('narrow', !s.sidebar);
+  document.body.classList.toggle('max', s.maximized);
+  $('grow').style.display = s.maximized ? 'none' : '';
+  $('shrink').style.display = s.maximized ? '' : 'none';
+  $('maximize').title = $('maximize').ariaLabel = s.maximized ? 'Restore' : 'Maximize';
   $('sidebar').ariaPressed = s.sidebar;
   $('back').disabled = !s.back;
   $('forward').disabled = !s.forward;
@@ -146,5 +205,38 @@ function home(html) {
   };
   f.srcdoc = html;
 }
+
+const set = (key, value) => send('set', key + '=' + value);
+const settingsNote = text => { $('note').textContent = text; };
+function settings(d) {
+  const page = $('settings');
+  if (d === null) { page.hidden = true; return; }
+  const span = s => s % 60 ? s + ' seconds' : s === 60 ? '1 minute' : s / 60 + ' minutes';
+  const options = (id, list, now) => $(id).replaceChildren(...list.map(([v, t]) => new Option(t, v, false, v === now)));
+  options('engine', [...d.engines, 'Custom'].map(n => [n, n]), d.engine);
+  options('sleep', [...new Set([90, 300, 600, 1800, 3600, d.sleep])].sort((a, b) => a - b).map(s => [s, span(s)]), d.sleep);
+  $('custom').value = d.custom;
+  $('customrow').hidden = d.engine !== 'Custom';
+  $('live').value = d.live;
+  $('adblock').checked = d.adblock;
+  $('nolists').hidden = d.lists;
+  $('update').checked = d.update;
+  $('version').textContent = d.version;
+  settingsNote('');
+  page.hidden = false;
+  $('st').focus();
+}
+$('engine').onchange = e => {
+  const own = e.target.value === 'Custom';
+  $('customrow').hidden = !own;
+  if (!own) set('engine', e.target.value); else if ($('custom').value) set('custom', $('custom').value); else $('custom').focus();
+};
+$('custom').onchange = e => set('custom', e.target.value.trim());
+$('sleep').onchange = e => set('sleep', e.target.value);
+$('live').onchange = e => set('live', e.target.value);
+$('adblock').onchange = e => set('adblock', e.target.checked);
+$('update').onchange = e => set('update', e.target.checked);
+$('clear').onclick = () => set('clear', '');
+$('settings').onkeydown = e => { if (e.key === 'Escape') send('settings'); };
 send('ready');
 </script>

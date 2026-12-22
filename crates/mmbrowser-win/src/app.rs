@@ -1,31 +1,35 @@
 // The Windows browser window: tabs, sleep, session. Runs on one thread, driven by Ev.
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use tao::{
     dpi::{LogicalPosition, LogicalSize},
     event::{Event, WindowEvent},
     event_loop::{ControlFlow, EventLoopBuilder},
-    window::{Fullscreen, Theme, Window, WindowBuilder},
+    platform::windows::{WindowBuilderExtWindows, WindowExtWindows},
+    window::{Fullscreen, ResizeDirection, Theme, Window, WindowBuilder},
 };
 use windows::core::{w, HSTRING};
-use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
+use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HWND, LPARAM, WPARAM};
 use windows::Win32::System::{
     SystemInformation::GetLocalTime,
     Threading::{CreateMutexW, GetCurrentProcess, TerminateProcess},
 };
-use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR};
+use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, PostMessageW, MB_ICONERROR, WM_CLOSE};
 use wry::{MemoryUsageLevel, Rect, WebContext, WebView, WebViewExtWindows};
 
+use crate::adblock::Blocklist;
 use crate::scheduler::{decide, decide_admission, Cmd, SchedCfg, TabMeta, TabState};
 use crate::shell::{js_str, state_js, Row, State, SIDEBAR_W, TOOLBAR_H};
 use crate::view::{self, Ev, Proxy};
-use crate::{config::Config, homepage, procstat, sanitize, search, store::Store};
+use crate::{config::Config, homepage, procstat, sanitize, search, store::Store, update};
 
 const HOME: &str = "about:home";
 const TICK: Duration = Duration::from_secs(5);
 /// Pinned sites shown in the sidebar; the new tab page lists the rest.
 const SIDEBAR_PINS: usize = 6;
 
+mod settings;
 mod tabs;
 mod ui;
 
@@ -60,9 +64,13 @@ struct App {
     proxy: Proxy,
     store: Store,
     cfg: Config,
+    ads: Rc<Blocklist>,
     active: i64,
     sidebar: bool,
     fullscreen: bool,
+    maximized: bool,
+    /// Settings is showing in place of the current page.
+    settings: bool,
 }
 
 fn now_ms() -> i64 {
@@ -100,11 +108,17 @@ pub fn run() {
     let window = WindowBuilder::new()
         .with_title("mmbrowser")
         .with_theme(Some(Theme::Dark))
+        // The toolbar is the title bar; the shadow keeps Windows' own resize edges and snapping.
+        .with_decorations(false)
+        .with_undecorated_shadow(true)
         .with_window_icon(icon())
         .with_inner_size(LogicalSize::new(1200.0, 800.0))
         .with_min_inner_size(LogicalSize::new(560.0, 360.0))
         .build(&event_loop)
         .unwrap_or_else(|e| fail(&format!("Cannot open a window: {e}")));
+    let cfg = Config::load();
+    let ads = Blocklist::load(&dir.join("filters"));
+    ads.on.set(cfg.adblock);
     let mut ctx = WebContext::new(Some(dir.join("webview2")));
     let shell = view::shell(&window, &mut ctx, bounds(&window, 0.0, 0.0), &proxy)
         .unwrap_or_else(|e| fail(&format!("WebView2 did not start: {e}")));
@@ -117,13 +131,18 @@ pub fn run() {
         ctx,
         proxy,
         store,
-        cfg: Config::load(),
+        cfg,
+        ads: Rc::new(ads),
         tabs: Vec::new(),
         active: 0,
         sidebar,
         fullscreen: false,
+        maximized: false,
+        settings: false,
     };
     app.restore();
+    let auto = app.store.kv_get(update::KEY);
+    update::start(update::enabled(auto.as_deref()));
     let mut open = Some(app);
 
     let mut next_tick = Instant::now() + TICK;
@@ -134,11 +153,13 @@ pub fn run() {
             Event::WindowEvent {
                 event: WindowEvent::Resized(_),
                 ..
-            } => app.layout(),
+            } => app.resized(),
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
                 ..
             } => {
+                // The engine can take seconds to stop; nobody has to watch that.
+                app.window.set_visible(false);
                 app.save();
                 // Closes the views, then the window.
                 open = None;

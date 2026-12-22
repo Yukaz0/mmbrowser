@@ -67,6 +67,7 @@ impl App {
         if self.fullscreen {
             self.set_fullscreen(false);
         }
+        self.settings = false;
         let old = std::mem::replace(&mut self.active, id);
         for touched in [old, id] {
             let _ = self.store.touch_focus(touched, now_ms());
@@ -104,7 +105,15 @@ impl App {
             self.start_sleep(c);
         }
         let (url, at) = (self.tabs[i].url.clone(), self.page_bounds());
-        match view::tab(&self.window, &mut self.ctx, at, &self.proxy, id, &url) {
+        match view::tab(
+            &self.window,
+            &mut self.ctx,
+            at,
+            &self.proxy,
+            id,
+            &url,
+            &self.ads,
+        ) {
             Ok(v) => {
                 if id != self.active {
                     let _ = v.set_visible(false);

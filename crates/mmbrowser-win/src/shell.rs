@@ -46,6 +46,7 @@ pub struct State<'a> {
     pub back: bool,
     pub forward: bool,
     pub sidebar: bool,
+    pub maximized: bool,
     pub pinned: bool,
 }
 
@@ -62,9 +63,9 @@ pub fn state_js(s: &State) -> String {
         .map(|(url, label)| format!("[{},{}]", js_str(url), js_str(label)))
         .collect();
     format!(
-        "state({{tabs:[{}],pins:[{}],active:{},url:{},loading:{},back:{},forward:{},sidebar:{},pinned:{}}})",
+        "state({{tabs:[{}],pins:[{}],active:{},url:{},loading:{},back:{},forward:{},sidebar:{},maximized:{},pinned:{}}})",
         tabs.join(","), pins.join(","), s.active, js_str(s.url),
-        s.loading, s.back, s.forward, s.sidebar, s.pinned
+        s.loading, s.back, s.forward, s.sidebar, s.maximized, s.pinned
     )
 }
 
@@ -73,6 +74,7 @@ pub fn state_js(s: &State) -> String {
 pub fn shortcut(vk: u32, ctrl: bool, shift: bool, alt: bool) -> Option<&'static str> {
     const TAB: u32 = 0x09;
     const F5: u32 = 0x74;
+    const COMMA: u32 = 0xbc;
     let key = u8::try_from(vk).unwrap_or(0);
     // AltGr arrives as Ctrl+Alt and types characters.
     match (ctrl && !alt, shift, key) {
@@ -81,6 +83,8 @@ pub fn shortcut(vk: u32, ctrl: bool, shift: bool, alt: bool) -> Option<&'static 
         (true, false, b'L') => Some("focusurl"),
         (true, false, b'R') => Some("reload"),
         (true, false, b'B') => Some("sidebar"),
+        (true, false, _) if vk == COMMA => Some("settings"),
+        (false, false, b'M') if alt && !ctrl => Some("askmenu"),
         (true, _, _) if vk == TAB => Some(if shift { "prev" } else { "next" }),
         (false, false, _) if vk == F5 && !alt => Some("reload"),
         _ => None,
@@ -104,6 +108,8 @@ mod tests {
     fn altgr_and_page_keys_are_left_alone() {
         assert_eq!(shortcut(b'T'.into(), true, false, false), Some("newtab"));
         assert_eq!(shortcut(b'L'.into(), true, false, true), None);
+        assert_eq!(shortcut(b'M'.into(), false, false, true), Some("askmenu"));
+        assert_eq!(shortcut(b'M'.into(), true, false, true), None);
         assert_eq!(shortcut(b'F'.into(), true, false, false), None);
         assert_eq!(shortcut(0x09, true, true, false), Some("prev"));
         assert_eq!(shortcut(0x09, false, false, false), None);
@@ -147,6 +153,7 @@ mod tests {
             back: false,
             forward: false,
             sidebar: true,
+            maximized: false,
             pinned: false,
         };
         let home = crate::homepage::render(&crate::homepage::Home {

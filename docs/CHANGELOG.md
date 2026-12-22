@@ -1,5 +1,30 @@
 # CHANGELOG — mmbrowser
 
+## Phase 10.33 — Automatic update
+
+- Linux and Windows check the GitHub releases once a day, verify the checksum and install the new
+  version in the background (`update.rs`). It is used from the next start.
+- On by default; Settings has the switch, the version, and a note when an update waits for a restart.
+- Only a copy made by the install line updates itself. Source builds outside `~/.local` do not.
+
+## Phase 10.32 — Windows: menu, Settings and one bar
+
+- The Windows title bar is gone: the toolbar moves the window and holds minimize, maximize and close.
+- Menu button (Alt+M): new tab, zoom, print, downloads, pin, sidebar, Settings, exit.
+- Settings page (Ctrl+,): search engine, tab sleep time, most tabs awake, ad blocker, delete site data.
+  Sleep, tab limit and ad blocker are written to `config.toml`; other lines and comments are kept.
+- `--version` and `--help` on Linux read the version from `Cargo.toml`.
+
+## Phase 10.31 — Windows: fewer web processes
+
+- Owner saw 22 WebView2 processes and 2.2 GB. No leak was found: closing a view ends its processes.
+  Each ad frame had a process of its own, and the page just left kept one.
+- New ad blocker for Windows (`adblock.rs`): scripts and frames from EasyList/EasyPrivacy hosts are
+  refused. `install.ps1` downloads the lists; `adblock = false` in the config turns it off.
+- WebView2's back/forward page cache is off, as on Linux (D13): Back is a reload.
+- Measured under Wine, web processes for the page after 9 s: kompas.com 8 before, 3 after;
+  tribunnews.com 4-5 before, 2 after. Memory in MB was not stable enough there to report.
+
 ## Phase 10.30 — One-line install and release packages
 
 - `install.sh` (Linux) and `install.ps1` (Windows) install or update from the latest GitHub release.

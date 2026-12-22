@@ -866,6 +866,14 @@ Organisation:
 
 - [x] 10.30 One-line install and release packages (owner 2026-12-22).
       Verify: `MMB_URL=file://$PWD/dist/mmbrowser-linux-x64.tar.gz sh install.sh` with a temporary HOME.
+- [ ] 10.31 Windows: ad blocker and no page cache, to cut web processes (owner 2026-12-22). DONE except:
+      compare Task Manager on the owner's PC before and after.
+- [ ] 10.32 Windows: menu, Settings page, toolbar as title bar (owner 2026-12-22). DONE except: look on a
+      real Windows PC (drag, snap, resize at the top edge, menu colours). Still missing against Linux:
+      bookmarks, history, passwords, private tabs, workspaces, split view, per-site settings.
+- [x] 10.33 Automatic update with a switch in Settings (owner 2026-12-22, D15).
+      Verify: `cargo test update::`, then an installed copy with `MMB_UPDATE_URL` set to a local copy
+      of the releases folder.
 
 ## Explicit non-goals (v1)
 

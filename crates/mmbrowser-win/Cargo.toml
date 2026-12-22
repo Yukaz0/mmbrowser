@@ -1,6 +1,6 @@
 [package]
 name = "mmbrowser-win"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "mmbrowser for Windows: the same tab policy and design on WebView2"
 license = "MIT"
@@ -24,7 +24,9 @@ wry = "0.58"
 webview2-com = "0.39"
 windows = { version = "0.62", features = [
     "Win32_Foundation",
+    "Win32_Graphics_Gdi",
     "Win32_Security",
+    "Win32_Security_Cryptography",
     "Win32_System_ProcessStatus",
     "Win32_System_SystemInformation",
     "Win32_System_Threading",

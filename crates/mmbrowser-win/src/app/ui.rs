@@ -76,6 +76,8 @@ impl App {
             "newtab" => self.new_tab(HOME, true),
             "tab" => self.activate(id),
             "close" => self.close(id),
+            // On the Settings page these two leave it; the tab behind it is not touched.
+            "back" | "closeactive" if self.settings => self.toggle_settings(),
             "closeactive" => self.close(self.active),
             "next" => self.step(1),
             "prev" => self.step(self.tabs.len() - 1),
@@ -91,12 +93,28 @@ impl App {
                 self.layout();
             }
             "pin" => self.toggle_pin(),
+            "askmenu" => self.js("menu()"),
+            "menu" => self.menu(arg),
+            "settings" => self.toggle_settings(),
+            "set" => self.set(arg),
+            "zoomin" | "zoomout" | "zoomreset" => self.zoom(cmd),
+            "drag" => drop(self.window.drag_window()),
+            "sizetop" => drop(self.window.drag_resize_window(ResizeDirection::North)),
+            "minimize" => self.window.set_minimized(true),
+            "maximize" => self.window.set_maximized(!self.window.is_maximized()),
+            "quit" => unsafe {
+                // The same way out as Alt+F4: the event loop saves the tabs first.
+                let hwnd = HWND(self.window.hwnd() as _);
+                let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
+            },
             _ => {
                 if let Some(v) = self.active_view() {
                     let _ = match cmd {
                         "back" => v.go_back(),
                         "forward" => v.go_forward(),
                         "reload" => v.reload(),
+                        "print" => v.print(),
+                        "downloads" => view::show_downloads(v),
                         "stop" => unsafe { v.webview().Stop() }.map_err(Into::into),
                         _ => Ok(()),
                     };
@@ -120,6 +138,14 @@ impl App {
         }
     }
 
+    pub(super) fn resized(&mut self) {
+        self.layout();
+        if self.maximized != self.window.is_maximized() {
+            self.maximized = !self.maximized;
+            self.push();
+        }
+    }
+
     pub(super) fn set_fullscreen(&mut self, on: bool) {
         self.fullscreen = on;
         self.window
@@ -133,11 +159,17 @@ impl App {
         }
     }
 
-    /// Draws the new tab page when it is the current tab, and hides it otherwise.
+    /// Draws Settings, or the new tab page when it is the current tab, and hides them otherwise.
     pub(super) fn show_home(&self) {
         if !self.ready {
             return;
         }
+        if self.settings {
+            let _ = self.shell.focus();
+            self.js("home(null)");
+            return self.js(&self.settings_js());
+        }
+        self.js("settings(null)");
         if !self
             .pos(self.active)
             .is_some_and(|i| self.tabs[i].is_home())
@@ -205,6 +237,7 @@ impl App {
             back: can(WebView::can_go_back),
             forward: can(WebView::can_go_forward),
             sidebar: self.sidebar,
+            maximized: self.maximized,
             pinned: pins.iter().any(|p| p.url == t.url),
         }));
         self.window.set_title(&format!("{} - mmbrowser", t.title));

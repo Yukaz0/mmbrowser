@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 pub(crate) fn print_help() {
     println!(
-        "mmbrowser 0.1.0 - minimal-memory web browser for Linux
+        "mmbrowser {} - minimal-memory web browser for Linux
 
 Usage: mmbrowser [OPTIONS]
 
@@ -15,7 +15,8 @@ Options:
   --suspend-after <SEC> Seconds of idle before tab suspension
   --run-for <SEC>       Run browser for N seconds then quit
   --tab-list            Print open tabs as JSON and exit
-  --verify              Run verification self-checks and exit"
+  --verify              Run verification self-checks and exit",
+        env!("CARGO_PKG_VERSION")
     );
     #[cfg(feature = "labs")]
     println!(

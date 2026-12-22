@@ -1,5 +1,17 @@
 # DECISIONS — architecture decision records (newest first)
 
+## D15 — Automatic update from GitHub releases (owner request 2026-12-22, ROADMAP 10.33)
+
+**Why:** owner asked for automatic updates that can be turned off.
+
+**Resolution:** `update.rs`, once a day while the browser runs, with the system's own `curl` and `tar`,
+so no HTTP, TLS or archive crate is added. HTTPS only. The package must match `SHA256SUMS`.
+On by default, `auto_update` = `0` in the state database turns it off.
+
+**Cost:** GitHub sees one request a day (IP address and curl version). Packages are not signed:
+the checksum comes from the same release, so it catches a damaged download, not a stolen GitHub account.
+**Rejected:** running the install script from `master` (any push would reach every user at once).
+
 ## D14 — A Windows build on WebView2 (owner request 2026-12-22, ROADMAP 10.29)
 
 **Why:** owner asked for a Windows `.exe`. WebKitGTK does not ship for Windows.
@@ -15,8 +27,7 @@ a command.
 
 **Kept on against wry's defaults:** SmartScreen, and the engine's rule against sound without a click.
 
-**Cost:** two engines behave differently. The Windows build has no ad blocker, private tabs,
-passwords, bookmarks, history page or Settings page yet.
+**Cost:** two engines behave differently. The Windows build has no private tabs, passwords, bookmarks or history page yet.
 **Rejected:** a WebKit port for Windows (no maintained packages), CEF (ships its own Chromium).
 
 ## D13 — Drop retained pages 5 s after leaving them (2026-12-22, ROADMAP 10.25)

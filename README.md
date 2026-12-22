@@ -24,11 +24,12 @@ curl -fsSL https://raw.githubusercontent.com/Yukaz0/mmbrowser/master/install.sh 
 irm https://raw.githubusercontent.com/Yukaz0/mmbrowser/master/install.ps1 | iex
 ```
 
-Neither needs administrator rights. Run the same line again to update. Or download a package from
+Neither needs administrator rights. mmbrowser then updates itself: once a day it asks GitHub for a new
+version and installs it for the next start. Settings has a switch for this. Running the line again also updates. Or download a package from
 [Releases](https://github.com/Yukaz0/mmbrowser/releases/latest).
 
-The Windows version has tabs, tab sleep, session restore, search and pinned sites. It has no ad
-blocker, private tabs, passwords, bookmarks, history or Settings pages yet.
+The Windows version has tabs, tab sleep, session restore, search, pinned sites, Settings and an ad blocker (whole
+hosts only; the lists come with the install line, not with the zip). It has no private tabs, passwords, bookmarks or history yet.
 
 **Uninstall:** Linux: `rm -rf ~/.local/bin/mmbrowser ~/.local/lib/mmbrowser ~/.local/share/applications/mmbrowser.desktop`.
 Windows: delete `%LOCALAPPDATA%\Programs\mmbrowser` and the Start menu shortcut. Your tabs and settings stay.
