@@ -78,6 +78,7 @@ pub mod permissions;
 pub mod printing;
 pub mod privacy;
 pub mod private;
+pub mod proc_release;
 pub mod procstat;
 pub mod reader;
 pub mod reload;

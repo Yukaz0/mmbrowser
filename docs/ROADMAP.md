@@ -833,6 +833,13 @@ Disk and process hygiene (owner 2026-11-29):
   - Not a fix: moving to Tauri. It uses the same webkit2gtk on Linux (`webkit2gtk = "3"`,
     we use 2.0), so RAM would be identical.
 
+- [x] 10.25 Old web processes stay after leaving a page (owner 2026-12-22: ~1 GB PSS with one tab).
+      DONE: (a) reference cycle in `passwords.rs` leaked the view and process of every closed or
+      suspended tab; (b) `proc_release.rs` drops the pages WebKit retains, 5 s after a cross-site
+      navigation, close or suspend (D13). `--lab-procrelease` 8/8. Same phase: adblock recompiles
+      when the rules JSON is newer than the compiled cache (4.1 s, pages opened meanwhile are
+      unfiltered; broken JSON falls back to the old cache), and a `GError` double free is fixed.
+
 Organisation:
 - [x] 10.11 Bookmark folders (store column + tree in the dialog); import keeps
       Firefox/Chrome folders instead of flattening. DONE: `store_bookmarks.rs`

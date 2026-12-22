@@ -191,12 +191,15 @@ pub fn wire_password_capture(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
         );
         mgr.add_script(&script);
         let me = Rc::clone(app);
-        let v = view.clone();
+        // Weak: the view owns mgr, so a strong clone here is a cycle that keeps every closed or
+        // suspended tab's view and web process alive.
+        let v = view.downgrade();
         mgr.connect_script_message_received(Some("mmbAuth"), move |_, res| {
             let Some(raw) = res.js_value().map(|val| val.to_str().to_string()) else {
                 return;
             };
-            let Some(origin) = v.uri().and_then(|u| extract_origin(u.as_str())) else {
+            let uri = v.upgrade().and_then(|v| v.uri());
+            let Some(origin) = uri.and_then(|u| extract_origin(u.as_str())) else {
                 return;
             };
             if let Some((u, p)) = parse_auth_json(&raw) {

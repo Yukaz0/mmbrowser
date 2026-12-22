@@ -1,5 +1,18 @@
 # CHANGELOG — mmbrowser
 
+## Phase 10.25 — Release web processes of old pages, closed and suspended tabs
+
+- Fixed a reference cycle in `passwords.rs`: the `mmbAuth` message handler held a strong clone of
+  its own view, so every closed or suspended non-private tab kept its view and web process alive.
+- New `proc_release.rs`: 5 s after a cross-site navigation, or after a tab is closed or suspended,
+  clear WebKit's `MEMORY_CACHE`, which also ends the web processes WebKit retains for old pages.
+  Trade-off (D13): Back to a previous site reloads it once those 5 s have passed.
+- New `--lab-procrelease`: the old page's process exits after navigate, suspend and close
+  (web PSS 177 -> 54, 198 -> 96, 214 -> 96 MB on fixture pages), the current page stays alive, Back works.
+- Adblock: a refreshed `easylist-rules.json` is now compiled at the next start. Before, the first
+  compiled cache was used forever. A broken rules file falls back to the old cache.
+- Adblock: fixed a double free of the `GError` when loading or compiling a filter fails.
+
 ## Phase 10.22(c) — Systemd user scope desktop launcher
 
 - Added `packaging/mmbrowser-launch.sh.in` (installed to `<prefix>/lib/mmbrowser/mmbrowser-launch`)

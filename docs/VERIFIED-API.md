@@ -222,6 +222,7 @@ Re-run as regression probe: `cargo run --bin spike -- --tabs 3` (20s, auto).
 | `WebsiteDataManagerExtManual::clear(WebsiteDataTypes, glib::TimeSpan, Option<&Cancellable>, FnOnce(Result<(),Error>)+Send+'static)`; `remove(types, &[&WebsiteData], ..)` (manual, no future form) ; `timespan` 0 = all time | website_data_manager.rs:18,29; WebKitWebsiteDataManager.h:176 | callback must be Send: no Rc capture |
 | `WebsiteDataManagerExt::fetch_future(types) -> Result<Vec<WebsiteData>,Error>`; `WebsiteData::{name(), types(), size(types)}`; `WebsiteDataManagerExt::is_ephemeral()` | auto/website_data_manager.rs:292,566; auto/website_data.rs:22-34 | |
 | `glib::TimeSpan(pub i64)` microseconds | glib-0.18.5 src/time_span.rs:9 | |
+| `clear(MEMORY_CACHE, 0)` also ends web processes retained for old pages (back/forward and process cache); measured on 2.54.5, not documented | `--lab-procrelease` | the back/forward list survives, going back reloads |
 | `WebsiteDataTypes::{COOKIES, LOCAL_STORAGE, SESSION_STORAGE, INDEXEDDB_DATABASES, WEBSQL_DATABASES, SERVICE_WORKER_REGISTRATIONS, DOM_CACHE, OFFLINE_APPLICATION_CACHE, MEMORY_CACHE, DISK_CACHE}` | auto/flags.rs:513 | |
 | `LoadEvent::{Started, Redirected, Committed}` from `connect_load_changed` (main frame only); `WebViewExt::{stop_loading, is_loading}`; `WebKitNavigationAction` has no is-main-frame accessor (only is_redirect, frame_name for new windows) | WebKitNavigationAction.h:68-86 | upgrading in decide-policy would hijack iframe navigations |
 

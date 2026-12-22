@@ -166,6 +166,7 @@ pub fn configure_web_view(app: &Rc<BrowserApp>, view: &WebView) {
     crate::permissions::wire(app, view);
     crate::https_only::wire(app, view);
     crate::site_zoom::wire(app, view);
+    crate::proc_release::wire(view);
     crate::site_js::wire(app, view);
     crate::dark_mode::wire(app, view);
     crate::privacy::fingerprint::apply_to_view(view);

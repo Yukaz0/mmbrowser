@@ -1,5 +1,5 @@
 use std::ffi::CString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use glib::gobject_ffi;
@@ -85,13 +85,18 @@ pub(crate) unsafe extern "C" fn on_fetch(
         glib::ffi::g_strfreev(ids);
         found
     };
-    if have_cache {
-        start_load(&a, "easylist");
+    let json = rules_json_path();
+    // WebKit names a compiled list `ContentRuleList-<identifier>`.
+    let cache = filter_dir().join("ContentRuleList-easylist");
+    if !have_cache {
+        start_compile(&a, "easylist", &json, on_compile);
+    } else if cache_is_stale(&cache, &json) {
+        start_compile(&a, "easylist", &json, on_recompile);
     } else {
-        start_compile(&a, "easylist", &rules_json_path());
+        start_load(&a, "easylist");
     }
     for (id, path) in a.extra.clone() {
-        start_compile(&a, &id, &path);
+        start_compile(&a, &id, &path, on_compile);
     }
 }
 
@@ -112,10 +117,8 @@ pub(crate) unsafe extern "C" fn on_load(
     let mut err: *mut glib::ffi::GError = std::ptr::null_mut();
     let f = wk::webkit_user_content_filter_store_load_finish(st, res, &mut err);
     if f.is_null() {
+        // err_msg takes ownership of err and frees it.
         eprintln!("[adblock] load failed: {}", err_msg(err));
-        if !err.is_null() {
-            glib::ffi::g_error_free(err);
-        }
         a.settled.set(a.settled.get() + 1);
         return;
     }
@@ -134,29 +137,54 @@ pub(crate) unsafe extern "C" fn on_compile(
         return;
     }
     let a = unbox_rc(ud);
+    match save_finish(res) {
+        Some(f) => on_filter_ready(&a, f),
+        None => a.settled.set(a.settled.get() + 1),
+    }
+}
+
+/// Recompile of an outdated cache: a broken rules file must not turn adblock off, so a
+/// failure falls back to the old compiled cache.
+unsafe extern "C" fn on_recompile(
+    _source: *mut gobject_ffi::GObject,
+    res: *mut gio::ffi::GAsyncResult,
+    ud: GMainPtr,
+) {
+    if ud.is_null() {
+        return;
+    }
+    let a = unbox_rc(ud);
+    match save_finish(res) {
+        Some(f) => on_filter_ready(&a, f),
+        None => start_load(&a, "easylist"),
+    }
+}
+
+unsafe fn save_finish(
+    res: *mut gio::ffi::GAsyncResult,
+) -> Option<*mut wk::WebKitUserContentFilter> {
     let st = store_get();
     if st.is_null() {
-        eprintln!("[adblock] store is null in on_compile");
-        a.settled.set(a.settled.get() + 1);
-        return;
+        eprintln!("[adblock] store is null after compile");
+        return None;
     }
     let mut err: *mut glib::ffi::GError = std::ptr::null_mut();
     let f = wk::webkit_user_content_filter_store_save_from_file_finish(st, res, &mut err);
     if f.is_null() {
+        // err_msg takes ownership of err and frees it.
         eprintln!(
             "[adblock] compile (save_from_file) failed: {}",
             err_msg(err)
         );
-        if !err.is_null() {
-            glib::ffi::g_error_free(err);
-        }
-        a.settled.set(a.settled.get() + 1);
-        return;
+        return None;
     }
-    if !err.is_null() {
-        glib::ffi::g_error_free(err);
-    }
-    on_filter_ready(&a, f);
+    Some(f)
+}
+
+/// True when the rules JSON was refreshed after the cache was compiled from it.
+fn cache_is_stale(cache: &Path, json: &Path) -> bool {
+    let mtime = |p: &Path| p.metadata().and_then(|m| m.modified()).ok();
+    matches!((mtime(cache), mtime(json)), (Some(c), Some(j)) if j > c)
 }
 
 unsafe fn on_filter_ready(a: &Rc<Adblock>, f: *mut wk::WebKitUserContentFilter) {
@@ -212,7 +240,10 @@ pub(crate) fn store_get() -> *mut wk::WebKitUserContentFilterStore {
     })
 }
 
-pub(crate) unsafe fn start_compile(a: &Rc<Adblock>, id: &str, json: &PathBuf) {
+type ReadyFn =
+    unsafe extern "C" fn(*mut gobject_ffi::GObject, *mut gio::ffi::GAsyncResult, GMainPtr);
+
+unsafe fn start_compile(a: &Rc<Adblock>, id: &str, json: &PathBuf, done: ReadyFn) {
     if !json.exists() {
         eprintln!(
             "[adblock] rules JSON missing ({}), skipping filter '{id}'",
@@ -238,7 +269,7 @@ pub(crate) unsafe fn start_compile(a: &Rc<Adblock>, id: &str, json: &PathBuf) {
         cid.as_ptr(),
         gfile.to_glib_none().0,
         std::ptr::null_mut(),
-        Some(on_compile),
+        Some(done),
         box_rc(a),
     );
     eprintln!("[adblock] compiling '{id}' from {}", json.display());
@@ -264,4 +295,30 @@ pub(crate) unsafe fn start_load(a: &Rc<Adblock>, id: &str) {
         box_rc(a),
     );
     eprintln!("[adblock] loading compiled '{id}' cache");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cache_is_stale;
+    use std::time::{Duration, SystemTime};
+
+    #[test]
+    fn cache_is_stale_only_when_json_is_newer() {
+        let dir = std::env::temp_dir().join(format!("mmb-stale-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (cache, json) = (dir.join("cache"), dir.join("json"));
+        assert!(!cache_is_stale(&cache, &json));
+        let at = |p: &std::path::Path, secs| {
+            let f = std::fs::File::create(p).unwrap();
+            f.set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(secs))
+                .unwrap();
+        };
+        at(&cache, 100);
+        assert!(!cache_is_stale(&cache, &json)); // rules file missing: keep the cache
+        at(&json, 50);
+        assert!(!cache_is_stale(&cache, &json));
+        at(&json, 200);
+        assert!(cache_is_stale(&cache, &json));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

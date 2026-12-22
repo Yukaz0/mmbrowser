@@ -51,7 +51,8 @@ Options:
   --lab-sandbox         Run web-process sandbox, process-swap and secure-defaults test (spawns the fixture server)
   --lab-memlimit        Run per-web-process memory kill test (128 MB limit; spawns the fixture server)
   --lab-cache-cap       Run the disk cache cap test (pre-filled cache, 1 MB lab limit; spawns the fixture server)
-  --lab-procnames       Run the web process naming + Task Manager data test (spawns the fixture server)"
+  --lab-procnames       Run the web process naming + Task Manager data test (spawns the fixture server)
+  --lab-procrelease     Run the old-page web process release test (spawns the fixture server)"
     );
     println!(
         "  -V, --version         Print version and exit
@@ -140,7 +141,10 @@ pub(crate) fn run_labs(
     if util::flag("--lab-sandbox") || util::flag("--lab-memlimit") {
         crate::labs_sandbox::run(app);
     }
-    if util::flag("--lab-cache-cap") || util::flag("--lab-procnames") {
+    if util::flag("--lab-cache-cap")
+        || util::flag("--lab-procnames")
+        || util::flag("--lab-procrelease")
+    {
         crate::labs_hygiene::run(app);
     }
     if util::flag("--lab-bookmarks") {

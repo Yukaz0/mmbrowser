@@ -1,5 +1,20 @@
 # DECISIONS — architecture decision records (newest first)
 
+## D13 — Drop retained pages 5 s after leaving them (2026-12-22, ROADMAP 10.25)
+
+**Why:** WebKit keeps the web process of a page after a cross-site navigation, and of a destroyed
+view, for a fast Back or reuse. One tab was measured with three web processes (428 + 267 + 194 MB
+PSS). Idle pages must not cost RAM.
+
+**Resolution:** `proc_release.rs` clears `WebsiteDataTypes::MEMORY_CACHE` on the view's own data
+manager, once, 5 s after the event. That is the only public API found that ends these processes.
+
+**Cost:** after 5 s, Back to a previous site is a reload, so unsent form text on that page is lost.
+Other live tabs also lose their in-memory resource cache (the disk cache is untouched).
+**Rejected (measured, processes stayed):** `enable-page-cache=false`, `CacheModel`
+`DocumentViewer`/`DocumentBrowser`, process swap off. Replacing the WebView on every site change
+would lose the back/forward list.
+
 ## D12 — Desktop launcher systemd user scope grouping (2026-12-21, ROADMAP 10.22c)
 
 **Why:** Grouping `mmbrowser` and its WebKit/bwrap child processes under one
