@@ -4,8 +4,12 @@ use webkit2gtk::{WebInspectorExt, WebViewExt};
 
 use crate::app::{BrowserApp, KeyAction};
 use crate::page_state::{active_view, toggle_bookmark};
+use crate::panel::Page;
 
 pub(crate) fn handle_key_action(app: &Rc<BrowserApp>, action: KeyAction) -> bool {
+    if crate::panel::intercept(app, &action) {
+        return true;
+    }
     match action {
         KeyAction::NewTab => {
             app.open_tab("about:home");
@@ -48,6 +52,8 @@ pub(crate) fn handle_key_action(app: &Rc<BrowserApp>, action: KeyAction) -> bool
                 app.extras.perm_bar.dismiss();
             } else if WidgetExt::is_visible(&app.url_bar) {
                 app.url_bar.hide();
+            } else if app.extras.panel.current().is_some() {
+                crate::panel::close(app);
             } else if let Some(v) = active_view(app).filter(|v| v.is_loading()) {
                 v.stop_loading();
             } else {
@@ -69,9 +75,9 @@ pub(crate) fn handle_key_action(app: &Rc<BrowserApp>, action: KeyAction) -> bool
             }
         }
         KeyAction::ToggleBookmark => toggle_bookmark(app),
-        KeyAction::ShowHistory => crate::dialogs::show_history(app),
-        KeyAction::ShowDownloads => crate::dialogs::show_downloads(app),
-        KeyAction::ShowPasswords => crate::passwords_ui::show_passwords_dialog(app),
+        KeyAction::ShowHistory => crate::panel::open(app, Page::History),
+        KeyAction::ShowDownloads => crate::panel::open(app, Page::Downloads),
+        KeyAction::ShowPasswords => crate::panel::open(app, Page::Passwords),
         KeyAction::ToggleFullscreen => {
             let next = !app.extras.is_fullscreen.get();
             app.extras.is_fullscreen.set(next);
@@ -82,11 +88,11 @@ pub(crate) fn handle_key_action(app: &Rc<BrowserApp>, action: KeyAction) -> bool
             }
         }
         KeyAction::Print => crate::printing::print_active(app),
-        KeyAction::ShowSettings => crate::settings_ui::show_settings(app),
-        KeyAction::SearchTabs => crate::tab_search::show(app),
+        KeyAction::ShowSettings => crate::panel::open(app, Page::Settings),
+        KeyAction::SearchTabs => crate::panel::open(app, Page::Tabs),
         KeyAction::ViewSource => crate::view_source::open(app),
         KeyAction::Reader => crate::reader::toggle(app),
-        KeyAction::TaskManager => crate::task_manager::show(app),
+        KeyAction::TaskManager => crate::panel::open(app, Page::Tasks),
         KeyAction::ToggleDevTools => {
             if let Some(insp) = active_view(app).and_then(|v| v.inspector()) {
                 insp.show();

@@ -57,9 +57,7 @@ pub(crate) fn set_flag(app: &BrowserApp, key: &str, on: bool) {
 }
 
 pub(crate) fn attach(app: &Rc<BrowserApp>, area: &gtk::Box) {
-    let head = gtk::Label::new(Some("Clear on exit"));
-    head.set_xalign(0.0);
-    area.pack_start(&head, false, false, 0);
+    crate::panel::heading(area, "Clear on exit");
     let cfg = ExitClear::load(app);
     for (label, key, active) in [
         ("Cookies and site data on exit", KEY_SITE, cfg.site),

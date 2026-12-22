@@ -1,4 +1,5 @@
 use gtk::prelude::*;
+use std::cell::Cell;
 use std::rc::Rc;
 use webkit2gtk::glib;
 
@@ -10,6 +11,23 @@ pub fn open_url_bar(app: &Rc<BrowserApp>) {
     app.url_bar.set_text("");
     app.url_bar.show();
     app.url_bar.grab_focus();
+}
+
+/// The click that enters the field selects its text, so typing replaces the URL. Dragging still
+/// selects a part, and a second click places the cursor.
+pub(crate) fn select_all_on_click(entry: &gtk::Entry) {
+    let entering = Rc::new(Cell::new(false));
+    let e2 = Rc::clone(&entering);
+    entry.connect_button_press_event(move |e, ev| {
+        e2.set(ev.button() == 1 && !e.has_focus());
+        glib::Propagation::Proceed
+    });
+    entry.connect_button_release_event(move |e, _| {
+        if entering.replace(false) && e.selection_bounds().is_none() {
+            e.select_region(0, -1);
+        }
+        glib::Propagation::Proceed
+    });
 }
 
 pub fn refresh_url_completion(app: &BrowserApp) {
@@ -67,6 +85,7 @@ pub fn navigate_focused(app: &Rc<BrowserApp>, text: &str) {
     if target.is_empty() {
         return;
     }
+    crate::panel::close(app);
     if let Some(u) = target.strip_prefix("view-source:") {
         crate::view_source::open_url(app, u);
         return;
@@ -124,7 +143,7 @@ pub fn navigate_focused(app: &Rc<BrowserApp>, text: &str) {
             if !crate::private::is_private_id(id) {
                 app.store.borrow_mut().set_url(id, &target).ok();
             }
-            crate::navigation::load_homepage(app, &view);
+            crate::homepage::load_homepage(app, &view);
         }
         Some(view) => crate::https_only::load(app, &view, &target),
         None => {

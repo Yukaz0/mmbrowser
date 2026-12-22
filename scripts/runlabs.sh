@@ -48,6 +48,7 @@ A[memlimit]="--url about:blank --lab-memlimit"
 A[cache-cap]="--url about:blank --lab-cache-cap"
 A[procnames]="--url about:blank --lab-procnames"
 A[procrelease]="--url about:blank --lab-procrelease"
+A[pages]="--url about:blank --lab-pages"
 LABS=("$@"); [ ${#LABS[@]} -eq 0 ] && LABS=("${!A[@]}")
 : > $OUT
 for l in "${LABS[@]}"; do

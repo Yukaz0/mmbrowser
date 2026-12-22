@@ -1,15 +1,15 @@
-// 9.4 Settings dialog. One gtk::Grid of label/control rows; add future settings as rows.
-// Changes apply immediately (no Apply button, no restart). No RefCell borrow is held
-// across dialog.run(): search::* borrow the store only inside their own bodies.
+// 9.4 Settings page (10.27: inside the window, see panel.rs). Changes apply immediately, no Apply
+// button; the few that need a restart say so in their label.
 use gio::prelude::*;
 use gtk::prelude::*;
 use std::rc::Rc;
 
 use crate::app::BrowserApp;
+use crate::panel::heading;
 use crate::search;
 
-pub(crate) fn show_settings(app: &Rc<BrowserApp>) {
-    let (dialog, area) = crate::dialogs::make_dialog(&app.window, "Settings", 480, -1);
+pub(crate) fn build(app: &Rc<BrowserApp>, area: &gtk::Box) {
+    heading(area, "Search and default browser");
     let (engine, custom) = {
         let s = app.store.borrow();
         (s.kv_get(search::KEY_ENGINE), s.kv_get(search::KEY_CUSTOM))
@@ -62,74 +62,103 @@ pub(crate) fn show_settings(app: &Rc<BrowserApp>) {
     }
     grid.attach(&hint, 1, 2, 1, 1);
     attach_default_browser(&grid, 3);
-    area.pack_start(&grid, true, true, 0);
-    let https = gtk::CheckButton::with_label("HTTPS-only mode (upgrade http:// to https://)");
-    https.set_active(crate::https_only::enabled(app));
+    area.pack_start(&grid, false, false, 0);
+
+    heading(area, "Web pages");
     let a = Rc::clone(app);
-    https.connect_toggled(move |c| crate::https_only::set_enabled(&a, c.is_active()));
-    area.pack_start(&https, false, false, 0);
-    let dark = gtk::CheckButton::with_label("Dark mode for web pages");
-    dark.set_active(crate::dark_mode::enabled(app));
-    let a = Rc::clone(app);
-    dark.connect_toggled(move |c| crate::dark_mode::set_enabled(&a, c.is_active()));
-    area.pack_start(&dark, false, false, 0);
-    let dev =
-        gtk::CheckButton::with_label("Developer tools (right-click Inspect; applies to new tabs)");
-    dev.set_active(crate::web_ctx::dev_tools());
-    let a = Rc::clone(app);
-    dev.connect_toggled(move |c| crate::web_ctx::set_dev_tools(&a, c.is_active()));
-    area.pack_start(&dev, false, false, 0);
-    let tp = gtk::CheckButton::with_label("Block third-party cookies");
-    tp.set_active(crate::web_ctx::block_3p());
-    let a = Rc::clone(app);
-    tp.connect_toggled(move |c| crate::web_ctx::set_block_3p(&a, c.is_active()));
-    area.pack_start(&tp, false, false, 0);
-    let spell = gtk::CheckButton::with_label("Spellcheck (Indonesian / English)");
-    spell.set_active(crate::web_ctx::spellcheck());
-    let a = Rc::clone(app);
-    spell.connect_toggled(move |c| crate::web_ctx::set_spellcheck(&a, c.is_active()));
-    area.pack_start(&spell, false, false, 0);
-    let mem_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    mem_row.pack_start(
-        &gtk::Label::new(Some("Web page memory limit (MB, applies at next start)")),
-        false,
-        false,
-        0,
+    check(
+        area,
+        "Dark mode for web pages",
+        crate::dark_mode::enabled(app),
+        move |on| crate::dark_mode::set_enabled(&a, on),
     );
-    let (lo, hi) = crate::web_ctx::MEM_RANGE.into_inner();
-    let mem = gtk::SpinButton::with_range(f64::from(lo), f64::from(hi), 64.0);
-    mem.set_value(f64::from(crate::web_ctx::limit_mb()));
     let a = Rc::clone(app);
-    mem.connect_value_changed(move |m| crate::web_ctx::set_limit_mb(&a, m.value() as u32));
-    mem_row.pack_start(&mem, false, false, 0);
-    area.pack_start(&mem_row, false, false, 0);
-    let cache_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    cache_row.pack_start(
-        &gtk::Label::new(Some("Disk cache limit (MB, pruned at next start)")),
-        false,
-        false,
-        0,
+    check(
+        area,
+        "Spellcheck (Indonesian / English)",
+        crate::web_ctx::spellcheck(),
+        move |on| crate::web_ctx::set_spellcheck(&a, on),
     );
-    let (lo, hi) = crate::cache_cap::RANGE.into_inner();
-    let cache = gtk::SpinButton::with_range(f64::from(lo), f64::from(hi), 50.0);
-    cache.set_value(f64::from(crate::cache_cap::limit_mb()));
     let a = Rc::clone(app);
-    cache.connect_value_changed(move |c| crate::cache_cap::set_limit_mb(&a, c.value() as u32));
-    cache_row.pack_start(&cache, false, false, 0);
-    area.pack_start(&cache_row, false, false, 0);
-    let zoom = gtk::Button::with_label("Zoom levels\u{2026}");
+    check(
+        area,
+        "Developer tools (right-click Inspect; applies to new tabs)",
+        crate::web_ctx::dev_tools(),
+        move |on| crate::web_ctx::set_dev_tools(&a, on),
+    );
+
+    heading(area, "Memory and disk");
     let a = Rc::clone(app);
-    zoom.connect_clicked(move |_| crate::site_zoom::show_dialog(&a));
-    area.pack_start(&zoom, false, false, 0);
-    crate::privacy::ui::attach(app, &area);
-    crate::clear_data::attach(app, &area);
-    crate::clear_on_exit::attach(app, &area);
+    number(
+        area,
+        "Web page memory limit (MB, applies at next start)",
+        crate::web_ctx::MEM_RANGE,
+        64.0,
+        crate::web_ctx::limit_mb(),
+        move |v| crate::web_ctx::set_limit_mb(&a, v),
+    );
+    let a = Rc::clone(app);
+    number(
+        area,
+        "Disk cache limit (MB, pruned at next start)",
+        crate::cache_cap::RANGE,
+        50.0,
+        crate::cache_cap::limit_mb(),
+        move |v| crate::cache_cap::set_limit_mb(&a, v),
+    );
     let note = gtk::Label::new(Some(
         "Tab suspension and download folder: edit config.toml (restart required).",
     ));
     note.set_xalign(0.0);
+    note.set_line_wrap(true);
+    note.style_context().add_class("dim-label");
     area.pack_start(&note, false, false, 0);
-    crate::dialogs::run_dialog(&dialog);
+
+    heading(area, "Connection and cookies");
+    let a = Rc::clone(app);
+    check(
+        area,
+        "HTTPS-only mode (upgrade http:// to https://)",
+        crate::https_only::enabled(app),
+        move |on| crate::https_only::set_enabled(&a, on),
+    );
+    let a = Rc::clone(app);
+    check(
+        area,
+        "Block third-party cookies",
+        crate::web_ctx::block_3p(),
+        move |on| crate::web_ctx::set_block_3p(&a, on),
+    );
+    crate::privacy::ui::attach(app, area);
+    crate::clear_data::attach(app, area);
+    crate::clear_on_exit::attach(app, area);
+}
+
+fn check(area: &gtk::Box, label: &str, on: bool, set: impl Fn(bool) + 'static) {
+    let c = gtk::CheckButton::with_label(label);
+    c.set_active(on);
+    c.connect_toggled(move |c| set(c.is_active()));
+    area.pack_start(&c, false, false, 0);
+}
+
+fn number(
+    area: &gtk::Box,
+    label: &str,
+    range: std::ops::RangeInclusive<u32>,
+    step: f64,
+    value: u32,
+    set: impl Fn(u32) + 'static,
+) {
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    let l = gtk::Label::new(Some(label));
+    l.set_xalign(0.0);
+    row.pack_start(&l, true, true, 0);
+    let (lo, hi) = range.into_inner();
+    let spin = gtk::SpinButton::with_range(f64::from(lo), f64::from(hi), step);
+    spin.set_value(f64::from(value));
+    spin.connect_value_changed(move |s| set(s.value() as u32));
+    row.pack_start(&spin, false, false, 0);
+    area.pack_start(&row, false, false, 0);
 }
 
 const DESKTOP_ID: &str = "mmbrowser.desktop";

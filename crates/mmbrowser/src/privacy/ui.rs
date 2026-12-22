@@ -10,9 +10,7 @@ use super::proxy::{self, ProxyMode};
 use super::security_level::{self, SecurityLevel};
 
 pub(crate) fn attach(app: &Rc<BrowserApp>, area: &gtk::Box) {
-    let head = gtk::Label::new(Some("Privacy, proxy & Tor-like mode"));
-    head.set_xalign(0.0);
-    area.pack_start(&head, false, false, 0);
+    crate::panel::heading(area, "Privacy, proxy & Tor-like mode");
 
     let grid = gtk::Grid::new();
     grid.set_row_spacing(6);

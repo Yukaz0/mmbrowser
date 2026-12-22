@@ -52,7 +52,8 @@ Options:
   --lab-memlimit        Run per-web-process memory kill test (128 MB limit; spawns the fixture server)
   --lab-cache-cap       Run the disk cache cap test (pre-filled cache, 1 MB lab limit; spawns the fixture server)
   --lab-procnames       Run the web process naming + Task Manager data test (spawns the fixture server)
-  --lab-procrelease     Run the old-page web process release test (spawns the fixture server)"
+  --lab-procrelease     Run the old-page web process release test (spawns the fixture server)
+  --lab-pages           Run the in-window pages and URL bar click test"
     );
     println!(
         "  -V, --version         Print version and exit
@@ -146,6 +147,9 @@ pub(crate) fn run_labs(
         || util::flag("--lab-procrelease")
     {
         crate::labs_hygiene::run(app);
+    }
+    if util::flag("--lab-pages") {
+        crate::labs_pages::run(app);
     }
     if util::flag("--lab-bookmarks") {
         crate::labs_bookmarks::run(app);

@@ -42,6 +42,8 @@ pub mod labs_hygiene;
 #[cfg(feature = "labs")]
 pub mod labs_idle;
 #[cfg(feature = "labs")]
+pub mod labs_pages;
+#[cfg(feature = "labs")]
 pub mod labs_perms;
 #[cfg(feature = "labs")]
 pub mod labs_print;
@@ -71,6 +73,7 @@ pub mod lifecycle;
 pub mod menu_icons;
 pub mod navigation;
 pub mod page_state;
+pub mod panel;
 pub mod passwords;
 pub mod passwords_keyring;
 pub mod passwords_ui;

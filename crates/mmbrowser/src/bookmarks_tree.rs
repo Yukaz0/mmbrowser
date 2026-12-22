@@ -4,7 +4,6 @@ use std::rc::Rc;
 use gtk::prelude::*;
 
 use crate::app::BrowserApp;
-use crate::dialogs::{make_dialog, run_dialog};
 use crate::store_bookmarks::{clean_folder, BookmarkRow};
 
 type RefreshCb = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
@@ -94,7 +93,7 @@ fn selected_bookmark(view: &gtk::TreeView) -> Option<(String, String)> {
     Some((url, folder))
 }
 
-fn prompt_folder(parent: &gtk::Dialog, current: &str) -> Option<String> {
+fn prompt_folder(parent: &gtk::Window, current: &str) -> Option<String> {
     let dlg = gtk::Dialog::with_buttons(
         Some("Move to folder"),
         Some(parent),
@@ -124,8 +123,7 @@ fn prompt_folder(parent: &gtk::Dialog, current: &str) -> Option<String> {
     res
 }
 
-pub fn show_bookmarks(app: &Rc<BrowserApp>) {
-    let (dialog, area) = make_dialog(&app.window, "Bookmarks", 640, 440);
+pub(crate) fn build(app: &Rc<BrowserApp>, area: &gtk::Box) {
     let search = gtk::Entry::new();
     search.set_placeholder_text(Some("Search bookmarks or folders..."));
     let top = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -184,33 +182,26 @@ pub fn show_bookmarks(app: &Rc<BrowserApp>) {
             f();
         }
     });
-    let (a, d2) = (Rc::clone(app), dialog.clone());
+    let a = Rc::clone(app);
     tree.connect_row_activated(move |tv, path, _| {
         if let Some((u, _)) = selected_bookmark(tv) {
             a.open_tab(&u);
-            d2.response(gtk::ResponseType::Close);
         } else if tv.row_expanded(path) {
             tv.collapse_row(path);
         } else {
             tv.expand_row(path, false);
         }
     });
-    let (a, tv, d2) = (Rc::clone(app), tree.clone(), dialog.clone());
+    let (a, tv) = (Rc::clone(app), tree.clone());
     btn_open.connect_clicked(move |_| {
         if let Some((u, _)) = selected_bookmark(&tv) {
             a.open_tab(&u);
-            d2.response(gtk::ResponseType::Close);
         }
     });
-    let (a, tv, d2, sl) = (
-        Rc::clone(app),
-        tree.clone(),
-        dialog.clone(),
-        Rc::clone(&slot),
-    );
+    let (a, tv, sl) = (Rc::clone(app), tree.clone(), Rc::clone(&slot));
     btn_move.connect_clicked(move |_| {
         if let Some((u, cur)) = selected_bookmark(&tv) {
-            if let Some(next) = prompt_folder(&d2, &cur) {
+            if let Some(next) = prompt_folder(&a.window, &cur) {
                 a.store.borrow_mut().bookmark_set_folder(&u, &next).ok();
                 if let Some(f) = sl.borrow().clone() {
                     f();
@@ -239,8 +230,8 @@ pub fn show_bookmarks(app: &Rc<BrowserApp>) {
     });
     let a = Rc::clone(app);
     btn_exp.connect_clicked(move |_| crate::bookmarks_io::export_dialog(&a));
-    if let Some(f) = slot.borrow().clone() {
+    let f = slot.borrow().clone();
+    if let Some(f) = f {
         f();
     }
-    run_dialog(&dialog);
 }

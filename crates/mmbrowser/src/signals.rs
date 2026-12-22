@@ -14,6 +14,7 @@ pub fn connect_signals(app: &Rc<BrowserApp>) {
     let nb = app.notebook.clone();
     let me = Rc::clone(app);
     nb.connect_switch_page(move |_, _, page_num| {
+        crate::panel::close(&me);
         let Some(&id) = me.page_to_id.borrow().get(&page_num) else {
             return;
         };
@@ -122,6 +123,7 @@ pub fn connect_signals(app: &Rc<BrowserApp>) {
         });
     }
     crate::url_emphasis::wire(&app.url_entry);
+    crate::urlbar::select_all_on_click(&app.url_entry);
 
     {
         let me = Rc::clone(app);

@@ -62,7 +62,7 @@ pub fn open_tab_ex(app: &Rc<BrowserApp>, raw_url: &str, private: bool) -> i64 {
     crate::signals::configure_web_view(app, &view);
     crate::page_state::wire_view_chrome(app, &view, id);
     if url == "about:home" {
-        load_homepage(app, &view);
+        crate::homepage::load_homepage(app, &view);
     } else {
         crate::https_only::load(app, &view, url);
     }
@@ -231,30 +231,4 @@ pub fn jump_tab(app: &BrowserApp, n: u32) {
         return;
     }
     app.notebook.set_current_page(Some(n - 1));
-}
-
-pub(crate) fn load_homepage(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
-    let tabs = app.tabs.borrow();
-    let live_count = tabs.values().filter(|t| t.view.is_some()).count();
-    let sus_count = tabs.values().filter(|t| t.view.is_none()).count();
-    drop(tabs);
-
-    let (_, web_rss_kb, web_pss_kb) = crate::procstat::web_processes();
-    let ui_rss_kb = crate::procstat::rss_kb_self();
-    let pss_mb = (web_pss_kb + ui_rss_kb) / 1024;
-    let rss_mb = (web_rss_kb + ui_rss_kb) / 1024;
-
-    let pinned = app.store.borrow().pinned_list().unwrap_or_default();
-    let (engine_name, engine_tmpl) = crate::search::current_engine(app);
-
-    let html = crate::homepage::render(
-        &pinned,
-        live_count,
-        sus_count,
-        pss_mb,
-        rss_mb,
-        &engine_name,
-        &engine_tmpl,
-    );
-    view.load_html(&html, Some(crate::sanitize::HOME_BASE_URI));
 }

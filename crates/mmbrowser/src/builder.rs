@@ -27,7 +27,8 @@ pub fn build_ui() -> UiWidgets {
     window.set_default_size(1100, 720);
 
     let header = gtk::HeaderBar::new();
-    header.set_show_close_button(true);
+    // No close/minimise/maximise buttons (owner 2026-12-22): the window manager's keys do that.
+    header.set_show_close_button(false);
     header.set_custom_title(None::<&gtk::Widget>);
 
     let btn_sidebar = gtk::ToggleButton::new();
@@ -66,14 +67,14 @@ pub fn build_ui() -> UiWidgets {
     header.set_custom_title(Some(&url_entry));
 
     let btn_burger = gtk::MenuButton::new();
-    btn_burger.set_image(Some(&icon_widget(Icon::Dots)));
+    btn_burger.set_image(Some(&icon_widget(Icon::Menu)));
     btn_burger.set_tooltip_text(Some("Menu (Alt+M)"));
     btn_burger.set_focus_on_click(false);
 
     let split = crate::split::SplitView::build();
 
     let btn_bookmark = gtk::Button::new();
-    btn_bookmark.set_image(Some(&icon_widget(Icon::Star)));
+    btn_bookmark.set_image(Some(&icon_widget(Icon::Bookmark)));
     btn_bookmark.set_tooltip_text(Some("Bookmark page (Ctrl+D)"));
     btn_bookmark.set_focus_on_click(false);
 
@@ -82,10 +83,11 @@ pub fn build_ui() -> UiWidgets {
     btn_pin.set_tooltip_text(Some("Pin tab — keep alive (Alt+P)"));
     btn_pin.set_focus_on_click(false);
 
+    // pack_end fills from the right: the menu sits in the corner, page actions next to the URL.
+    header.pack_end(&btn_burger);
+    header.pack_end(&split.btn);
     header.pack_end(&btn_pin);
     header.pack_end(&btn_bookmark);
-    header.pack_end(&split.btn);
-    header.pack_end(&btn_burger);
 
     window.set_titlebar(Some(&header));
 
@@ -100,7 +102,8 @@ pub fn build_ui() -> UiWidgets {
     content.pack_start(&sidebar.root, false, false, 0);
     split.paned.pack1(&notebook, true, false);
     split.paned.pack2(&split.pane, true, false);
-    content.pack_start(&split.paned, true, true, 0);
+    let panel = crate::panel::Panel::build(&split.paned);
+    content.pack_start(&panel.stack, true, true, 0);
 
     let overlay = gtk::Overlay::new();
     overlay.add(&content);
@@ -147,6 +150,7 @@ pub fn build_ui() -> UiWidgets {
         find_bar,
         pw_bar,
         perm_bar,
+        panel,
         closed_tabs: RefCell::new(Vec::new()),
         downloads: Rc::new(RefCell::new(Vec::new())),
         is_fullscreen: Cell::new(false),

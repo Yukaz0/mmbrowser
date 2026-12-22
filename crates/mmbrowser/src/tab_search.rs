@@ -1,8 +1,8 @@
-// 9.10 tab search (Ctrl+Shift+A): a dialog listing every open tab across workspaces,
+// 9.10 tab search (Ctrl+Shift+A): a page listing every open tab across workspaces,
 // filtered live by case-insensitive substring on title or URL. Activating a row goes
 // through focus_tab(), whose switch-page handler also follows the tab's workspace.
 use gtk::prelude::*;
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use crate::app::BrowserApp;
@@ -68,8 +68,7 @@ fn row_widget(it: &Item) -> gtk::Widget {
     vb.upcast()
 }
 
-pub(crate) fn show(app: &Rc<BrowserApp>) {
-    let (dialog, area) = crate::dialogs::make_dialog(&app.window, "Search tabs", 520, 420);
+pub(crate) fn build(app: &Rc<BrowserApp>, area: &gtk::Box) {
     let entry = gtk::Entry::new();
     entry.set_placeholder_text(Some("Search open tabs..."));
     area.pack_start(&entry, false, false, 0);
@@ -79,12 +78,11 @@ pub(crate) fn show(app: &Rc<BrowserApp>) {
 
     let all = Rc::new(items(app));
     let shown: Rc<RefCell<Vec<i64>>> = Rc::default();
-    let pick: Rc<Cell<Option<i64>>> = Rc::default();
     let choose = {
-        let (pick, dialog) = (Rc::clone(&pick), dialog.clone());
+        let app = Rc::clone(app);
         Rc::new(move |id: i64| {
-            pick.set(Some(id));
-            dialog.response(gtk::ResponseType::Close);
+            crate::panel::close(&app);
+            activate(&app, id);
         })
     };
     let refresh = {
@@ -144,12 +142,6 @@ pub(crate) fn show(app: &Rc<BrowserApp>) {
         }
         webkit2gtk::glib::Propagation::Stop
     });
-
-    entry.grab_focus();
-    crate::dialogs::run_dialog(&dialog);
-    if let Some(id) = pick.get() {
-        activate(app, id);
-    }
 }
 
 #[cfg(test)]

@@ -165,7 +165,7 @@ display:grid;place-items:center;height:100vh;margin:0\">\
 <div style=\"text-align:center\">\
 <p style=\"font-size:15px\">{escaped_reason}</p>\
 <p style=\"color:#777;font-size:12px\">{escaped_url}</p>\
-<a href=\"{escaped_url}\" style=\"color:#7aa2f7\">Reload</a>\
+<a href=\"{escaped_url}\" style=\"color:#d98e5f\">Reload</a>\
 </div></body>"
     )
 }

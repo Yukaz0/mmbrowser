@@ -128,9 +128,8 @@ pub fn remove_host(app: &BrowserApp, host: &str) {
 
 type Slot = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
 
-/// Settings "Zoom levels...": list hosts with a stored zoom, Remove resets them to 100%.
-pub fn show_dialog(app: &Rc<BrowserApp>) {
-    let (dialog, area) = crate::dialogs::make_dialog(&app.window, "Zoom levels", 460, 360);
+/// "Zoom levels" page: list hosts with a stored zoom, Remove resets them to 100%.
+pub(crate) fn build(app: &Rc<BrowserApp>, area: &gtk::Box) {
     let (scroll, list) = crate::dialogs::make_list();
     area.pack_start(&scroll, true, true, 0);
     let slot: Slot = Rc::default();
@@ -140,12 +139,15 @@ pub fn show_dialog(app: &Rc<BrowserApp>) {
             list.remove(&c);
         }
         let rows = a.store.borrow().site_zoom_list().unwrap_or_default();
+        if rows.is_empty() {
+            crate::panel::empty_note(
+                &list,
+                "Every site is at 100%. Zoom a page with Ctrl++ and it appears here.",
+            );
+        }
         for (host, zoom) in rows {
             let hb = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-            let lbl = gtk::Label::new(Some(&format!(
-                "{host} \u{2014} {}%",
-                (zoom * 100.0).round()
-            )));
+            let lbl = gtk::Label::new(Some(&format!("{host}: {}%", (zoom * 100.0).round())));
             lbl.set_xalign(0.0);
             let del = gtk::Button::with_label("Remove");
             let (a2, sl2) = (Rc::clone(&a), Rc::clone(&sl));
@@ -168,5 +170,4 @@ pub fn show_dialog(app: &Rc<BrowserApp>) {
     if let Some(f) = f {
         f();
     }
-    crate::dialogs::run_dialog(&dialog);
 }

@@ -52,11 +52,11 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
     add_item(
         &vbox,
         &popover,
-        Icon::Star,
+        Icon::Bookmark,
         "Bookmarks",
         "Ctrl+D",
         move || {
-            crate::dialogs::show_bookmarks(&a);
+            crate::panel::open(&a, crate::panel::Page::Bookmarks);
         },
     );
     let a = Rc::clone(app);
@@ -67,7 +67,7 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
         "History",
         "Ctrl+H",
         move || {
-            crate::dialogs::show_history(&a);
+            crate::panel::open(&a, crate::panel::Page::History);
         },
     );
     let a = Rc::clone(app);
@@ -78,7 +78,7 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
         "Downloads",
         "Ctrl+J",
         move || {
-            crate::dialogs::show_downloads(&a);
+            crate::panel::open(&a, crate::panel::Page::Downloads);
         },
     );
     let a = Rc::clone(app);
@@ -89,18 +89,18 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
         "Passwords",
         "Alt+K",
         move || {
-            crate::passwords_ui::show_passwords_dialog(&a);
+            crate::panel::open(&a, crate::panel::Page::Passwords);
         },
     );
     let a = Rc::clone(app);
     add_item(
         &vbox,
         &popover,
-        Icon::Key,
+        Icon::Shield,
         "Site permissions",
         "",
         move || {
-            crate::dialogs::show_permissions(&a);
+            crate::panel::open(&a, crate::panel::Page::Permissions);
         },
     );
     add_sep(&vbox);
@@ -109,7 +109,7 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
     add_item(
         &vbox,
         &popover,
-        Icon::Plus,
+        Icon::Private,
         "New Private Tab",
         "Ctrl+Shift+N",
         move || {
@@ -120,7 +120,7 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
     add_item(
         &vbox,
         &popover,
-        Icon::Search,
+        Icon::Tabs,
         "Search Tabs",
         "Ctrl+Shift+A",
         move || {
@@ -131,7 +131,7 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
     add_item(
         &vbox,
         &popover,
-        Icon::Reload,
+        Icon::Undo,
         "Reopen Closed Tab",
         "Ctrl+Shift+T",
         move || {
@@ -164,7 +164,7 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
     add_item(
         &vbox,
         &popover,
-        Icon::Search,
+        Icon::Code,
         "View Source",
         "Ctrl+U",
         move || {
@@ -175,7 +175,7 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
     add_item(
         &vbox,
         &popover,
-        Icon::Search,
+        Icon::Reader,
         "Reader Mode",
         "Ctrl+Alt+R",
         move || {
@@ -186,14 +186,14 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
     add_item(
         &vbox,
         &popover,
-        Icon::NoImage,
+        Icon::Contrast,
         "Dark mode on this site",
         "",
         move || {
             crate::dark_mode::toggle_site(&a);
         },
     );
-    let (btn_js, js_lbl) = menu_button(Icon::Gear, "JavaScript on this site", "");
+    let (btn_js, js_lbl) = menu_button(Icon::Braces, "JavaScript on this site", "");
     {
         let (a, pop, lbl) = (Rc::clone(app), popover.clone(), js_lbl.clone());
         btn_js.connect_clicked(move |_| {
@@ -250,7 +250,7 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
     add_item(
         &vbox,
         &popover,
-        Icon::Save,
+        Icon::Export,
         "Export Session",
         "",
         move || {
@@ -272,14 +272,14 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
     add_item(
         &vbox,
         &popover,
-        Icon::Gear,
+        Icon::Activity,
         "Task Manager",
         "Shift+Esc",
         move || {
-            crate::task_manager::show(&a);
+            crate::panel::open(&a, crate::panel::Page::Tasks);
         },
     );
-    let win = app.window.clone();
+    let a = Rc::clone(app);
     add_item(
         &vbox,
         &popover,
@@ -287,7 +287,7 @@ pub(crate) fn build_menu_popup(app: &Rc<BrowserApp>, data_saver: &Rc<Cell<bool>>
         "Keyboard Shortcuts",
         "",
         move || {
-            crate::dialogs::show_cheatsheet(&win);
+            crate::panel::open(&a, crate::panel::Page::Shortcuts);
         },
     );
 

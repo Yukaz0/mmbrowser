@@ -1,12 +1,21 @@
-// Burger-menu icons drawn with cairo: no emoji glyphs, no icon-theme dependency,
-// and they follow the widget's text colour so they match any GTK theme.
+// Toolbar and menu icons drawn with cairo: no emoji glyphs, no icon-theme dependency, and they
+// follow the widget's text colour. Square ends, mitred corners and solid blocks, like the MM mark.
 
 use gtk::prelude::*;
 
 #[derive(Clone, Copy)]
 pub(crate) enum Icon {
     Keyboard,
-    Save,
+    Export,
+    Shield,
+    Private,
+    Tabs,
+    Undo,
+    Code,
+    Braces,
+    Reader,
+    Contrast,
+    Activity,
     NoImage,
     Pin,
     Home,
@@ -16,9 +25,9 @@ pub(crate) enum Icon {
     Plus,
     Close,
     Split,
-    Dots,
+    Menu,
     Sidebar,
-    Star,
+    Bookmark,
     Key,
     Search,
     History,
@@ -32,202 +41,202 @@ pub(crate) enum Icon {
 const SIZE: i32 = 16;
 
 fn draw(cr: &gtk::cairo::Context, icon: Icon) {
-    cr.set_line_width(1.5);
-    cr.set_line_cap(gtk::cairo::LineCap::Round);
-    cr.set_line_join(gtk::cairo::LineJoin::Round);
+    use std::f64::consts::PI;
+    cr.set_line_width(2.0);
+    cr.set_line_cap(gtk::cairo::LineCap::Butt);
+    cr.set_line_join(gtk::cairo::LineJoin::Miter);
     match icon {
         Icon::Keyboard => {
-            rounded_rect(cr, 1.5, 3.5, 13.0, 9.0, 2.0);
-            for x in [4.5, 7.0, 9.5, 12.0] {
-                dot(cr, x, 6.5);
+            cr.rectangle(1.0, 4.0, 14.0, 9.0);
+            for x in [4.0, 7.0, 10.0] {
+                block(cr, x, 6.0, 2.0, 2.0);
             }
-            cr.move_to(5.0, 10.0);
-            cr.line_to(11.0, 10.0);
+            block(cr, 5.0, 9.0, 6.0, 2.0);
         }
-        Icon::Save | Icon::Download => {
-            cr.move_to(8.0, 2.0);
-            cr.line_to(8.0, 10.0);
-            cr.move_to(4.5, 6.8);
-            cr.line_to(8.0, 10.2);
-            cr.line_to(11.5, 6.8);
-            cr.move_to(2.0, 11.0);
-            cr.line_to(2.0, 14.0);
-            cr.line_to(14.0, 14.0);
-            cr.line_to(14.0, 11.0);
+        Icon::Export => {
+            line(cr, &[(8.0, 11.0), (8.0, 5.0)]);
+            solid(cr, &[(3.5, 6.0), (12.5, 6.0), (8.0, 1.0)]);
+            line(cr, &[(2.0, 9.0), (2.0, 14.0), (14.0, 14.0), (14.0, 9.0)]);
+        }
+        Icon::Shield => {
+            line(
+                cr,
+                &[
+                    (3.0, 2.0),
+                    (13.0, 2.0),
+                    (13.0, 9.0),
+                    (8.0, 14.0),
+                    (3.0, 9.0),
+                ],
+            );
+            cr.close_path();
+        }
+        Icon::Private => {
+            // Hat and glasses.
+            block(cr, 4.0, 1.0, 8.0, 5.0);
+            line(cr, &[(1.0, 7.0), (15.0, 7.0)]);
+            cr.rectangle(2.0, 10.0, 4.0, 4.0);
+            cr.rectangle(10.0, 10.0, 4.0, 4.0);
+            line(cr, &[(6.0, 11.0), (10.0, 11.0)]);
+        }
+        Icon::Tabs => {
+            cr.rectangle(2.0, 6.0, 8.0, 8.0);
+            line(cr, &[(5.0, 2.0), (14.0, 2.0), (14.0, 11.0)]);
+        }
+        Icon::Undo => {
+            line(cr, &[(5.0, 5.0), (13.0, 5.0), (13.0, 13.0), (4.0, 13.0)]);
+            solid(cr, &[(6.0, 0.5), (6.0, 9.5), (1.0, 5.0)]);
+        }
+        Icon::Code => {
+            line(cr, &[(5.5, 3.5), (1.5, 8.0), (5.5, 12.5)]);
+            line(cr, &[(10.5, 3.5), (14.5, 8.0), (10.5, 12.5)]);
+        }
+        Icon::Braces => {
+            line(cr, &[(6.0, 2.0), (4.0, 2.0), (4.0, 14.0), (6.0, 14.0)]);
+            line(cr, &[(1.0, 8.0), (4.0, 8.0)]);
+            line(cr, &[(10.0, 2.0), (12.0, 2.0), (12.0, 14.0), (10.0, 14.0)]);
+            line(cr, &[(12.0, 8.0), (15.0, 8.0)]);
+        }
+        Icon::Reader => {
+            block(cr, 1.0, 2.0, 6.0, 6.0);
+            line(cr, &[(9.0, 3.0), (15.0, 3.0)]);
+            line(cr, &[(9.0, 7.0), (15.0, 7.0)]);
+            line(cr, &[(1.0, 11.0), (15.0, 11.0)]);
+            line(cr, &[(1.0, 15.0), (10.0, 15.0)]);
+        }
+        Icon::Contrast => {
+            cr.arc(8.0, 8.0, 6.0, 0.5 * PI, 1.5 * PI);
+            let _ = cr.fill();
+            cr.arc(8.0, 8.0, 6.0, 0.0, 2.0 * PI);
+        }
+        Icon::Activity => {
+            block(cr, 2.0, 9.0, 3.0, 5.0);
+            block(cr, 6.5, 2.0, 3.0, 12.0);
+            block(cr, 11.0, 6.0, 3.0, 8.0);
+        }
+        Icon::Download => {
+            line(cr, &[(8.0, 1.0), (8.0, 7.0)]);
+            line(cr, &[(2.0, 14.0), (14.0, 14.0)]);
+            solid(cr, &[(3.5, 6.0), (12.5, 6.0), (8.0, 11.0)]);
         }
         Icon::Print => {
-            rounded_rect(cr, 1.5, 6.0, 13.0, 6.0, 2.0);
-            cr.move_to(4.5, 6.0);
-            cr.line_to(4.5, 2.0);
-            cr.line_to(11.5, 2.0);
-            cr.line_to(11.5, 6.0);
-            cr.move_to(4.5, 9.5);
-            cr.line_to(11.5, 9.5);
-            cr.line_to(11.5, 14.0);
-            cr.line_to(4.5, 14.0);
-            cr.close_path();
+            line(cr, &[(5.0, 5.0), (5.0, 2.0), (11.0, 2.0), (11.0, 5.0)]);
+            block(cr, 1.0, 5.0, 14.0, 6.0);
+            line(cr, &[(5.0, 11.0), (5.0, 14.0), (11.0, 14.0), (11.0, 11.0)]);
         }
         Icon::Gear => {
-            cr.arc(8.0, 8.0, 3.0, 0.0, 2.0 * std::f64::consts::PI);
-            for (x0, y0, x1, y1) in [
-                (8.0, 1.5, 8.0, 4.0),
-                (8.0, 12.0, 8.0, 14.5),
-                (1.5, 8.0, 4.0, 8.0),
-                (12.0, 8.0, 14.5, 8.0),
-            ] {
-                cr.move_to(x0, y0);
-                cr.line_to(x1, y1);
-            }
+            // Two sliders: what the settings page does, and legible at 16 px.
+            line(cr, &[(1.0, 5.0), (15.0, 5.0)]);
+            line(cr, &[(1.0, 11.0), (15.0, 11.0)]);
+            block(cr, 9.0, 2.0, 3.0, 6.0);
+            block(cr, 4.0, 8.0, 3.0, 6.0);
         }
         Icon::NoImage => {
-            rounded_rect(cr, 1.5, 2.5, 13.0, 11.0, 2.0);
-            cr.move_to(2.5, 13.5);
-            cr.line_to(13.5, 2.5);
+            cr.rectangle(2.0, 3.0, 12.0, 10.0);
+            line(cr, &[(2.0, 13.0), (14.0, 3.0)]);
         }
         Icon::Pin => {
-            cr.move_to(5.5, 2.0);
-            cr.line_to(10.5, 2.0);
-            cr.line_to(10.0, 6.0);
-            cr.line_to(12.0, 8.5);
-            cr.line_to(4.0, 8.5);
-            cr.line_to(6.0, 6.0);
-            cr.close_path();
-            cr.move_to(8.0, 8.5);
-            cr.line_to(8.0, 14.0);
+            block(cr, 5.0, 1.0, 6.0, 6.0);
+            line(cr, &[(3.0, 8.0), (13.0, 8.0)]);
+            line(cr, &[(8.0, 8.0), (8.0, 15.0)]);
         }
-        Icon::Back | Icon::Forward => {
-            let (a, b) = if matches!(icon, Icon::Back) {
-                (10.5, 5.5)
-            } else {
-                (5.5, 10.5)
-            };
-            cr.move_to(a, 3.0);
-            cr.line_to(b, 8.0);
-            cr.line_to(a, 13.0);
-        }
+        Icon::Back => line(cr, &[(10.5, 3.0), (5.5, 8.0), (10.5, 13.0)]),
+        Icon::Forward => line(cr, &[(5.5, 3.0), (10.5, 8.0), (5.5, 13.0)]),
         Icon::Reload => {
-            cr.arc(8.0, 8.0, 5.0, 0.0, 1.5 * std::f64::consts::PI);
-            cr.move_to(7.5, 1.2);
-            cr.line_to(9.5, 3.0);
-            cr.line_to(7.5, 4.8);
+            cr.arc(8.0, 8.5, 5.0, 0.0, 1.5 * PI);
+            solid(cr, &[(8.0, 0.0), (8.0, 7.0), (12.5, 3.5)]);
         }
         Icon::Plus => {
-            cr.move_to(8.0, 3.0);
-            cr.line_to(8.0, 13.0);
-            cr.move_to(3.0, 8.0);
-            cr.line_to(13.0, 8.0);
+            line(cr, &[(8.0, 3.0), (8.0, 13.0)]);
+            line(cr, &[(3.0, 8.0), (13.0, 8.0)]);
         }
         Icon::Close => {
-            cr.move_to(4.0, 4.0);
-            cr.line_to(12.0, 12.0);
-            cr.move_to(12.0, 4.0);
-            cr.line_to(4.0, 12.0);
+            line(cr, &[(4.0, 4.0), (12.0, 12.0)]);
+            line(cr, &[(12.0, 4.0), (4.0, 12.0)]);
         }
         Icon::Split => {
-            rounded_rect(cr, 1.5, 2.5, 13.0, 11.0, 2.0);
-            cr.move_to(8.0, 2.5);
-            cr.line_to(8.0, 13.5);
+            cr.rectangle(2.0, 3.0, 4.0, 10.0);
+            cr.rectangle(10.0, 3.0, 4.0, 10.0);
         }
         Icon::Sidebar => {
-            rounded_rect(cr, 1.5, 2.5, 13.0, 11.0, 2.0);
-            cr.move_to(5.5, 2.5);
-            cr.line_to(5.5, 13.5);
+            cr.rectangle(2.0, 3.0, 12.0, 10.0);
+            block(cr, 2.0, 3.0, 4.0, 10.0);
         }
-        Icon::Star => {
-            let pts = [
-                (8.0, 1.8),
-                (9.8, 5.8),
-                (14.2, 6.3),
-                (10.9, 9.2),
-                (11.8, 13.6),
-                (8.0, 11.4),
-                (4.2, 13.6),
-                (5.1, 9.2),
-                (1.8, 6.3),
-                (6.2, 5.8),
-            ];
-            cr.move_to(pts[0].0, pts[0].1);
-            for &(x, y) in &pts[1..] {
-                cr.line_to(x, y);
-            }
+        Icon::Bookmark => {
+            line(
+                cr,
+                &[
+                    (4.0, 2.0),
+                    (12.0, 2.0),
+                    (12.0, 13.0),
+                    (8.0, 9.5),
+                    (4.0, 13.0),
+                ],
+            );
             cr.close_path();
         }
         Icon::Key => {
-            cr.arc(5.5, 8.0, 3.2, 0.0, 2.0 * std::f64::consts::PI);
-            cr.move_to(8.7, 8.0);
-            cr.line_to(14.5, 8.0);
-            cr.move_to(12.0, 8.0);
-            cr.line_to(12.0, 10.6);
-            cr.move_to(14.0, 8.0);
-            cr.line_to(14.0, 10.2);
+            cr.rectangle(2.0, 5.0, 5.0, 6.0);
+            line(cr, &[(7.0, 8.0), (14.0, 8.0), (14.0, 12.0)]);
+            line(cr, &[(10.5, 8.0), (10.5, 11.0)]);
         }
         Icon::Search => {
-            cr.arc(7.0, 7.0, 4.2, 0.0, 2.0 * std::f64::consts::PI);
-            cr.move_to(10.2, 10.2);
-            cr.line_to(14.0, 14.0);
+            cr.arc(6.5, 6.5, 4.5, 0.0, 2.0 * PI);
+            line(cr, &[(9.7, 9.7), (14.5, 14.5)]);
         }
         Icon::History => {
-            cr.arc(8.0, 8.0, 5.5, 0.0, 2.0 * std::f64::consts::PI);
-            cr.move_to(8.0, 4.8);
-            cr.line_to(8.0, 8.2);
-            cr.line_to(10.8, 9.6);
+            cr.arc(8.0, 8.0, 6.0, 0.0, 2.0 * PI);
+            line(cr, &[(8.0, 4.0), (8.0, 9.0), (11.5, 9.0)]);
         }
-        Icon::Dots => {
-            cr.set_line_width(2.2);
-            for x in [3.5, 8.0, 12.5] {
-                dot(cr, x, 8.0);
+        Icon::Menu => {
+            for y in [4.0, 8.0, 12.0] {
+                line(cr, &[(2.0, y), (14.0, y)]);
             }
         }
         Icon::Volume | Icon::Muted => {
-            cr.move_to(2.0, 6.0);
-            cr.line_to(5.0, 6.0);
-            cr.line_to(8.5, 3.0);
-            cr.line_to(8.5, 13.0);
-            cr.line_to(5.0, 10.0);
-            cr.line_to(2.0, 10.0);
-            cr.close_path();
+            solid(
+                cr,
+                &[
+                    (1.0, 6.0),
+                    (4.0, 6.0),
+                    (8.0, 2.5),
+                    (8.0, 13.5),
+                    (4.0, 10.0),
+                    (1.0, 10.0),
+                ],
+            );
             if matches!(icon, Icon::Volume) {
                 cr.new_sub_path();
-                cr.arc(8.5, 8.0, 3.0, -0.7, 0.7);
-                cr.new_sub_path();
-                cr.arc(8.5, 8.0, 5.2, -0.7, 0.7);
+                cr.arc(8.0, 8.0, 5.0, -0.8, 0.8);
             } else {
-                cr.move_to(10.8, 5.8);
-                cr.line_to(14.5, 10.2);
-                cr.move_to(14.5, 5.8);
-                cr.line_to(10.8, 10.2);
+                line(cr, &[(10.0, 5.5), (15.0, 10.5)]);
+                line(cr, &[(15.0, 5.5), (10.0, 10.5)]);
             }
         }
         Icon::Home => {
-            cr.move_to(1.5, 8.0);
-            cr.line_to(8.0, 2.0);
-            cr.line_to(14.5, 8.0);
-            cr.move_to(3.5, 7.0);
-            cr.line_to(3.5, 14.0);
-            cr.line_to(12.5, 14.0);
-            cr.line_to(12.5, 7.0);
-            cr.move_to(6.5, 14.0);
-            cr.line_to(6.5, 10.0);
-            cr.line_to(9.5, 10.0);
-            cr.line_to(9.5, 14.0);
+            line(cr, &[(1.0, 8.5), (8.0, 2.5), (15.0, 8.5)]);
+            line(cr, &[(4.0, 7.0), (4.0, 13.0), (12.0, 13.0), (12.0, 7.0)]);
         }
     }
     let _ = cr.stroke();
 }
 
-fn rounded_rect(cr: &gtk::cairo::Context, x: f64, y: f64, w: f64, h: f64, r: f64) {
-    use std::f64::consts::{FRAC_PI_2, PI};
+fn line(cr: &gtk::cairo::Context, pts: &[(f64, f64)]) {
     cr.new_sub_path();
-    cr.arc(x + w - r, y + r, r, -FRAC_PI_2, 0.0);
-    cr.arc(x + w - r, y + h - r, r, 0.0, FRAC_PI_2);
-    cr.arc(x + r, y + h - r, r, FRAC_PI_2, PI);
-    cr.arc(x + r, y + r, r, PI, PI + FRAC_PI_2);
-    cr.close_path();
+    for &(x, y) in pts {
+        cr.line_to(x, y);
+    }
 }
 
-fn dot(cr: &gtk::cairo::Context, x: f64, y: f64) {
-    cr.move_to(x, y);
-    cr.line_to(x + 0.01, y);
+/// Fills a shape at once, keeping the pending outline path out of it.
+fn solid(cr: &gtk::cairo::Context, pts: &[(f64, f64)]) {
+    let _ = cr.stroke();
+    line(cr, pts);
+    let _ = cr.fill();
+}
+
+fn block(cr: &gtk::cairo::Context, x: f64, y: f64, w: f64, h: f64) {
+    solid(cr, &[(x, y), (x + w, y), (x + w, y + h), (x, y + h)]);
 }
 
 /// A 16x16 icon widget tinted with the parent's foreground colour.
@@ -245,3 +254,7 @@ pub(crate) fn icon_widget(icon: Icon) -> gtk::DrawingArea {
     });
     area
 }
+
+#[cfg(test)]
+#[path = "menu_icons_tests.rs"]
+mod menu_icons_tests;

@@ -21,22 +21,7 @@ fn active_origin(app: &BrowserApp) -> Option<String> {
     extract_origin(&url)
 }
 
-pub fn show_passwords_dialog(app: &Rc<BrowserApp>) {
-    let dialog = gtk::Dialog::with_buttons(
-        Some("Passwords"),
-        Some(&app.window),
-        gtk::DialogFlags::MODAL | gtk::DialogFlags::DESTROY_WITH_PARENT,
-        &[("Close", gtk::ResponseType::Close)],
-    );
-    dialog.set_default_size(600, 420);
-
-    let area = dialog.content_area();
-    area.set_spacing(8);
-    area.set_margin_top(10);
-    area.set_margin_bottom(10);
-    area.set_margin_start(12);
-    area.set_margin_end(12);
-
+pub(crate) fn build(app: &Rc<BrowserApp>, area: &gtk::Box) {
     let search = gtk::Entry::new();
     search.set_placeholder_text(Some("Filter by site or username..."));
     area.pack_start(&search, false, false, 0);
@@ -84,7 +69,6 @@ pub fn show_passwords_dialog(app: &Rc<BrowserApp>) {
         let list_c = list.clone();
         let search_c = search.clone();
         let status_c = status.clone();
-        let dlg_c = dialog.clone();
         let cur_o = cur_origin.clone();
         let slot_c = Rc::clone(&refresh_slot);
         let refresh = Rc::new(move || {
@@ -93,6 +77,12 @@ pub fn show_passwords_dialog(app: &Rc<BrowserApp>) {
             }
             let q = search_c.text().trim().to_ascii_lowercase();
             let rows = app_rc.store.borrow().cred_list().unwrap_or_default();
+            if rows.is_empty() {
+                crate::panel::empty_note(
+                    &list_c,
+                    "No saved passwords. Sign in to a site and choose Save, or add one below.",
+                );
+            }
             for row in rows {
                 if !q.is_empty()
                     && !row.origin.to_ascii_lowercase().contains(&q)
@@ -113,15 +103,14 @@ pub fn show_passwords_dialog(app: &Rc<BrowserApp>) {
 
                 if cur_o.as_deref() == Some(row.origin.as_str()) {
                     let btn_fill = gtk::Button::with_label("Fill");
-                    let (a, o, u, st, d) = (
+                    let (a, o, u, st) = (
                         Rc::clone(&app_rc),
                         row.origin.clone(),
                         row.username.clone(),
                         status_c.clone(),
-                        dlg_c.clone(),
                     );
                     btn_fill.connect_clicked(move |_| match fill_active_tab(&a, &o, &u) {
-                        Ok(()) => d.response(gtk::ResponseType::Close),
+                        Ok(()) => crate::panel::close(&a),
                         Err(e) => st.set_text(&e),
                     });
                     hb.pack_start(&btn_fill, false, false, 0);
@@ -219,10 +208,8 @@ pub fn show_passwords_dialog(app: &Rc<BrowserApp>) {
         });
     }
 
-    if let Some(f) = refresh_slot.borrow().clone() {
+    let f = refresh_slot.borrow().clone();
+    if let Some(f) = f {
         f();
     }
-    dialog.show_all();
-    dialog.run();
-    dialog.close();
 }

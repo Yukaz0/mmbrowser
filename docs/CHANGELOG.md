@@ -1,5 +1,34 @@
 # CHANGELOG — mmbrowser
 
+## Phase 10.27 — Browser pages inside the window, URL select-all
+
+- Settings, Bookmarks, History, Downloads, Passwords, Site permissions, Site data, Zoom levels,
+  Search tabs, Task Manager and Keyboard shortcuts open as pages in the window (new `panel.rs`) with
+  a list of all pages on the left. Before, each was a modal dialog. They are GTK widgets, not web
+  tabs: no web process, and the page is destroyed on close.
+- Esc, Ctrl+W, Back, the close button, switching tab and navigating all leave the page.
+- Settings are grouped in sections. The wheel scrolls the page and never changes a combo box or number.
+- Empty lists say why they are empty.
+- The click that enters the URL field selects the whole URL. Drag still selects a part.
+- Removed the close, minimise and maximise buttons from the header bar.
+- Still dialogs: file choosers, print, download confirmation, folder/workspace name prompts.
+- New `--lab-pages`.
+
+## Phase 10.26 — Homepage, buttons and icons redesign
+
+- `about:home`: search field, memory in use with awake/asleep counts and the time they were taken,
+  and the sleeping tabs (most recent first; Enter or click goes to the tab). Pinned sites appear only
+  when the sidebar is hidden, or past the six it shows. Removed logo, greeting, clock, submit arrow
+  and the random-colour initials.
+- Fixed the active count, which showed 0 with one tab open.
+- Tab links use `mmb-tab:<id>`, honoured only on the homepage and only for a user gesture.
+- Accent is copper `#d98e5f` instead of `#7aa2f7`.
+  The logo (`packaging/mmbrowser.svg`, `.png`, `.webp`) uses it too.
+- Toolbar, workspace and pinned-site buttons have no filled boxes; the on-state is a copper bar.
+  The menu button moved to the right corner.
+- Icons redrawn with square ends and solid blocks. Every menu item now has its own icon; tests fail
+  if two icons look alike or the menu uses one twice.
+
 ## Phase 10.25 — Release web processes of old pages, closed and suspended tabs
 
 - Fixed a reference cycle in `passwords.rs`: the `mmbAuth` message handler held a strong clone of

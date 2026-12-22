@@ -128,7 +128,7 @@ pub async fn resume(app: &Rc<BrowserApp>, id: i64) {
     let has_fragment = url.contains('#');
     pending.set(scroll_y);
     if url == "about:home" {
-        crate::navigation::load_homepage(app, &view);
+        crate::homepage::load_homepage(app, &view);
     }
     {
         let v = view.clone();

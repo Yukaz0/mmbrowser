@@ -146,9 +146,7 @@ pub(crate) async fn clear_picked(
 
 /// Settings rows: https-only is elsewhere; this adds the "Clear browsing data" section.
 pub(crate) fn attach(app: &Rc<BrowserApp>, area: &gtk::Box) {
-    let head = gtk::Label::new(Some("Clear browsing data"));
-    head.set_xalign(0.0);
-    area.pack_start(&head, false, false, 0);
+    crate::panel::heading(area, "Clear browsing data");
     let checks: Vec<gtk::CheckButton> = [
         "Cookies and site data",
         "Cached images and files",
@@ -198,7 +196,7 @@ pub(crate) fn attach(app: &Rc<BrowserApp>, area: &gtk::Box) {
         });
     });
     let a = Rc::clone(app);
-    sites.connect_clicked(move |_| show_sites(&a));
+    sites.connect_clicked(move |_| crate::panel::open(&a, crate::panel::Page::SiteData));
 }
 
 fn fill(list: gtk::ListBox) {
@@ -207,9 +205,12 @@ fn fill(list: gtk::ListBox) {
         for c in list.children() {
             list.remove(&c);
         }
+        if items.is_empty() {
+            crate::panel::empty_note(&list, "No site has stored data.");
+        }
         for d in items {
             let name = d.name().map(|n| n.to_string()).unwrap_or_default();
-            let text = format!("{name} \u{2014} {} KB", d.size(d.types()) / 1024);
+            let text = format!("{name}: {} KB", d.size(d.types()) / 1024);
             let hb = gtk::Box::new(gtk::Orientation::Horizontal, 6);
             let lbl = gtk::Label::new(Some(&text));
             lbl.set_xalign(0.0);
@@ -232,10 +233,8 @@ fn fill(list: gtk::ListBox) {
     });
 }
 
-fn show_sites(app: &Rc<BrowserApp>) {
-    let (dialog, area) = crate::dialogs::make_dialog(&app.window, "Site data", 560, 400);
+pub(crate) fn build_sites(area: &gtk::Box) {
     let (scroll, list) = crate::dialogs::make_list();
     area.pack_start(&scroll, true, true, 0);
     fill(list);
-    crate::dialogs::run_dialog(&dialog);
 }

@@ -2,12 +2,8 @@
 // and every web process with RSS and PSS, and the total PSS. Refreshes every 2 s while open.
 // There is no per-tab column: WebKitGTK 4.1 has no API that maps a WebView to a pid, and
 // process-swap moves a tab between processes anyway.
-use std::cell::Cell;
-use std::rc::Rc;
-
 use gtk::prelude::*;
 
-use crate::app::BrowserApp;
 use crate::procstat::{task_rows, ProcRow};
 
 /// kB as MB with one decimal, e.g. 153600 -> "150.0".
@@ -41,8 +37,7 @@ fn fill(store: &gtk::ListStore, total: &gtk::Label) {
     ));
 }
 
-pub(crate) fn show(app: &Rc<BrowserApp>) {
-    let (dialog, area) = crate::dialogs::make_dialog(&app.window, "Task Manager", 520, 320);
+pub(crate) fn build(area: &gtk::Box) {
     let store = gtk::ListStore::new(&[
         u32::static_type(),
         String::static_type(),
@@ -79,17 +74,14 @@ pub(crate) fn show(app: &Rc<BrowserApp>) {
     area.pack_start(&total, false, false, 0);
     fill(&store, &total);
 
-    let open = Rc::new(Cell::new(true));
-    let o = Rc::clone(&open);
+    let alive = tree.downgrade();
     gtk::glib::timeout_add_local(std::time::Duration::from_secs(2), move || {
-        if !o.get() {
+        if alive.upgrade().is_none() {
             return gtk::glib::ControlFlow::Break;
         }
         fill(&store, &total);
         gtk::glib::ControlFlow::Continue
     });
-    crate::dialogs::run_dialog(&dialog);
-    open.set(false);
 }
 
 #[cfg(test)]

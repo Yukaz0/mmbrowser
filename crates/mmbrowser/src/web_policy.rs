@@ -1,12 +1,13 @@
 use std::rc::Rc;
 use webkit2gtk::{
-    HardwareAccelerationPolicy, NavigationPolicyDecision, NavigationPolicyDecisionExt,
+    glib, HardwareAccelerationPolicy, NavigationPolicyDecision, NavigationPolicyDecisionExt,
     PolicyDecisionExt, PolicyDecisionType, ResponsePolicyDecision, ResponsePolicyDecisionExt,
     SettingsExt, URIRequestExt, UserContentInjectedFrames, UserContentManagerExt, UserScript,
     UserScriptInjectionTime, WebView, WebViewExt,
 };
 
 use crate::app::BrowserApp;
+use crate::sanitize::HOME_BASE_URI;
 
 pub fn setup_web_view_settings(view: &WebView) {
     if let Some(s) = WebViewExt::settings(view) {
@@ -78,6 +79,16 @@ pub fn wire_policy_decision(app: &Rc<BrowserApp>, view: &WebView) {
                         if let Some(uri) = req.uri() {
                             let uri_str = uri.as_str();
                             if crate::crash_tls::try_proceed(&v_clone, uri_str) {
+                                decision.ignore();
+                                return true;
+                            }
+                            if let Some(id) = crate::homepage::tab_link_id(uri_str) {
+                                let home = v_clone.uri().is_some_and(|u| u == HOME_BASE_URI);
+                                if home && action.is_user_gesture() {
+                                    let me = Rc::clone(&app_rc);
+                                    // Deferred: focusing resumes a tab, not from inside a signal.
+                                    glib::idle_add_local_once(move || me.focus_tab(id));
+                                }
                                 decision.ignore();
                                 return true;
                             }

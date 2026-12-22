@@ -18,6 +18,9 @@ pub(crate) fn fire<T>(cb: &Cb<T>, v: T) {
     }
 }
 
+/// Pinned sites shown in the grid.
+pub(crate) const MAX_ESSENTIALS: usize = 6;
+
 pub struct Sidebar {
     pub root: gtk::Box,
     pub list: gtk::ListBox,
@@ -254,13 +257,14 @@ pub fn wire(app: &Rc<BrowserApp>) {
     crate::sidebar_menu::wire(app);
     crate::tab_mute::wire(app);
     crate::tab_order::wire(app);
+    crate::panel::wire(app);
     let sites = app
         .store
         .borrow()
         .pinned_list()
         .unwrap_or_default()
         .into_iter()
-        .take(6)
+        .take(MAX_ESSENTIALS)
         .map(|p| (p.label, p.url))
         .collect::<Vec<_>>();
     app.sidebar.set_essentials(&sites);

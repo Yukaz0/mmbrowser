@@ -21,6 +21,7 @@ pub struct BrowserExtras {
     pub find_bar: FindBar,
     pub pw_bar: PasswordBar,
     pub perm_bar: PermBar,
+    pub panel: crate::panel::Panel,
     pub closed_tabs: RefCell<Vec<(String, String)>>,
     pub downloads: Rc<RefCell<Vec<DownloadItem>>>,
     pub is_fullscreen: Cell<bool>,

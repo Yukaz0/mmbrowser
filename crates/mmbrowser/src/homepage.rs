@@ -1,92 +1,177 @@
-// Phase 5.0 about:home homepage renderer.
+// about:home (10.26): a search field, what the browser is using now, the sleeping tabs to go back
+// to, and the pinned sites when the sidebar is not already showing them.
 //
-// Produces a self-contained HTML string (inline CSS, zero external resources)
-// displayed via WebView::load_html(). No JS fetch, no network calls.
-//
-// Style constraints (AGENTS.md): dark theme, system-ui, max 4px radius,
-// no gradients, no glassmorphism.
+// Produces a self-contained HTML string (inline CSS, no script, no external resources) displayed
+// via WebView::load_html(). Style constraints (AGENTS.md): dark theme, system font, max 4px
+// radius, no gradients, no glassmorphism. The accent marks focus only.
 
-use crate::store::PinnedSite;
+use std::rc::Rc;
+use webkit2gtk::WebViewExt;
 
-/// Colours (hex inline, intentionally minimal palette).
+use crate::app::BrowserApp;
+use crate::store::{PinnedSite, TabRow};
+
 const BG: &str = "#1b1b20";
 const FG: &str = "#e6e6ea";
-const MUTED: &str = "#8e8e9c";
-const ACCENT: &str = "#7aa2f7";
-const CARD_BG: &str = "#23232a";
-const BORDER: &str = "#3c3c48";
-const LOGO_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 128 128" aria-hidden="true"><rect x="2" y="2" width="124" height="124" rx="4" fill="#1b1b20" stroke="#3c3c48" stroke-width="2"/><rect x="10" y="10" width="108" height="108" rx="2" fill="none" stroke="#23232a" stroke-width="1"/><path d="M18 87 V29 H28 L39 48 L50 29 H60 V87 H50 V48 L39 66 L28 48 V87 Z" fill="#7aa2f7"/><path d="M68 87 V29 H78 L89 48 L100 29 H110 V87 H100 V48 L89 66 L78 48 V87 Z" fill="#e6e6ea"/><rect x="18" y="95" width="42" height="5" rx="1" fill="#7aa2f7"/><rect x="68" y="95" width="42" height="5" rx="1" fill="#3c3c48"/></svg>"##;
+const MUTED: &str = "#9c9ca9";
+const SURFACE: &str = "#23232a";
+const BORDER: &str = "#74747f";
+pub(crate) const ACCENT: &str = "#d98e5f";
 
-/// Render the full homepage HTML.
-pub(crate) fn render(
-    pinned: &[PinnedSite],
-    live_count: usize,
-    sus_count: usize,
-    pss_mb: u64,
-    rss_mb: u64,
-    engine_name: &str,
-    engine_template: &str,
-) -> String {
-    let greeting = greeting_text();
-    let form_html = render_search_form(engine_name, engine_template);
-    let dial_html = render_dial(pinned);
-    let stats_html = render_stats(live_count, sus_count, pss_mb, rss_mb);
+/// Links of this scheme focus an open tab; only honoured on the homepage (web_policy.rs).
+const TAB_SCHEME: &str = "mmb-tab:";
+const MAX_SLEEPING: usize = 8;
 
+pub(crate) struct Home<'a> {
+    pub pinned: &'a [PinnedSite],
+    /// Every sleeping tab, any order.
+    pub sleeping: &'a [TabRow],
+    pub awake: usize,
+    pub ram_mb: u64,
+    pub now_ms: i64,
+    /// Local time "HH:MM": the page is a snapshot, so its figures carry their time.
+    pub clock: &'a str,
+    pub suspend_after_secs: i64,
+    pub engine_name: &'a str,
+    pub engine_template: &'a str,
+}
+
+pub(crate) fn load_homepage(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
+    let (sleeping_ids, awake) = {
+        let tabs = app.tabs.borrow();
+        let ids: Vec<i64> = tabs
+            .iter()
+            .filter(|(_, t)| t.view.is_none())
+            .map(|(id, _)| *id)
+            .collect();
+        // A tab that is being opened or resumed is not in the map with its view yet.
+        let known = tabs.values().any(|t| t.view.as_ref() == Some(view));
+        let awake = tabs.len() - ids.len() + usize::from(!known);
+        (ids, awake)
+    };
+    let store = app.store.borrow();
+    let mut sleeping = store.all().unwrap_or_default();
+    sleeping.retain(|r| sleeping_ids.contains(&r.id) && !crate::sanitize::is_home_uri(&r.url));
+    // The sidebar already lists the first pinned sites.
+    let in_sidebar = match store.kv_get("sidebar_visible").as_deref() {
+        Some("0") => 0,
+        _ => crate::sidebar::MAX_ESSENTIALS,
+    };
+    let pinned: Vec<_> = store
+        .pinned_list()
+        .unwrap_or_default()
+        .into_iter()
+        .skip(in_sidebar)
+        .collect();
+    drop(store);
+    let (engine_name, engine_template) = crate::search::current_engine(app);
+    let clock = webkit2gtk::glib::DateTime::now_local().and_then(|d| d.format("%H:%M"));
+    let html = render(&Home {
+        pinned: &pinned,
+        sleeping: &sleeping,
+        awake,
+        ram_mb: crate::procstat::task_rows()
+            .iter()
+            .map(|r| r.pss_kb)
+            .sum::<u64>()
+            / 1024,
+        now_ms: crate::ui::now_ms(),
+        clock: clock.as_deref().unwrap_or("--:--"),
+        suspend_after_secs: app.config.suspend_after_secs,
+        engine_name: &engine_name,
+        engine_template: &engine_template,
+    });
+    view.load_html(&html, Some(crate::sanitize::HOME_BASE_URI));
+}
+
+pub(crate) fn render(h: &Home) -> String {
+    let form_html = render_search_form(h.engine_name, h.engine_template);
+    let sleeping_html = render_sleeping(h);
+    let pinned_html = render_pinned(h.pinned);
+    let (ram, awake, asleep, clock) = (h.ram_mb, h.awake, h.sleeping.len(), h.clock);
     format!(
-        r#"<!doctype html><meta charset=utf-8>
+        r#"<!doctype html><html lang=en><meta charset=utf-8>
 <title>New Tab</title>
 <style>
 *{{box-sizing:border-box;margin:0;padding:0}}
-body{{background:{BG};color:{FG};font-family:system-ui,sans-serif;
-  display:flex;flex-direction:column;align-items:center;
-  min-height:100vh;padding:0 16px 40px}}
-header{{width:100%;max-width:640px;padding:44px 0 30px;text-align:center}}
-.brand{{display:flex;justify-content:center;margin-bottom:14px}}
-.brand svg{{width:44px;height:44px;display:block}}
-h1{{font-size:20px;font-weight:500;color:{MUTED};letter-spacing:0.04em}}
-.search-wrap{{width:100%;max-width:640px;margin-bottom:40px}}
-.search-wrap form{{display:flex;gap:8px}}
-.search-wrap input{{
-  flex:1;padding:10px 14px;font-size:15px;font-family:inherit;
-  background:{CARD_BG};color:{FG};border:1px solid {BORDER};
-  border-radius:4px;outline:none}}
-.search-wrap input:focus{{border-color:{ACCENT}}}
-.search-wrap button{{
-  padding:10px 16px;background:{ACCENT};color:{BG};
-  border:none;border-radius:4px;font-size:15px;cursor:pointer;
-  font-family:inherit;font-weight:600}}
-.search-wrap button:hover{{opacity:0.85}}
-.hint{{font-size:11px;color:{MUTED};margin-top:6px;padding-left:2px}}
-.dial{{width:100%;max-width:640px;margin-bottom:32px}}
-.dial-title{{font-size:14px;color:{MUTED};margin-bottom:10px}}
-.dial-grid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px}}
-.dial-item{{
-  display:flex;flex-direction:column;align-items:center;gap:6px;
-  padding:14px 8px;background:{CARD_BG};border:1px solid {BORDER};
-  border-radius:4px;text-decoration:none;color:{FG};
-  transition:border-color 0.15s}}
-.dial-item:hover{{border-color:{ACCENT};color:{ACCENT}}}
-.dial-icon{{
-  width:36px;height:36px;border-radius:4px;
-  display:flex;align-items:center;justify-content:center;
-  font-size:13px;font-weight:700;color:{BG};
-  text-transform:uppercase;letter-spacing:0.02em}}
-.dial-label{{font-size:12px;text-align:center;max-width:90px;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
-.stats{{
-  width:100%;max-width:640px;padding:10px 14px;
-  background:{CARD_BG};border:1px solid {BORDER};border-radius:4px;
-  font-size:12px;color:{MUTED};display:flex;gap:16px;align-items:center}}
+body{{background:{BG};color:{FG};font:15px/1.4 system-ui,sans-serif;
+  padding:11vh 24px 48px clamp(24px,9vw,140px)}}
+main{{max-width:680px}}
+h1{{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+a{{color:inherit;text-decoration:none;cursor:pointer}}
+input{{width:100%;height:48px;padding:0 14px;font:inherit;font-size:17px;
+  background:{SURFACE};color:{FG};border:0;border-bottom:2px solid {BORDER};
+  border-radius:4px 4px 0 0;outline:0}}
+input:focus{{border-bottom-color:{ACCENT}}}
+input::placeholder{{color:{MUTED};opacity:1}}
+.now{{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:44px 0 28px}}
+.now strong{{font-size:34px;font-weight:600;line-height:1}}
+.now span,.note{{color:{MUTED}}}
+h2{{font-size:15px;font-weight:600;margin-bottom:6px}}
+.tabs{{list-style:none;margin:0 -10px}}
+.tabs a{{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,170px) 76px;gap:16px;
+  align-items:center;min-height:44px;padding:0 10px;border-radius:4px}}
+.tabs span{{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+.tabs span+span{{color:{MUTED};font-size:13px}}
+.tabs span:last-child{{text-align:right}}
+.pins{{display:flex;flex-wrap:wrap;gap:0 4px;margin:28px -10px 0}}
+.pins a{{padding:0 10px;line-height:44px;border-radius:4px}}
+a:hover{{background:{SURFACE}}}
+a:active{{background:{BG}}}
+a:focus-visible{{outline:2px solid {ACCENT};outline-offset:-2px}}
+@media(max-width:520px){{.tabs a{{grid-template-columns:minmax(0,1fr) 76px}}.tabs span:nth-child(2){{display:none}}}}
 </style>
-<header><div class=brand>{LOGO_SVG}</div><h1>{greeting}</h1></header>
-<div class=search-wrap>
-  {form_html}
-  <p class=hint>Omnibox: @ddg &nbsp;@yt &nbsp;@gh &nbsp;@wiki</p>
-</div>
-{dial_html}
-{stats_html}
+<main>
+<h1>New Tab</h1>
+{form_html}
+<p class=now><strong>{ram} MB</strong><span>{awake} awake, {asleep} asleep at {clock}</span></p>
+{sleeping_html}
+{pinned_html}
+</main>
 "#
     )
+}
+
+fn render_sleeping(h: &Home) -> String {
+    if h.sleeping.is_empty() {
+        let after = duration(h.suspend_after_secs * 1000);
+        return format!(
+            "<p class=note>No sleeping tabs. A tab you leave for {after} goes to sleep and gives its memory back.</p>"
+        );
+    }
+    let mut rows: Vec<&TabRow> = h.sleeping.iter().collect();
+    rows.sort_by_key(|r| std::cmp::Reverse(r.last_focus_ms));
+    let mut items = String::new();
+    for r in rows.into_iter().take(MAX_SLEEPING) {
+        let host = crate::store_zoom::host_of(&r.url).unwrap_or_default();
+        let title = r.title.as_deref().filter(|t| !t.is_empty());
+        let ago = match r.last_focus_ms {
+            0 => String::new(),
+            t => format!("{} ago", duration(h.now_ms - t)),
+        };
+        items.push_str(&format!(
+            "<li><a href=\"{TAB_SCHEME}{}\"><span>{}</span><span>{}</span><span>{ago}</span></a></li>",
+            r.id,
+            escape_html_inline(title.unwrap_or(&r.url)),
+            escape_html_inline(host.trim_start_matches("www.")),
+        ));
+    }
+    format!("<h2>Sleeping tabs</h2><ul class=tabs>{items}</ul>")
+}
+
+/// Coarse length of time: "40 s", "12 min", "3 h", "2 d".
+fn duration(ms: i64) -> String {
+    match ms.max(0) / 1000 {
+        s @ 0..=119 => format!("{s} s"),
+        s @ 120..=7199 => format!("{} min", s / 60),
+        s @ 7200..=172_799 => format!("{} h", s / 3600),
+        s => format!("{} d", s / 86_400),
+    }
+}
+
+/// Tab id of a homepage tab link.
+pub(crate) fn tab_link_id(uri: &str) -> Option<i64> {
+    uri.strip_prefix(TAB_SCHEME)?.parse().ok()
 }
 
 fn percent_decode(s: &str) -> String {
@@ -111,7 +196,7 @@ fn percent_decode(s: &str) -> String {
 }
 
 fn render_search_form(engine_name: &str, tmpl: &str) -> String {
-    let placeholder = escape_attr(&format!("Search {engine_name}..."));
+    let placeholder = escape_attr(&format!("Search {engine_name}"));
     if let Some((action, query)) = tmpl.split_once('?') {
         let mut param = None;
         let mut hidden = String::new();
@@ -130,7 +215,7 @@ fn render_search_form(engine_name: &str, tmpl: &str) -> String {
         }
         if let Some(p) = param {
             return format!(
-                r#"<form action="{}" method=GET>{hidden}<input name="{}" placeholder="{placeholder}" autofocus autocomplete=off><button type=submit>&#x2192;</button></form>"#,
+                r#"<form action="{}" method=GET>{hidden}<input name="{}" placeholder="{placeholder}" aria-label="{placeholder}" autofocus autocomplete=off></form>"#,
                 escape_attr(action),
                 escape_attr(&percent_decode(p))
             );
@@ -138,32 +223,8 @@ fn render_search_form(engine_name: &str, tmpl: &str) -> String {
     }
     let esc_tmpl = escape_attr(tmpl);
     format!(
-        r#"<form onsubmit="event.preventDefault();var q=encodeURIComponent(this.q.value);window.location.href=this.dataset.tmpl.replace(/%s/g,q)" data-tmpl="{esc_tmpl}"><input name=q placeholder="{placeholder}" autofocus autocomplete=off><button type=submit>&#x2192;</button></form>"#
+        r#"<form onsubmit="event.preventDefault();var q=encodeURIComponent(this.q.value);window.location.href=this.dataset.tmpl.replace(/%s/g,q)" data-tmpl="{esc_tmpl}"><input name=q placeholder="{placeholder}" aria-label="{placeholder}" autofocus autocomplete=off></form>"#
     )
-}
-
-fn time_label(hour: i32) -> &'static str {
-    match hour {
-        5..=11 => "Good morning",
-        12..=17 => "Good afternoon",
-        18..=21 => "Good evening",
-        _ => "Good night",
-    }
-}
-
-fn greeting_text() -> String {
-    if let Ok(dt) = webkit2gtk::glib::DateTime::now_local() {
-        let h = dt.hour();
-        format!("{}, {:02}:{:02}", time_label(h), h, dt.minute())
-    } else {
-        let secs = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
-        let total_mins = (secs / 60) % (24 * 60);
-        let h = (total_mins / 60) as i32;
-        format!("{}, {:02}:{:02}", time_label(h), h, total_mins % 60)
-    }
 }
 
 pub(crate) fn is_allowed_pin_url(url: &str) -> bool {
@@ -180,69 +241,19 @@ pub(crate) fn is_allowed_pin_url(url: &str) -> bool {
             .is_some_and(|s| s.eq_ignore_ascii_case("https://"))
 }
 
-fn render_dial(pinned: &[PinnedSite]) -> String {
-    let mut items = String::new();
-    for site in pinned {
-        if !is_allowed_pin_url(&site.url) {
-            continue;
-        }
-        let color = domain_color(&site.url);
-        let initials = escape_html_inline(&domain_initials(&site.url));
-        let esc_url = escape_attr(&site.url);
-        let esc_label = escape_html_inline(&site.label);
-        items.push_str(&format!(
-            r#"<a href="{esc_url}" class=dial-item>
-  <span class=dial-icon style="background:{color}">{initials}</span>
-  <span class=dial-label>{esc_label}</span>
-</a>"#
-        ));
-    }
+fn render_pinned(pinned: &[PinnedSite]) -> String {
+    let items: String = pinned
+        .iter()
+        .filter(|s| is_allowed_pin_url(&s.url))
+        .map(|s| {
+            let (url, label) = (escape_attr(&s.url), escape_html_inline(&s.label));
+            format!("<a href=\"{url}\">{label}</a>")
+        })
+        .collect();
     if items.is_empty() {
         return String::new();
     }
-    format!(
-        r#"<div class=dial>
-<div class=dial-title>Pinned</div>
-<div class=dial-grid>{items}</div>
-</div>"#
-    )
-}
-
-fn render_stats(live: usize, sus: usize, pss_mb: u64, rss_mb: u64) -> String {
-    format!(
-        r#"<section class=stats>
-  <span>{live} active</span>
-  <span>{sus} suspended</span>
-  <span>RAM ~{pss_mb} MB PSS / {rss_mb} MB RSS</span>
-</section>"#
-    )
-}
-
-/// Deterministic color from domain string (simple hash into a hand-tuned palette).
-fn domain_color(url: &str) -> String {
-    let domain = extract_domain(url);
-    let hash: u32 = domain
-        .bytes()
-        .fold(5381u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32));
-    let palette = [
-        "#5c8a6e", "#7a6fbf", "#bf7a52", "#5a8abf", "#bf5a7a", "#7abf5a", "#bf9e5a", "#5abfbf",
-        "#bf5a5a", "#8abf5a",
-    ];
-    palette[(hash as usize) % palette.len()].to_string()
-}
-
-fn domain_initials(url: &str) -> String {
-    let d = extract_domain(url);
-    let base = d.trim_start_matches("www.");
-    let chars: Vec<char> = base.chars().take(2).collect();
-    chars.iter().collect::<String>().to_uppercase()
-}
-
-pub(crate) fn extract_domain(url: &str) -> &str {
-    let s = url
-        .trim_start_matches("https://")
-        .trim_start_matches("http://");
-    s.split('/').next().unwrap_or(s)
+    format!("<nav class=pins aria-label=\"Pinned sites\">{items}</nav>")
 }
 
 fn escape_html_inline(s: &str) -> String {

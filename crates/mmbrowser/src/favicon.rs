@@ -82,7 +82,7 @@ pub(crate) fn build_essential_button(
     lbl.set_ellipsize(gtk::pango::EllipsizeMode::End);
     lbl.set_width_chars(4);
     lbl.set_max_width_chars(8);
-    lbl.set_xalign(0.5);
+    lbl.set_xalign(0.0);
     hb.pack_start(&icon, false, false, 0);
     hb.pack_start(&lbl, true, true, 0);
     b.add(&hb);

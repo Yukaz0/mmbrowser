@@ -839,6 +839,10 @@ Disk and process hygiene (owner 2026-11-29):
       navigation, close or suspend (D13). `--lab-procrelease` 8/8. Same phase: adblock recompiles
       when the rules JSON is newer than the compiled cache (4.1 s, pages opened meanwhile are
       unfiltered; broken JSON falls back to the old cache), and a `GError` double free is fixed.
+- [x] 10.26 Homepage, button and icon redesign, copper accent (owner 2026-12-22).
+      Verify: `cargo test homepage` and `cargo test menu_icons`, plus `scripts/verify.sh`.
+- [x] 10.27 Settings and the other dialogs as in-window pages; URL click selects all (owner 2026-12-22).
+      Verify: `scripts/runlabs.sh BIN OUT pages`, plus `scripts/verify.sh`.
 
 Organisation:
 - [x] 10.11 Bookmark folders (store column + tree in the dialog); import keeps

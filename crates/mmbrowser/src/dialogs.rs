@@ -4,29 +4,6 @@ use std::rc::Rc;
 
 use crate::app::BrowserApp;
 
-pub(crate) fn make_dialog(
-    parent: &gtk::Window,
-    title: &str,
-    w: i32,
-    h: i32,
-) -> (gtk::Dialog, gtk::Box) {
-    let flags = gtk::DialogFlags::MODAL | gtk::DialogFlags::DESTROY_WITH_PARENT;
-    let d = gtk::Dialog::with_buttons(
-        Some(title),
-        Some(parent),
-        flags,
-        &[("Close", gtk::ResponseType::Close)],
-    );
-    d.set_default_size(w, h);
-    let area = d.content_area();
-    area.set_spacing(8);
-    area.set_margin_top(10);
-    area.set_margin_bottom(10);
-    area.set_margin_start(12);
-    area.set_margin_end(12);
-    (d, area)
-}
-
 pub(crate) fn make_list() -> (gtk::ScrolledWindow, gtk::ListBox) {
     let list = gtk::ListBox::new();
     list.set_selection_mode(gtk::SelectionMode::None);
@@ -54,14 +31,7 @@ fn two_line_btn(title: &str, sub: &str) -> gtk::Button {
     btn
 }
 
-pub(crate) fn run_dialog(d: &gtk::Dialog) {
-    d.show_all();
-    d.run();
-    d.close();
-}
-
-pub fn show_cheatsheet(parent: &gtk::Window) {
-    let (dialog, area) = make_dialog(parent, "Keyboard Shortcuts", 440, -1);
+pub(crate) fn build_shortcuts(area: &gtk::Box) {
     let grid = gtk::Grid::new();
     grid.set_row_spacing(6);
     grid.set_column_spacing(24);
@@ -92,6 +62,7 @@ pub fn show_cheatsheet(parent: &gtk::Window) {
         ("F12 / Ctrl+Shift+I", "Developer Tools"),
         ("Shift+Esc", "Task Manager"),
         ("Alt+M", "Menu"),
+        ("Esc", "Leave a browser page such as Settings"),
     ];
     for (i, (key, action)) in shortcuts.iter().enumerate() {
         let k = gtk::Label::new(None);
@@ -103,7 +74,6 @@ pub fn show_cheatsheet(parent: &gtk::Window) {
         grid.attach(&a, 1, i as i32, 1, 1);
     }
     area.pack_start(&grid, true, true, 0);
-    run_dialog(&dialog);
 }
 
 type RefreshCb = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
@@ -111,12 +81,11 @@ type RefreshCb = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
 #[path = "bookmarks_tree.rs"]
 mod bookmarks_tree;
 
-pub fn show_bookmarks(app: &Rc<BrowserApp>) {
-    bookmarks_tree::show_bookmarks(app);
+pub(crate) fn build_bookmarks(app: &Rc<BrowserApp>, area: &gtk::Box) {
+    bookmarks_tree::build(app, area);
 }
 
-pub fn show_history(app: &Rc<BrowserApp>) {
-    let (dialog, area) = make_dialog(&app.window, "History", 600, 420);
+pub(crate) fn build_history(app: &Rc<BrowserApp>, area: &gtk::Box) {
     let top = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     let search = gtk::Entry::new();
     search.set_placeholder_text(Some("Search history..."));
@@ -128,21 +97,29 @@ pub fn show_history(app: &Rc<BrowserApp>) {
     area.pack_start(&scroll, true, true, 0);
 
     let slot: RefreshCb = Rc::default();
-    let (a, lc, sc, dc) = (Rc::clone(app), list, search.clone(), dialog.clone());
+    let (a, lc, sc) = (Rc::clone(app), list, search.clone());
     *slot.borrow_mut() = Some(Rc::new(move || {
         for c in lc.children() {
             lc.remove(&c);
         }
         let q = sc.text().to_string();
-        for (url, title, _) in a.store.borrow().search_history(&q, 100).unwrap_or_default() {
+        let rows = a.store.borrow().search_history(&q, 100).unwrap_or_default();
+        if rows.is_empty() {
+            let text = if q.trim().is_empty() {
+                "No history yet. Pages you visit appear here."
+            } else {
+                "No page matches this search."
+            };
+            crate::panel::empty_note(&lc, text);
+        }
+        for (url, title, _) in rows {
             let shown = title
                 .filter(|t| !t.is_empty())
                 .unwrap_or_else(|| url.clone());
             let open = two_line_btn(&shown, &url);
-            let (a2, u, d2) = (Rc::clone(&a), url, dc.clone());
+            let (a2, u) = (Rc::clone(&a), url);
             open.connect_clicked(move |_| {
                 a2.open_tab(&u);
-                d2.response(gtk::ResponseType::Close);
             });
             let lr = gtk::ListBoxRow::new();
             lr.add(&open);
@@ -164,14 +141,13 @@ pub fn show_history(app: &Rc<BrowserApp>) {
             f();
         }
     });
-    if let Some(f) = slot.borrow().clone() {
+    let f = slot.borrow().clone();
+    if let Some(f) = f {
         f();
     }
-    run_dialog(&dialog);
 }
 
-pub fn show_downloads(app: &Rc<BrowserApp>) {
-    let (dialog, area) = make_dialog(&app.window, "Downloads", 560, 360);
+pub(crate) fn build_downloads(app: &Rc<BrowserApp>, area: &gtk::Box) {
     let top = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     let dir_lbl = gtk::Label::new(Some(&app.download_dir.to_string_lossy()));
     dir_lbl.set_xalign(0.0);
@@ -189,11 +165,9 @@ pub fn show_downloads(app: &Rc<BrowserApp>) {
     let (scroll, list) = make_list();
     crate::download::populate_downloads(app, &list);
     area.pack_start(&scroll, true, true, 0);
-    run_dialog(&dialog);
 }
 
-pub fn show_permissions(app: &Rc<BrowserApp>) {
-    let (dialog, area) = make_dialog(&app.window, "Site permissions", 560, 400);
+pub(crate) fn build_permissions(app: &Rc<BrowserApp>, area: &gtk::Box) {
     let (scroll, list) = make_list();
     area.pack_start(&scroll, true, true, 0);
     let slot: RefreshCb = Rc::default();
@@ -203,10 +177,16 @@ pub fn show_permissions(app: &Rc<BrowserApp>) {
             list.remove(&c);
         }
         let rows = a.store.borrow().perm_list().unwrap_or_default();
+        if rows.is_empty() {
+            crate::panel::empty_note(
+                &list,
+                "No saved permissions. A site you allow or block appears here.",
+            );
+        }
         for (origin, kind, allow) in rows {
             let state = if allow { "Allowed" } else { "Blocked" };
             let hb = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-            let lbl = gtk::Label::new(Some(&format!("{origin} \u{2014} {kind} \u{2014} {state}")));
+            let lbl = gtk::Label::new(Some(&format!("{origin}: {kind}, {state}")));
             lbl.set_xalign(0.0);
             let del = gtk::Button::with_label("Remove");
             let (a2, sl2) = (Rc::clone(&a), Rc::clone(&sl));
@@ -229,5 +209,4 @@ pub fn show_permissions(app: &Rc<BrowserApp>) {
     if let Some(f) = f {
         f();
     }
-    run_dialog(&dialog);
 }
