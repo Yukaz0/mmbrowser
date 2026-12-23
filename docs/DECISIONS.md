@@ -1,5 +1,31 @@
 # DECISIONS — architecture decision records (newest first)
 
+## D17 — Popups keep their opener; Windows passwords stay in WebView2 (owner 2026-12-23)
+**Why:** sign-in windows answer through `window.opener`. Only popups with a size keep their opener
+awake: plain new tabs would otherwise hold two tabs in memory each (D0).
+**Passwords:** WebView2 already stores them encrypted for the Windows user, asks, and fills in. On by
+default because it asks each time. Linux keeps its own (D11).
+**Rejected:** a fake browser identity to get past Google's check of embedded engines: it can stop
+working any day, and it hides what the browser is.
+**Cost:** WebView2 has no API to list saved passwords, so Settings can only delete all of them.
+
+## D16 — Extensions on Windows, from the Chrome Web Store (owner request 2026-12-23, ROADMAP 10.37)
+
+**Why:** owner asked for extensions with an existing store and one-click install.
+
+**Resolution:** WebView2 runs unpacked extensions (`ICoreWebView2Profile7`). `store.js` adds a button to
+store pages; it only navigates to `mmb-install.invalid`, because tabs have no command channel (D14).
+The id comes from the tab's own address, never from the page. `crx.rs` downloads with the system `curl`
+over HTTPS, accepts the package only if it carries the key that makes that id, and unpacks with the
+system `tar`. Nothing is added before the user agrees to a native question that lists its access.
+
+**Cost:** RAM. With Dark Reader two more WebView2 processes were seen under Wine, still there after 45 s.
+Wine's MB figures are not valid for Windows, so the cost there is not measured yet. Without an
+extension there is none. The download address is Chromium's own but undocumented, so Google can close
+it. The key is matched, but the package signature is not verified; HTTPS is what protects the content.
+**Rejected:** using the store's own button (needs an API only Chrome has), `with_extensions_path` of wry
+(adds everything again for each tab), extensions on Linux (WebKitGTK 2.54 has no public API).
+
 ## D15 — Automatic update from GitHub releases (owner request 2026-12-22, ROADMAP 10.33)
 
 **Why:** owner asked for automatic updates that can be turned off.

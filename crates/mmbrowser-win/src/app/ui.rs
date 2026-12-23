@@ -48,6 +48,12 @@ impl App {
                 }
                 return;
             }
+            Ev::Popup => return self.open_popup(),
+            Ev::Download => return self.start_download(),
+            Ev::Downloaded(id, file, end) => return self.downloaded(id, file, end),
+            Ev::Closed(id) => return self.close(id),
+            Ev::Install(id) => return self.install_extension(id),
+            Ev::Ext(e) => return self.on_extension(e),
             Ev::EngineGone => {
                 self.save();
                 fail(
@@ -79,7 +85,6 @@ impl App {
                 self.go(&search::search_url(&self.engine().1, &q));
             }
             "open" => self.new_tab(&self.typed(arg), false),
-            "popup" => self.new_tab(arg, true),
             "newtab" => self.new_tab(HOME, true),
             "tab" => self.activate(id),
             "close" => self.close(id),
@@ -105,8 +110,10 @@ impl App {
             "settings" => self.toggle_page(Page::Settings),
             "bookmarks" => self.toggle_page(Page::Bookmarks),
             "history" => self.toggle_page(Page::History),
+            c if c.starts_with("ext") => self.extension_command(c, arg),
             "bookmark" => self.toggle_bookmark(),
             "unbookmark" => self.remove_bookmark(arg),
+            "saved" => self.saved_command(arg),
             "find" => self.find(arg),
             "folder" => self.move_bookmark(arg),
             "forget" => self.forget(arg),
@@ -139,42 +146,6 @@ impl App {
                 }
             }
         }
-    }
-
-    pub(super) fn page_bounds(&self) -> Rect {
-        match (self.fullscreen, self.sidebar) {
-            (true, _) => bounds(&self.window, 0.0, 0.0),
-            (_, true) => bounds(&self.window, SIDEBAR_W, TOOLBAR_H),
-            (_, false) => bounds(&self.window, 0.0, TOOLBAR_H),
-        }
-    }
-
-    pub(super) fn layout(&self) {
-        let _ = self.shell.set_bounds(bounds(&self.window, 0.0, 0.0));
-        if let Some(v) = self.active_view() {
-            let mut at = self.page_bounds();
-            if !self.fullscreen && self.room > 0.0 {
-                // Moved, not resized: the page keeps its layout.
-                let x = if self.sidebar { SIDEBAR_W } else { 0.0 };
-                at.position = LogicalPosition::new(x, TOOLBAR_H + self.room).into();
-            }
-            let _ = v.set_bounds(at);
-        }
-    }
-
-    pub(super) fn resized(&mut self) {
-        self.layout();
-        if self.maximized != self.window.is_maximized() {
-            self.maximized = !self.maximized;
-            self.push();
-        }
-    }
-
-    pub(super) fn set_fullscreen(&mut self, on: bool) {
-        self.fullscreen = on;
-        self.window
-            .set_fullscreen(on.then_some(Fullscreen::Borderless(None)));
-        self.layout();
     }
 
     pub(super) fn js(&self, script: &str) {
@@ -213,7 +184,7 @@ impl App {
             pinned: &pins[in_sidebar.min(pins.len())..],
             sleeping: &sleeping,
             awake: self.tabs.len() - sleeping.len(),
-            ram_mb: view::memory_mb(&self.shell),
+            ram_mb: procstat::memory_mb(&self.shell),
             now_ms: now_ms(),
             clock: &format!("{:02}:{:02}", t.wHour, t.wMinute),
             suspend_after_secs: self.cfg.suspend_after_secs,

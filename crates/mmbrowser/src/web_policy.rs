@@ -137,7 +137,7 @@ pub fn wire_policy_decision(app: &Rc<BrowserApp>, view: &WebView) {
                     uri.as_str(),
                 );
             } else {
-                crate::scheme_guard::open_from_page_ex(&app_rc2, uri.as_str(), v.is_ephemeral());
+                return crate::popup::open(&app_rc2, v, uri.as_str()).map(|w| w.upcast());
             }
         }
         None

@@ -41,6 +41,9 @@ mod update;
 
 mod adblock;
 mod app;
+mod crx;
+mod download;
+mod popup;
 mod procstat;
 mod shell;
 mod view;

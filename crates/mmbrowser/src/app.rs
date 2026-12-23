@@ -190,9 +190,9 @@ impl BrowserApp {
     }
 
     pub(crate) fn collect_tab_metas(&self) -> Vec<scheduler::TabMeta> {
-        self.tabs
-            .borrow()
-            .iter()
+        let tabs = self.tabs.borrow();
+        let in_use = crate::popup::in_use(&tabs);
+        tabs.iter()
             .map(|(id, t)| {
                 let (last, keep) = if crate::private::is_private_id(*id) {
                     (crate::ui::now_ms(), true)
@@ -206,7 +206,7 @@ impl BrowserApp {
                 scheduler::TabMeta::new(
                     *id,
                     t.state,
-                    keep,
+                    keep || in_use.contains(id),
                     crate::split::is_focused(*self.focused.borrow(), *self.split.id.borrow(), *id),
                     last,
                     t.media_playing.get(),

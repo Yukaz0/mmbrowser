@@ -13,7 +13,6 @@ use webview2_com::{
         COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
         COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
         COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT, ICoreWebView2, ICoreWebView2_8, ICoreWebView2_9,
-        ICoreWebView2Environment8,
     },
     NavigationStartingEventHandler, ProcessFailedEventHandler, SourceChangedEventHandler,
     WebResourceRequestedEventHandler, take_pwstr,
@@ -38,8 +37,19 @@ pub enum Ev {
     Loading(i64, bool),
     Audio(i64, bool),
     Fullscreen(i64, bool),
+    /// A page wants a window: popup::next().
+    Popup,
+    /// A download waits for a file name: download::next().
+    Download,
+    /// A download from this tab ended.
+    Downloaded(i64, std::path::PathBuf, crate::download::End),
+    /// The page in this tab closed itself.
+    Closed(i64),
     /// The scroll position read before a tab is put to sleep.
     Scrolled(i64, i64),
+    /// The install button on a store page, in this tab.
+    Install(i64),
+    Ext(crate::app::extensions::ExtEv),
     /// The web engine, or the shell page's own process, is gone: the window can no longer work.
     EngineGone,
 }
@@ -51,10 +61,15 @@ pub type Proxy = EventLoopProxy<Ev>;
 /// wry's own arguments turn SmartScreen off and let pages start sound by themselves. Setting the
 /// arguments here keeps SmartScreen on and WebView2's normal autoplay rule.
 /// BackForwardCache off: it keeps the page you left in memory, with its process (D13).
+/// AudioServiceOutOfProcess off: sharing the window (Discord) records this process and its direct
+/// children, and the sound service is one level deeper.
 fn builder(ctx: &mut WebContext, bounds: Rect) -> WebViewBuilder<'_> {
     WebViewBuilder::new_with_web_context(ctx)
+        .with_browser_extensions_enabled(true)
         .with_bounds(bounds)
-        .with_additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI,BackForwardCache")
+        .with_additional_browser_args(
+            "--disable-features=msWebOOUI,msPdfOOUI,BackForwardCache,AudioServiceOutOfProcess",
+        )
 }
 
 /// The only view with an IPC handler, so it must never show anything but its own page.
@@ -95,25 +110,39 @@ pub fn shell(
     Ok(v)
 }
 
+/// What a new tab view shows.
+pub enum Show<'a> {
+    Url(&'a str),
+    /// A window for this page. The engine loads it, and wants it in the same environment.
+    PopupOf(&'a WebView),
+}
+
 pub fn tab(
     w: &Window,
     ctx: &mut WebContext,
     bounds: Rect,
     proxy: &Proxy,
     id: i64,
-    url: &str,
+    show: Show,
     ads: &Rc<Blocklist>,
 ) -> wry::Result<WebView> {
-    let (popup, title, load) = (proxy.clone(), proxy.clone(), proxy.clone());
-    let v = builder(ctx, bounds)
+    let (title, load) = (proxy.clone(), proxy.clone());
+    let install = proxy.clone();
+    let mut b = builder(ctx, bounds);
+    if let Show::PopupOf(opener) = &show {
+        b = b.with_environment(opener.environment());
+    }
+    let v = b
         .with_devtools(true)
         .with_hotkeys_zoom(true)
-        // shortcut: a popup becomes a normal tab without window.opener; needed for some sign-ins.
-        .with_new_window_req_handler(move |url, _| {
-            if url.starts_with("http://") || url.starts_with("https://") {
-                let _ = popup.send_event(Ev::Shell(format!("popup\n{url}")));
+        .with_initialization_script(include_str!("../assets/store.js"))
+        // Tabs have no way to send a command, so the button in store.js goes to this address.
+        .with_navigation_handler(move |url| {
+            let ask = url.starts_with("https://mmb-install.invalid/");
+            if ask {
+                let _ = install.send_event(Ev::Install(id));
             }
-            NewWindowResponse::Deny
+            !ask
         })
         .with_document_title_changed_handler(move |t| {
             let _ = title.send_event(Ev::Title(id, t));
@@ -124,6 +153,8 @@ pub fn tab(
         // The address is loaded once the ad blocker is attached.
         .build_as_child(w)?;
     finish(&v, proxy)?;
+    crate::popup::listen(&v, proxy, id)?;
+    crate::download::listen(&v, proxy, id)?;
     block_ads(&v, ads)?;
 
     let wv = v.webview();
@@ -160,7 +191,9 @@ pub fn tab(
         wv.cast::<ICoreWebView2_8>()?
             .add_IsDocumentPlayingAudioChanged(&audio, &mut token)?;
     }
-    v.load_url(url)?;
+    if let Show::Url(url) = show {
+        v.load_url(url)?;
+    }
     Ok(v)
 }
 
@@ -249,26 +282,4 @@ pub fn show_downloads(v: &WebView) -> wry::Result<()> {
             .OpenDefaultDownloadDialog()
     }
     .map_err(Into::into)
-}
-
-/// Memory of this program and every WebView2 process it started, in MB.
-pub fn memory_mb(v: &WebView) -> u64 {
-    let mut pids = vec![std::process::id()];
-    let mut read = || -> windows::core::Result<()> {
-        let list = unsafe {
-            v.environment()
-                .cast::<ICoreWebView2Environment8>()?
-                .GetProcessInfos()
-        }?;
-        let mut n = 0;
-        unsafe { list.Count(&mut n) }?;
-        for i in 0..n {
-            let mut pid = 0;
-            unsafe { list.GetValueAtIndex(i)?.ProcessId(&mut pid) }?;
-            pids.push(pid as u32);
-        }
-        Ok(())
-    };
-    let _ = read();
-    crate::procstat::private_mb(&pids)
 }

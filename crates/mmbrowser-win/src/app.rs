@@ -29,8 +29,14 @@ const TICK: Duration = Duration::from_secs(5);
 /// Pinned sites shown in the sidebar; the new tab page lists the rest.
 const SIDEBAR_PINS: usize = 6;
 
+mod downloads;
+mod ext_install;
+pub mod extensions;
 mod import;
+mod layout;
 mod library;
+mod passwords;
+mod popup;
 mod settings;
 mod tabs;
 mod ui;
@@ -50,6 +56,8 @@ struct Tab {
     going_to_sleep: bool,
     scroll_y: i64,
     focus_ms: i64,
+    /// The tab whose page opened this one, and whether as a popup window with a size.
+    opener: Option<(i64, bool)>,
 }
 
 impl Tab {
@@ -75,8 +83,11 @@ struct App {
     maximized: bool,
     /// Settings or a list, showing in place of the current web page.
     page: Option<library::Page>,
+    /// An extension is being downloaded or added; one at a time.
+    installing: bool,
     /// Height of the open suggestion list. A web page covers the shell, so it moves down by this.
     room: f64,
+    downloads: downloads::Downloads,
 }
 
 fn now_ms() -> i64 {
@@ -147,8 +158,12 @@ pub fn run() {
         fullscreen: false,
         maximized: false,
         page: None,
+        installing: false,
         room: 0.0,
+        downloads: Default::default(),
     };
+    app.restore_extensions();
+    app.apply_passwords();
     app.restore();
     let auto = app.store.kv_get(update::KEY);
     update::start(update::enabled(auto.as_deref()));
@@ -233,6 +248,7 @@ impl App {
                 going_to_sleep: false,
                 scroll_y: r.scroll_y,
                 focus_ms: r.last_focus_ms,
+                opener: None,
             });
         }
         let url = std::env::args().nth(1).map(|a| self.typed(&a));
@@ -247,21 +263,6 @@ impl App {
         }
         let _ = self.store.checkpoint();
         self.tabs.clear();
-    }
-
-    fn engine(&self) -> (String, String) {
-        let (e, c) = (
-            self.store.kv_get(search::KEY_ENGINE),
-            self.store.kv_get(search::KEY_CUSTOM),
-        );
-        (
-            search::engine_name(e.as_deref(), c.as_deref()),
-            search::template(e.as_deref(), c.as_deref()),
-        )
-    }
-
-    fn typed(&self, text: &str) -> String {
-        sanitize::normalize_url_input(text, &self.engine().1)
     }
 
     fn pos(&self, id: i64) -> Option<usize> {

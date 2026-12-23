@@ -74,11 +74,18 @@ li:hover .shut, li.on .shut, .shut:focus-visible { opacity: 1; }
 #library .when { grid-area: 1 / 2; align-self: center; }
 #library .where { grid-column: 1; }
 #library ::placeholder { color: var(--color-muted); opacity: 1; }
+#library .on { display: flex; align-items: center; gap: var(--space-xs); }
+#library .on input { width: 18px; height: 18px; accent-color: var(--color-accent); }
 #wipe, #import button { flex: none; white-space: nowrap; }
 .folder { flex: 0 1 220px; min-width: 0; height: 34px; padding: 0 var(--space-sm); background: var(--color-paper); border: 1px solid var(--color-edge); user-select: text; }
 #import { justify-content: flex-start !important; flex-wrap: wrap; }
 #library #said { margin-top: var(--space-md); }
 main { position: relative; min-height: 0; }
+/* 44px is BAR_H in downloads.rs. */
+#saved { position: absolute; inset: 0 0 auto; z-index: 1; display: flex; align-items: center; gap: var(--space-xs); height: 44px; padding: 0 var(--space-sm); background: var(--color-paper-2); }
+#saved span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#saved button { flex: none; height: 32px; padding: 0 var(--space-sm); background: var(--color-paper-3); }
+#saved button:hover { background: var(--color-rule); }
 #hints { position: absolute; inset: 0 0 auto; z-index: 1; padding: 0 var(--space-xs) var(--space-xs); background: var(--color-paper-2); }
 #hints li { display: flex; gap: var(--space-sm); height: 34px; margin: 0; padding: 0 var(--space-sm); cursor: default; }
 #hints span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -106,7 +113,7 @@ main { position: relative; min-height: 0; }
 <ul id=tabs aria-label=Tabs></ul>
 <button id=new title="New tab (Ctrl+T)"><svg aria-hidden=true viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>New Tab</button>
 </aside>
-<main><ul id=hints role=listbox aria-label=Suggestions hidden></ul>
+<main><div id=saved role=status hidden><span id=savedtext></span><button id=savedopen>Open</button><button id=savedfolder>Show in folder</button><button id=savedclose>Dismiss</button></div><ul id=hints role=listbox aria-label=Suggestions hidden></ul>
 <iframe id=home title="New Tab" hidden></iframe>
 <section id=settings aria-labelledby=st hidden>
 <h1 id=st tabindex=-1>Settings</h1>
@@ -120,6 +127,8 @@ main { position: relative; min-height: 0; }
 <h2>Privacy</h2>
 <label>Block ads and trackers <input id=adblock type=checkbox></label>
 <p id=nolists>The block lists are missing, so nothing is blocked. Run the install line again to download them.</p>
+<label>Offer to save passwords <input id=passwords type=checkbox></label>
+<div class=row>Saved passwords <button id=forgetpasswords>Delete all…</button></div>
 <div class=row>Cookies, cached files and other site data <button id=clear>Delete…</button></div>
 <h2>About</h2>
 <label>Update automatically (checks GitHub once a day) <input id=update type=checkbox></label>
@@ -290,6 +299,13 @@ function home(html) {
   f.srcdoc = html;
 }
 
+// The bar about the last download; '' hides it.
+function saved(text, ok) {
+  $('saved').hidden = !text;
+  $('savedopen').hidden = $('savedfolder').hidden = !ok;
+  $('savedtext').textContent = text;
+}
+for (const what of ['open', 'folder', 'close']) $('saved' + what).onclick = () => send('saved', what);
 const set = (key, value) => send('set', key + '=' + value);
 const settingsNote = text => { $('note').textContent = text; };
 function settings(d) {
@@ -304,6 +320,7 @@ function settings(d) {
   $('live').value = d.live;
   $('adblock').checked = d.adblock;
   $('nolists').hidden = d.lists;
+  $('passwords').checked = d.passwords;
   $('update').checked = d.update;
   $('version').textContent = d.version;
   settingsNote('');
@@ -320,8 +337,11 @@ $('sleep').onchange = e => set('sleep', e.target.value);
 $('live').onchange = e => set('live', e.target.value);
 $('adblock').onchange = e => set('adblock', e.target.checked);
 $('update').onchange = e => set('update', e.target.checked);
+$('passwords').onchange = e => set('passwords', e.target.checked);
+$('forgetpasswords').onclick = () => set('forgetpasswords', '');
 $('clear').onclick = () => set('clear', '');
-// Bookmarks and History share one page: a search field over a list. Rust answers find() with rows().
+// Bookmarks, History and Extensions share one page: a search field over a list. Rust answers find()
+// with rows() or extensions().
 let kind = null;
 function library(name, from = []) {
   kind = name;
@@ -331,12 +351,17 @@ function library(name, from = []) {
   $('search').value = '';
   $('search').placeholder = $('search').ariaLabel = 'Search ' + name.toLowerCase();
   $('wipe').hidden = name !== 'History';
-  $('import').hidden = !from.length;
+  $('import').hidden = !from.length && name !== 'Extensions';
   $('import').replaceChildren(...from.map(n => {
     const b = el('button', '', 'Import from ' + n);
     b.onclick = () => send('import', n);
     return b;
   }));
+  if (name === 'Extensions') {
+    const b = el('button', '', 'Open the Chrome Web Store');
+    b.onclick = () => send('extstore');
+    $('import').append(b);
+  }
   $('done').textContent = '';
   $('library').scrollTop = 0;
   $('search').focus();
@@ -410,6 +435,31 @@ function rows(list, more) {
   $('found').replaceChildren(...out);
   // The list was rebuilt under the keyboard focus: stay near the row that was used.
   if (at >= 0) ([...document.querySelectorAll('#found .drop')][Math.min(at, list.length - 1)] ?? $('search')).focus();
+}
+// The Extensions page: each row is [id, name, on, its settings page or ''].
+function extensions(list) {
+  $('said').textContent = list.length ? '' : $('search').value.trim() ? 'Nothing found.'
+    : 'No extensions yet. Open one in the store and press "Add to mmbrowser".';
+  const ul = el('ul');
+  for (const [id, name, on, page] of list) {
+    const li = el('li'), open = el('button', 'open'), label = el('label', 'on', 'On'), box = el('input');
+    open.append(el('span', '', name), el('span', 'where', page ? 'Open its settings' : 'No settings page'));
+    open.disabled = !page || !on;
+    open.onclick = () => send('extopen', page);
+    box.type = 'checkbox';
+    box.checked = on;
+    box.ariaLabel = 'On: ' + name;
+    box.onchange = () => send('extswitch', id + '\n' + box.checked);
+    label.append(box);
+    const drop = el('button', 'shut drop');
+    drop.innerHTML = '<svg aria-hidden=true viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+    drop.title = 'Remove extension';
+    drop.ariaLabel = drop.title + ': ' + name;
+    drop.onclick = () => send('extremove', id);
+    li.append(open, label, drop);
+    ul.append(li);
+  }
+  $('found').replaceChildren(ul);
 }
 $('search').oninput = find;
 $('wipe').onclick = () => send('clearhistory');

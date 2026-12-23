@@ -14,6 +14,16 @@ pub fn open_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
 }
 
 pub fn open_tab_ex(app: &Rc<BrowserApp>, raw_url: &str, private: bool) -> i64 {
+    open_tab_from(app, raw_url, private, None)
+}
+
+/// With an `opener` the view is related to that tab's, and WebKit loads the address (popup.rs).
+pub(crate) fn open_tab_from(
+    app: &Rc<BrowserApp>,
+    raw_url: &str,
+    private: bool,
+    opener: Option<i64>,
+) -> i64 {
     let normalized = normalize_url_input(raw_url, &crate::search::current_template(app));
     let url = if normalized.is_empty() {
         "about:home"
@@ -51,7 +61,10 @@ pub fn open_tab_ex(app: &Rc<BrowserApp>, raw_url: &str, private: bool) -> i64 {
         }
     };
 
-    let view = if private {
+    let from = opener.and_then(|o| app.tabs.borrow().get(&o)?.view.clone());
+    let view = if let Some(from) = &from {
+        crate::popup::related_view(from)
+    } else if private {
         crate::private::new_view(app)
     } else {
         crate::web_ctx::new_view()
@@ -61,7 +74,9 @@ pub fn open_tab_ex(app: &Rc<BrowserApp>, raw_url: &str, private: bool) -> i64 {
     }
     crate::signals::configure_web_view(app, &view);
     crate::page_state::wire_view_chrome(app, &view, id);
-    if url == "about:home" {
+    if from.is_some() {
+        // WebKit starts the load once it has the view.
+    } else if url == "about:home" {
         crate::homepage::load_homepage(app, &view);
     } else {
         crate::https_only::load(app, &view, url);
@@ -128,6 +143,7 @@ pub fn open_tab_ex(app: &Rc<BrowserApp>, raw_url: &str, private: bool) -> i64 {
             pending_scroll: Rc::new(std::cell::Cell::new(0)),
             media_playing: Rc::new(std::cell::Cell::new(false)),
             muted: std::cell::Cell::new(false),
+            opener,
         },
     );
     app.notebook.set_current_page(Some(page_num));
@@ -194,6 +210,9 @@ pub fn close_tab(app: &Rc<BrowserApp>, id: i64) {
             app.btn_pin.set_active(false);
             app.url_entry.set_text("");
         }
+    }
+    if let Some(opener) = tab.opener.filter(|_| was_focused) {
+        focus_tab(app, opener);
     }
     crate::split::promote_if_alone(app);
     crate::page_state::sync_active_chrome(app);

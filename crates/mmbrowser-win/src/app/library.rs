@@ -16,6 +16,7 @@ pub(super) enum Page {
     Settings,
     Bookmarks,
     History,
+    Extensions,
 }
 
 pub(super) fn is_web(url: &str) -> bool {
@@ -76,6 +77,7 @@ impl App {
                 self.js(&format!("library('Bookmarks',[{}])", from.join(",")));
             }
             Page::History => self.js("library('History')"),
+            Page::Extensions => self.js("library('Extensions')"),
         }
     }
 
@@ -118,6 +120,7 @@ impl App {
                     .map(|b| (b.url, Some(b.title), b.created_ms, b.folder))
                     .collect()
             }),
+            Some(Page::Extensions) => return self.find_extensions(query),
             _ => return,
         };
         let rows: Vec<_> = found.unwrap_or_else(|e| {

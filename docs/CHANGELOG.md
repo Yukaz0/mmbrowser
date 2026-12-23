@@ -1,5 +1,37 @@
 # CHANGELOG — mmbrowser
 
+## Phase 10.39 — Downloads: pick the place, and say when it is done
+
+- Windows: every download opens the "Save as" dialog, which starts in the folder picked last. Before,
+  files went to Downloads without a word. A new tab that only held a download closes itself.
+- Linux: the question before a download has a "Save as…" button; "Save" still uses the usual folder.
+- Both: a bar says when a file is downloaded or failed, with buttons to open it or its folder. When the
+  window is not in front, Linux also sends a desktop notification and Windows flashes the taskbar button.
+- Windows: a tab with a running download does not go to sleep.
+
+## Phase 10.38 — Sign-in windows, and saved passwords on Windows
+
+- A window a page opens (`window.open`) is still a tab, but now connected to that page on Linux and
+  Windows: "Sign in with ..." can answer it and close itself, and closing it returns to that page.
+- While such a popup (one that asks for a size) is open, it and the page behind it do not go to sleep.
+- Windows: the engine offers to save passwords and fills them in. Settings has the switch and
+  "Delete all"; there is no list of saved passwords. Deleting site data keeps them.
+- Google itself may still refuse to sign in inside an embedded engine; nothing here hides that.
+
+## Phase 10.37 — Windows: extensions from the Chrome Web Store
+
+- Store pages show an "Add to mmbrowser" button: it downloads the extension, asks with its name and
+  what it can access, and installs it. Menu > Extensions lists them: settings, on or off, remove.
+- Not there: toolbar buttons and popups (the popup opens as a tab), updates of extensions (press the
+  store button again), and old extensions the engine no longer runs (Manifest V2).
+
+## Phase 10.36 — Sound when the window is shared (Discord)
+
+- Linux: web processes run in a PID namespace and told PulseAudio they were process 2. Discord looks
+  up that number, finds a kernel thread and leaves the sound out. They now give the browser's own PID.
+- Windows: the sound service was a grandchild of `mmbrowser.exe`, too deep for a window share. It now
+  runs inside the main WebView2 process. A crash in an audio driver can now take the engine down.
+
 ## Phase 10.35 — Windows: setup program
 
 - `mmbrowser-setup.exe` in the release: installs without administrator rights, with a Start menu

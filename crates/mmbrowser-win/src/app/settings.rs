@@ -2,14 +2,14 @@
 use windows::Win32::Foundation::POINT;
 use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, DestroyMenu, IDYES, MB_ICONWARNING, MB_YESNO, MF_GRAYED,
-    MF_SEPARATOR, MF_STRING, SetForegroundWindow, TPM_RETURNCMD, TPM_RIGHTALIGN, TrackPopupMenu,
+    AppendMenuW, CreatePopupMenu, DestroyMenu, MF_GRAYED, MF_SEPARATOR, MF_STRING,
+    SetForegroundWindow, TPM_RETURNCMD, TPM_RIGHTALIGN, TrackPopupMenu,
 };
 
 use super::*;
 
 /// Command, label, and whether it needs a web page. An empty command is a divider.
-const MENU: [(&str, &str, bool); 16] = [
+const MENU: [(&str, &str, bool); 17] = [
     ("newtab", "New Tab\tCtrl+T", false),
     ("", "", false),
     ("zoomin", "Zoom In\tCtrl++", true),
@@ -20,6 +20,7 @@ const MENU: [(&str, &str, bool); 16] = [
     ("bookmarks", "Bookmarks\tCtrl+Shift+O", false),
     ("history", "History\tCtrl+H", false),
     ("downloads", "Downloads\tCtrl+J", true),
+    ("extensions", "Extensions", false),
     ("", "", false),
     ("pin", "Pin or Unpin This Site", true),
     ("sidebar", "Toggle Sidebar\tCtrl+B", false),
@@ -63,6 +64,21 @@ fn save_config(key: &str, value: &str) -> Result<(), String> {
 }
 
 impl App {
+    pub(super) fn engine(&self) -> (String, String) {
+        let (e, c) = (
+            self.store.kv_get(search::KEY_ENGINE),
+            self.store.kv_get(search::KEY_CUSTOM),
+        );
+        (
+            search::engine_name(e.as_deref(), c.as_deref()),
+            search::template(e.as_deref(), c.as_deref()),
+        )
+    }
+
+    pub(super) fn typed(&self, text: &str) -> String {
+        sanitize::normalize_url_input(text, &self.engine().1)
+    }
+
     /// Shows the menu with its top right corner at `at` ("x,y" in the shell page) and runs the choice.
     pub(super) fn menu(&mut self, at: &str) {
         let Some((x, y)) = at
@@ -117,7 +133,7 @@ impl App {
         };
         let engines: Vec<String> = search::ENGINES.iter().map(|(n, _)| js_str(n)).collect();
         format!(
-            "settings({{engines:[{}],engine:{},custom:{},sleep:{},live:{},adblock:{},lists:{},update:{},version:{}}})",
+            "settings({{engines:[{}],engine:{},custom:{},sleep:{},live:{},adblock:{},lists:{},passwords:{},update:{},version:{}}})",
             engines.join(","),
             js_str(engine.as_deref().unwrap_or(search::DEFAULT_ENGINE)),
             js_str(custom.as_deref().unwrap_or("")),
@@ -125,6 +141,7 @@ impl App {
             self.cfg.max_live_tabs,
             self.cfg.adblock,
             !self.ads.is_empty(),
+            self.save_passwords(),
             update::enabled(self.store.kv_get(update::KEY).as_deref()),
             js_str(&version),
         )
@@ -177,23 +194,9 @@ impl App {
                     .map_err(|e| e.to_string())?;
                 update::set(on);
             }
-            "clear" => {
-                let sure = unsafe {
-                    MessageBoxW(
-                        Some(HWND(self.window.hwnd() as _)),
-                        w!(
-                            "Delete cookies, cached files and all other site data?\n\nYou will be signed out of websites. Your tabs, pinned sites, bookmarks and history stay."
-                        ),
-                        w!("mmbrowser"),
-                        MB_YESNO | MB_ICONWARNING,
-                    )
-                };
-                if sure == IDYES {
-                    self.shell
-                        .clear_all_browsing_data()
-                        .map_err(|e| format!("Cannot delete the site data: {e}"))?;
-                }
-            }
+            "passwords" => self.set_passwords(value.parse().map_err(|_| bad())?)?,
+            "forgetpasswords" => self.forget_passwords()?,
+            "clear" => self.clear_site_data()?,
             _ => return Err(bad()),
         }
         Ok(())

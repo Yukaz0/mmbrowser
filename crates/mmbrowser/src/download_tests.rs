@@ -1,4 +1,5 @@
 use super::*;
+use crate::download_path::reserve_unique_path;
 
 #[test]
 fn download_filename_sanitization_rules() {

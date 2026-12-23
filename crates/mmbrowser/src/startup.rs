@@ -81,6 +81,7 @@ pub(crate) fn open_lazy_tab(app: &Rc<BrowserApp>, raw_url: &str) -> i64 {
             pending_scroll: Rc::new(Cell::new(0)),
             media_playing: Rc::new(Cell::new(false)),
             muted: Cell::new(false),
+            opener: None,
         },
     );
     id

@@ -19,6 +19,7 @@ pub struct BrowserExtras {
     pub btn_bookmark: gtk::Button,
     pub btn_zoom: gtk::Button,
     pub find_bar: FindBar,
+    pub download_bar: crate::download_bar::DownloadBar,
     pub pw_bar: PasswordBar,
     pub perm_bar: PermBar,
     pub panel: crate::panel::Panel,

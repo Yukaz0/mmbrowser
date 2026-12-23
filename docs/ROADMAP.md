@@ -878,10 +878,25 @@ Organisation:
       and Edge, and suggestions in the address field. Not there: import and export as an HTML file.
 - [ ] 10.35 Windows: `mmbrowser-setup.exe` in the release (owner 2026-12-22). DONE except: run it on a
       real Windows PC.
+- [ ] 10.36 Sound in a Discord window share, Linux and Windows (owner 2026-12-23). DONE except: hear it in
+      a real Discord share on both. Verify: `pactl list clients` while a page plays sound shows
+      `application.process.id` = the PID of `mmbrowser`; on Windows no process has
+      `audio.mojom.AudioService` in its command line.
+
+- [ ] 10.37 Windows: install extensions from the Chrome Web Store (owner 2026-12-23, D16). DONE except: look
+      on a real Windows PC, and compare RAM there with and without one. Function-tested under Wine 11 with
+      Dark Reader: install, survives a restart and a crash, settings page, off, remove.
+
+- [ ] 10.38 Sign-in popups on both systems, saved passwords on Windows (owner 2026-12-23, D17). DONE except:
+      a real Google sign-in on both, and the password offer on a real Windows PC. Verify:
+      `scripts/runlabs.sh BIN OUT scheme-guard`; on Windows function-tested under Wine 11.
+
+- [ ] 10.39 Downloads: pick the place, notice at the end (owner 2026-12-23). DONE except: look on a real
+      Windows PC. Verify: `scripts/runlabs.sh BIN OUT downloads`; Windows function-tested under Wine 11.
 
 ## Explicit non-goals (v1)
 
-Extensions/add-on system. Sync. ~~Password manager~~ (moved to Phase 8 via OS
+~~Extensions/add-on system~~ (Windows only, moved to 10.37, D16; WebKitGTK has no such API). Sync. ~~Password manager~~ (moved to Phase 8 via OS
 Secret Service per D11). PDF viewer (open in external). Multi-window.
 ~~Windows~~ (moved to 10.29, D14). macOS. JS API for tabs. ~~Private mode~~ (moved to Phase 10.4).
 

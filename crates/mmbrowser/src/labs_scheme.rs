@@ -15,6 +15,49 @@ fn uri(v: &WebView) -> String {
     v.uri().map(|u| u.to_string()).unwrap_or_default()
 }
 
+/// 10.38: a sign-in window on another site answers the page that opened it, then closes itself.
+async fn popups(app: &Rc<BrowserApp>, v: &WebView, c: &mut Vec<(&str, bool)>) {
+    let (tabs, focused) = (app.tab_ids().len(), *app.focused.borrow());
+    for (blank, names) in [
+        (
+            false,
+            ["popup-opens", "popup-answers", "popup-closes-itself"],
+        ),
+        (
+            true,
+            ["blank-opens", "blank-answers", "blank-closes-itself"],
+        ),
+    ] {
+        js(v, &format!("got = []; login({blank})")).await;
+        c.push((names[0], wait(|| app.tab_ids().len() == tabs + 1).await));
+        ms(1000).await;
+        if !blank {
+            let kept = app
+                .collect_tab_metas()
+                .iter()
+                .filter(|m| m.keep_alive)
+                .count();
+            c.push(("popup-and-opener-stay-awake", kept == 2));
+            let own = app
+                .tabs
+                .borrow()
+                .values()
+                .filter_map(|t| t.view.clone())
+                .all(|w| &w == v || w.user_content_manager() != v.user_content_manager());
+            c.push(("popup-has-own-scripts", own));
+        }
+        ms(1500).await;
+        let from = js(v, "got.join()").await;
+        c.push((names[1], from.starts_with("http://localhost:")));
+        c.push((
+            names[2],
+            wait(|| app.tab_ids().len() == tabs && *app.focused.borrow() == focused).await,
+        ));
+    }
+    let kept = app.collect_tab_metas().iter().any(|m| m.keep_alive);
+    c.push(("sleep-allowed-again", !kept));
+}
+
 async fn scheme(app: Rc<BrowserApp>, v: WebView) {
     let Some(srv) = spawn_fixture(None) else {
         return report("lab-scheme-guard", &[("fixture-server", false)]);
@@ -63,6 +106,8 @@ async fn scheme(app: Rc<BrowserApp>, v: WebView) {
     if let Some(id) = app.tab_ids().last().copied() {
         app.close_tab(id);
     }
+
+    popups(&app, &v, &mut c).await;
 
     // 10.12: top-level navigation of the page to data: is stopped.
     js(&v, "gotoData()").await;

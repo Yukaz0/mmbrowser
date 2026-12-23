@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use gtk::prelude::*;
@@ -6,7 +6,7 @@ use gtk::{gio, glib};
 use webkit2gtk::{DownloadExt, URIRequestExt, WebContextExt};
 
 use crate::app::BrowserApp;
-use crate::download::{DownloadItem, retry_download};
+use crate::download::{DownloadItem, Target, retry_download};
 
 type Shown = (Vec<u8>, Vec<(usize, gtk::Label)>);
 
@@ -112,12 +112,38 @@ fn build_rows(list: &gtk::ListBox, items: &[DownloadItem]) -> Vec<(usize, gtk::L
     labels
 }
 
+const SAVE_AS: u16 = 1;
+
+thread_local! {
+    /// The folder last picked in the file dialog, until the browser is closed.
+    static LAST_DIR: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
+fn choose_file(parent: &gtk::Window, start: &Path) -> Option<PathBuf> {
+    let fc = gtk::FileChooserNative::new(
+        Some("Save file"),
+        Some(parent),
+        gtk::FileChooserAction::Save,
+        Some("Save"),
+        None,
+    );
+    fc.set_do_overwrite_confirmation(true);
+    let last = LAST_DIR.with_borrow(Clone::clone);
+    fc.set_current_folder(last.as_deref().or(start.parent())?);
+    fc.set_current_name(&start.file_name()?.to_string_lossy());
+    let picked = (fc.run() == gtk::ResponseType::Accept)
+        .then(|| fc.filename())
+        .flatten()?;
+    LAST_DIR.set(picked.parent().map(Path::to_path_buf));
+    Some(picked)
+}
+
 pub(crate) fn confirm_download_prompt(
     parent: &gtk::Window,
     filename: &str,
     uri: &str,
     dir: &Path,
-    on_decision: impl Fn(bool) + 'static,
+    on_decision: impl Fn(Option<Target>) + 'static,
 ) {
     let dlg = gtk::MessageDialog::new(
         Some(parent),
@@ -130,22 +156,32 @@ pub(crate) fn confirm_download_prompt(
     let source = if uri.is_empty() { "(unknown)" } else { uri };
     dlg.set_secondary_text(Some(&format!("From: {source}\nSave to: {}", dir.display())));
     dlg.add_button("Cancel", gtk::ResponseType::Cancel);
+    dlg.add_button("Save as…", gtk::ResponseType::Other(SAVE_AS));
     dlg.add_button("Save", gtk::ResponseType::Accept);
     dlg.set_default_response(gtk::ResponseType::Cancel);
     let answered = Rc::new(std::cell::Cell::new(false));
-    let on_decision: Rc<dyn Fn(bool)> = Rc::new(on_decision);
+    let on_decision: Rc<dyn Fn(Option<Target>)> = Rc::new(on_decision);
+    let file = dir.join(filename);
+    let parent = parent.clone();
     {
         let (answered, cb) = (Rc::clone(&answered), Rc::clone(&on_decision));
         dlg.connect_response(move |d, resp| {
             if !answered.replace(true) {
-                cb(resp == gtk::ResponseType::Accept);
+                d.hide();
+                cb(match resp {
+                    gtk::ResponseType::Accept => Some(Target::Free(file.clone())),
+                    gtk::ResponseType::Other(SAVE_AS) => {
+                        choose_file(&parent, &file).map(Target::Exact)
+                    }
+                    _ => None,
+                });
             }
             d.close();
         });
     }
     dlg.connect_destroy(move |_| {
         if !answered.replace(true) {
-            on_decision(false);
+            on_decision(None);
         }
     });
     dlg.show_all();
@@ -156,36 +192,25 @@ pub(crate) fn connect_ephemeral_downloads(app: &Rc<BrowserApp>, ctx: &webkit2gtk
     let dir = app.download_dir.clone();
     let win = app.window.clone();
     let entry = app.url_entry.clone();
+    let app = Rc::downgrade(app);
     ctx.connect_download_started(move |_ctx, download| {
-        let (dir, win, entry) = (dir.clone(), win.clone(), entry.clone());
-        let reserved: Rc<std::cell::RefCell<Option<std::path::PathBuf>>> = Default::default();
+        let (dir, win, entry, app) = (dir.clone(), win.clone(), entry.clone(), app.clone());
+        // The file, and whether it is new, so a failed download may delete it.
+        let written: Rc<std::cell::RefCell<Option<(PathBuf, bool)>>> = Default::default();
         let uri = download
             .request()
             .and_then(|r| r.uri())
             .map(|u| u.to_string())
             .unwrap_or_default();
         {
-            let reserved = Rc::clone(&reserved);
+            let written = Rc::clone(&written);
             download.connect_decide_destination(move |d, suggested| {
                 let safe_name = crate::download::sanitize_download_filename(suggested);
-                let (d2, dir2, name2, res2) = (
-                    d.clone(),
-                    dir.clone(),
-                    safe_name.clone(),
-                    Rc::clone(&reserved),
-                );
-                confirm_download_prompt(&win, &safe_name, &uri, &dir, move |ok| {
-                    if !ok {
-                        d2.cancel();
-                        return;
-                    }
-                    match crate::download::reserve_unique_path(&dir2, &name2) {
-                        Ok(path) => {
-                            *res2.borrow_mut() = Some(path.clone());
-                            d2.set_allow_overwrite(true);
-                            d2.set_destination(&path.to_string_lossy());
-                        }
-                        Err(_) => d2.cancel(),
+                let (d2, written) = (d.clone(), Rc::clone(&written));
+                confirm_download_prompt(&win, &safe_name, &uri, &dir, move |to| {
+                    match to.map(|to| crate::download::start(&d2, to)) {
+                        Some(Ok(file)) => *written.borrow_mut() = Some(file),
+                        _ => d2.cancel(),
                     }
                 });
                 true
@@ -203,16 +228,19 @@ pub(crate) fn connect_ephemeral_downloads(app: &Rc<BrowserApp>, ctx: &webkit2gtk
             });
         }
         {
-            let e = entry.clone();
+            let (e, written) = (entry.clone(), Rc::clone(&written));
             download.connect_failed(move |_d, _err| {
                 e.set_placeholder_text(None);
-                if let Some(p) = reserved.borrow_mut().take() {
+                if let Some((p, true)) = written.borrow_mut().take() {
                     let _ = std::fs::remove_file(p);
                 }
             });
         }
         download.connect_finished(move |_d| {
             entry.set_placeholder_text(None);
+            if let (Some(app), Some((path, _))) = (app.upgrade(), written.borrow_mut().take()) {
+                crate::download_bar::ended(&app, &path, true, true);
+            }
         });
     });
 }

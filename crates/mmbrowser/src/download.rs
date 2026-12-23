@@ -1,18 +1,15 @@
 use std::cell::RefCell;
-use std::fs::OpenOptions;
-use std::io;
 use std::os::unix::fs::PermissionsExt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::rc::Rc;
 
 use gtk::prelude::*;
 use webkit2gtk::{DownloadError, DownloadExt, URIRequestExt, WebContextExt};
 
 use crate::app::BrowserApp;
+pub(crate) use crate::download_path::{Target, start};
 pub(crate) use crate::download_ui::populate_downloads;
 use crate::ui::resolve_data_dir;
-
-const MAX_UNIQUE_ATTEMPTS: usize = 10_000;
 
 fn is_bidi_format(c: char) -> bool {
     matches!(
@@ -65,36 +62,6 @@ pub(crate) fn resolve_download_dir(cfg_dir: Option<&str>) -> PathBuf {
     fallback
 }
 
-/// Atomically reserve "name", "stem (1).ext", ... with O_CREAT | O_EXCL so symlinks
-/// and concurrent downloads cannot hijack the destination.
-pub(crate) fn reserve_unique_path(dir: &Path, name: &str) -> io::Result<PathBuf> {
-    std::fs::create_dir_all(dir)?;
-    let (stem, ext) = match name.rfind('.') {
-        Some(i) if i > 0 => (&name[..i], &name[i..]),
-        _ => (name, ""),
-    };
-    for n in 0..=MAX_UNIQUE_ATTEMPTS {
-        let candidate = if n == 0 {
-            dir.join(name)
-        } else {
-            dir.join(format!("{stem} ({n}){ext}"))
-        };
-        match OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&candidate)
-        {
-            Ok(_) => return Ok(candidate),
-            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(e),
-        }
-    }
-    Err(io::Error::new(
-        io::ErrorKind::AlreadyExists,
-        "no free download filename",
-    ))
-}
-
 #[derive(Debug, Clone)]
 pub struct DownloadItem {
     pub filename: String,
@@ -110,8 +77,7 @@ pub struct DownloadItem {
 
 fn accept_destination(
     d: &webkit2gtk::Download,
-    dir: &Path,
-    safe_name: &str,
+    to: Target,
     list: &Rc<RefCell<Vec<DownloadItem>>>,
     idx: usize,
 ) {
@@ -122,18 +88,15 @@ fn accept_destination(
     {
         return;
     }
-    match reserve_unique_path(dir, safe_name) {
-        Ok(path) => {
+    match start(d, to) {
+        Ok((path, new)) => {
             if let Some(item) = list.borrow_mut().get_mut(idx) {
-                item.filename = path.file_name().map_or_else(
-                    || safe_name.to_string(),
-                    |n| n.to_string_lossy().into_owned(),
-                );
-                item.path = path.clone();
-                item.reserved = true;
+                if let Some(n) = path.file_name() {
+                    item.filename = n.to_string_lossy().into_owned();
+                }
+                item.path = path;
+                item.reserved = new;
             }
-            d.set_allow_overwrite(true);
-            d.set_destination(&path.to_string_lossy());
         }
         Err(e) => {
             eprintln!("[download] reserve failed: {e}");
@@ -182,23 +145,19 @@ pub(crate) fn connect_downloads(app: &Rc<BrowserApp>) {
                     item.filename = safe_name.clone();
                 }
                 if needs_confirm_prompt(d.web_view().is_some()) {
-                    let (d2, dir2, list2, name2) =
-                        (d.clone(), dir.clone(), Rc::clone(&list), safe_name.clone());
+                    let (d2, list2) = (d.clone(), Rc::clone(&list));
                     crate::download_ui::confirm_download_prompt(
                         &win,
                         &safe_name,
                         &uri,
                         &dir,
-                        move |accepted| {
-                            if accepted {
-                                accept_destination(&d2, &dir2, &name2, &list2, idx);
-                            } else {
-                                d2.cancel();
-                            }
+                        move |to| match to {
+                            Some(to) => accept_destination(&d2, to, &list2, idx),
+                            None => d2.cancel(),
                         },
                     );
                 } else {
-                    accept_destination(d, &dir, &safe_name, &list, idx);
+                    accept_destination(d, Target::Free(dir.join(&safe_name)), &list, idx);
                 }
                 true
             });
@@ -239,13 +198,18 @@ pub(crate) fn connect_downloads(app: &Rc<BrowserApp>) {
         }
         {
             let list = Rc::clone(&list);
+            let me = Rc::clone(&me);
             download.connect_finished(move |_d| {
-                if let Some(item) = list.borrow_mut().get_mut(idx) {
+                let ended = list.borrow_mut().get_mut(idx).and_then(|item| {
                     item.download = None;
                     if !item.failed && !item.cancelled {
                         item.done = true;
                         item.progress = 1.0;
                     }
+                    (!item.cancelled).then(|| (item.path.clone(), item.done))
+                });
+                if let Some((path, ok)) = ended {
+                    crate::download_bar::ended(&me, &path, ok, false);
                 }
                 eprintln!("[download] finished");
             });

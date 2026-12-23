@@ -135,7 +135,7 @@ fn update(target: &Path) -> Result<Option<String>, String> {
     done
 }
 
-fn run(c: &mut Command) -> Result<String, String> {
+pub(crate) fn run(c: &mut Command) -> Result<String, String> {
     let name = c.get_program().to_string_lossy().into_owned();
     let out = c.output().map_err(|e| format!("{name}: {e}"))?;
     if out.status.success() {
@@ -158,12 +158,12 @@ fn install_dir() -> Option<PathBuf> {
 fn clean(_: &Path) {}
 
 #[cfg(not(windows))]
-fn tool(name: &str) -> Command {
+pub(crate) fn tool(name: &str) -> Command {
     Command::new(name)
 }
 
 #[cfg(not(windows))]
-fn sha256(bytes: &[u8]) -> Option<String> {
+pub(crate) fn sha256(bytes: &[u8]) -> Option<String> {
     use gtk::glib::{Checksum, ChecksumType};
     let mut c = Checksum::new(ChecksumType::Sha256)?;
     c.update(bytes);
@@ -203,7 +203,7 @@ fn clean(dir: &Path) {
 
 /// curl and tar are part of Windows 10 and later. The full path keeps a planted copy out.
 #[cfg(windows)]
-fn tool(name: &str) -> Command {
+pub(crate) fn tool(name: &str) -> Command {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let root = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
@@ -217,7 +217,7 @@ fn tool(name: &str) -> Command {
 }
 
 #[cfg(windows)]
-fn sha256(bytes: &[u8]) -> Option<String> {
+pub(crate) fn sha256(bytes: &[u8]) -> Option<String> {
     use windows::Win32::Security::Cryptography::{BCRYPT_SHA256_ALG_HANDLE, BCryptHash};
     let mut out = [0u8; 32];
     unsafe { BCryptHash(BCRYPT_SHA256_ALG_HANDLE, None, bytes, &mut out) }

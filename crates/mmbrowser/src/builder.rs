@@ -120,6 +120,9 @@ pub fn build_ui() -> UiWidgets {
     let perm_bar = crate::permissions::PermBar::build();
     overlay.add_overlay(&perm_bar.root);
 
+    let download_bar = crate::download_bar::DownloadBar::build();
+    overlay.add_overlay(&download_bar.root);
+
     window.add(&overlay);
 
     let url_completion_model = gtk::ListStore::new(&[glib::Type::STRING]);
@@ -148,6 +151,7 @@ pub fn build_ui() -> UiWidgets {
         btn_bookmark,
         btn_zoom,
         find_bar,
+        download_bar,
         pw_bar,
         perm_bar,
         panel,

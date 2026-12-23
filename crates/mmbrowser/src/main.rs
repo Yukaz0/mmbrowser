@@ -20,6 +20,8 @@ pub mod crash_tls;
 pub mod dark_mode;
 pub mod dialogs;
 pub mod download;
+pub mod download_bar;
+pub mod download_path;
 pub mod download_ui;
 pub mod favicon;
 pub mod findbar;
@@ -78,6 +80,7 @@ pub mod passwords;
 pub mod passwords_keyring;
 pub mod passwords_ui;
 pub mod permissions;
+pub mod popup;
 pub mod printing;
 pub mod privacy;
 pub mod private;
@@ -191,6 +194,12 @@ fn main() {
         // SAFETY: runs before gtk::init, so no other thread exists yet.
         unsafe { std::env::set_var("GTK_USE_PORTAL", "1") };
     }
+    // In the sandbox a web process sees itself as PID 2 and PulseAudio passes that on, so screen
+    // sharing (Discord) cannot tell whose sound it is and leaves it out. Name this process instead.
+    // shortcut: programs opened from here inherit it, set it in mmb-webext if that ever matters.
+    let pulse = format!("application.process.id={}", std::process::id());
+    // SAFETY: runs before gtk::init, so no other thread exists yet.
+    unsafe { std::env::set_var("PULSE_PROP", pulse) };
     gtk::init().expect("gtk init");
     web_ctx::boot();
     {

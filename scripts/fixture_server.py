@@ -156,7 +156,22 @@ SCHEME_HTML = b"""<!doctype html><meta charset=utf-8><title>scheme</title>
 function openFile(){ window.open('file:///etc/passwd'); }
 function gotoData(){ location = 'data:text/html,<title>pwned</title>'; }
 function gotoFile(){ location = 'file:///etc/hostname'; }
+var got = [];
+onmessage = function(e){ got.push(e.origin); e.source.postMessage('done', '*'); };
+function login(blank){
+  var u = 'http://localhost:' + location.port + '/popup.html', size = 'width=480,height=600';
+  if (blank) { window.open('', 'login', size).location = u; } else { window.open(u, 'login', size); }
+}
 function mailLater(ms){ setTimeout(function(){ location = 'mailto:x@y.test'; }, ms); }
+</script>
+"""
+
+
+# A sign-in window: tells the page that opened it, and closes itself when that page answers.
+POPUP_HTML = b"""<!doctype html><meta charset=utf-8><title>popup</title>
+<script>
+onmessage = function(){ close(); };
+setTimeout(function(){ opener.postMessage('token', '*'); }, 1500);
 </script>
 """
 
@@ -202,6 +217,8 @@ class FixtureHandler(http.server.BaseHTTPRequestHandler):
             self.send_content(NOARTICLE_HTML, "text/html; charset=utf-8")
         elif path == "/light.html":
             self.send_content(LIGHT_HTML, "text/html; charset=utf-8")
+        elif path == "/popup.html":
+            self.send_content(POPUP_HTML, "text/html; charset=utf-8")
         elif path == "/scheme.html":
             self.send_content(SCHEME_HTML, "text/html; charset=utf-8")
         elif path == "/busy.html":

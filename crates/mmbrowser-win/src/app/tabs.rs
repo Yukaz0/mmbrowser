@@ -1,5 +1,6 @@
 // Tab life: open, show, sleep, wake, close. The policy itself is the shared scheduler.rs.
 use super::*;
+use crate::view::Show;
 
 impl App {
     pub(super) fn go(&mut self, url: &str) {
@@ -33,10 +34,22 @@ impl App {
     }
 
     pub(super) fn new_tab(&mut self, url: &str, focus: bool) {
-        let id = match self.store.insert(url, now_ms()) {
-            Ok(id) => id,
-            Err(e) => return eprintln!("[store] {e}"),
+        let Some(id) = self.add_tab(url, None) else {
+            return;
         };
+        if focus {
+            self.activate(id);
+        } else {
+            self.wake(id);
+        }
+    }
+
+    pub(super) fn add_tab(&mut self, url: &str, opener: Option<(i64, bool)>) -> Option<i64> {
+        let id = self
+            .store
+            .insert(url, now_ms())
+            .map_err(|e| eprintln!("[store] {e}"))
+            .ok()?;
         self.tabs.push(Tab {
             id,
             title: if url == HOME {
@@ -53,12 +66,9 @@ impl App {
             going_to_sleep: false,
             scroll_y: 0,
             focus_ms: now_ms(),
+            opener,
         });
-        if focus {
-            self.activate(id);
-        } else {
-            self.wake(id);
-        }
+        Some(id)
     }
 
     pub(super) fn activate(&mut self, id: i64) {
@@ -103,19 +113,30 @@ impl App {
         if self.tabs[i].view.is_some() || self.tabs[i].is_home() {
             return;
         }
-        for c in decide_admission(&self.metas(), Some(id), &self.sched(false)) {
-            self.start_sleep(c);
-        }
+        self.make_way(id);
         let (url, at) = (self.tabs[i].url.clone(), self.page_bounds());
-        match view::tab(
+        let made = view::tab(
             &self.window,
             &mut self.ctx,
             at,
             &self.proxy,
             id,
-            &url,
+            Show::Url(&url),
             &self.ads,
-        ) {
+        );
+        self.show_view(id, made);
+    }
+
+    /// Puts other tabs to sleep when this one would be one too many.
+    pub(super) fn make_way(&mut self, id: i64) {
+        for c in decide_admission(&self.metas(), Some(id), &self.sched(false)) {
+            self.start_sleep(c);
+        }
+    }
+
+    pub(super) fn show_view(&mut self, id: i64, made: wry::Result<WebView>) {
+        let Some(i) = self.pos(id) else { return };
+        match made {
             Ok(v) => {
                 if id != self.active {
                     let _ = v.set_visible(false);
@@ -130,10 +151,12 @@ impl App {
 
     pub(super) fn close(&mut self, id: i64) {
         let Some(i) = self.pos(id) else { return };
-        self.tabs.remove(i);
+        let opener = self.tabs.remove(i).opener.map(|(o, _)| o);
         let _ = self.store.close(id);
         if self.tabs.is_empty() {
             self.new_tab(HOME, true);
+        } else if let Some(o) = opener.filter(|o| id == self.active && self.pos(*o).is_some()) {
+            self.activate(o);
         } else if id == self.active {
             self.activate(self.tabs[i.min(self.tabs.len() - 1)].id);
         }
@@ -167,6 +190,7 @@ impl App {
     }
 
     pub(super) fn metas(&self) -> Vec<TabMeta> {
+        let in_use = self.tabs_in_use();
         self.tabs
             .iter()
             .filter(|t| !t.is_home())
@@ -180,7 +204,7 @@ impl App {
                 TabMeta::new(
                     t.id,
                     state,
-                    t.keep_alive,
+                    t.keep_alive || in_use.contains(&t.id),
                     t.id == self.active,
                     t.focus_ms,
                     t.audio,

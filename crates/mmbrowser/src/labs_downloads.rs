@@ -1,6 +1,7 @@
 // --lab-downloads: cancel, retry and filename-collision acceptance against
 // scripts/fixture_server.py (/slow/<name>, /download/<name>). Run with
 // `--url http://127.0.0.1:PORT/` and XDG_DOWNLOAD_DIR / MM_DOWNLOAD_DIR in a scratch dir.
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -91,6 +92,9 @@ pub fn run(app: &Rc<BrowserApp>) {
             })
             .await;
         }
+        let bar = &app.extras.download_bar.root;
+        check("bar shows after a download", bar.is_visible());
+        bar.hide();
         check("first same.txt", dir.join("same.txt").exists());
         check("second same (1).txt", dir.join("same (1).txt").exists());
 
@@ -138,6 +142,54 @@ pub fn run(app: &Rc<BrowserApp>) {
             check(
                 "cancelled prompt leaves no file",
                 !dir.join("prompted.txt").exists(),
+            );
+            check("no bar for a cancelled download", !bar.is_visible());
+
+            // 6. "Save as…" writes where the file dialog says.
+            v.load_uri(&dl_url);
+            let answer = |title: &'static str, r: gtk::ResponseType, file: Option<PathBuf>| {
+                let find = move || {
+                    let mut all = gtk::Window::list_toplevels().into_iter();
+                    all.find_map(|w| {
+                        let d = w.downcast::<gtk::Dialog>().ok()?;
+                        (d.is_visible() && d.title().as_deref() == Some(title)).then_some(d)
+                    })
+                };
+                async move {
+                    let seen = wait(10, || find().is_some()).await;
+                    if let (Some(d), Some(f)) = (find(), &file)
+                        && let Some(fc) = d.dynamic_cast_ref::<gtk::FileChooser>()
+                    {
+                        fc.set_current_folder(f.parent().unwrap_or(f));
+                        fc.set_current_name(&f.file_name().unwrap_or_default().to_string_lossy());
+                        ms(500).await;
+                    }
+                    // Not from here: the file dialog runs its own loop inside this answer.
+                    glib::idle_add_local_once(move || {
+                        if let Some(d) = find() {
+                            d.response(r);
+                        }
+                    });
+                    seen
+                }
+            };
+            let other = dir.join("picked");
+            let _ = std::fs::create_dir_all(&other);
+            let file = other.join("mine.txt");
+            check(
+                "asks again",
+                answer("Confirm download", gtk::ResponseType::Other(1), None).await,
+            );
+            check(
+                "file dialog opens",
+                answer("Save file", gtk::ResponseType::Accept, Some(file.clone())).await,
+            );
+            check(
+                "saved as picked",
+                wait(10, || {
+                    bar.is_visible() && std::fs::metadata(&file).is_ok_and(|m| m.len() > 0)
+                })
+                .await,
             );
         }
 
