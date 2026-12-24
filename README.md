@@ -9,6 +9,7 @@ one different idea: **a tab you are not reading costs zero RAM.**
 
 Target (docs/DECISIONS.md D0): 10 tabs open, ≤5 active → ≤500MB sustained,
 vs >1GB in Brave with memory-saver on.
+On a Windows PC, 4 minutes after opening 10 pages: **272 MB, Brave 1528 MB** ([how it was measured](#measure-the-memory-on-windows)).
 
 ![A Wikipedia page in mmbrowser on Linux, with the tabs in the sidebar](docs/images/tabs.png)
 
@@ -52,6 +53,19 @@ it once for each browser you want to compare. It lists the pages to open and sav
 powershell -ExecutionPolicy Bypass -File measure-ram.ps1
 powershell -ExecutionPolicy Bypass -File measure-ram.ps1 -Browser brave
 ```
+
+One run of each browser on the same Windows PC, 2026-12-24, with the 10 pages the script lists and the last one in view:
+
+| | mmbrowser | Brave |
+|---|---|---|
+| Private memory, first minute | 507 MB | 1635 MB |
+| Private memory, after 4 minutes | 272 MB | 1528 MB |
+| Committed memory, after 4 minutes | 456 MB | 2166 MB |
+| Processes, after 4 minutes | 8 | 32 |
+
+Both use the Chromium engine. The difference comes mostly from sleep: mmbrowser keeps at most 6 tabs awake and puts a tab to sleep after
+90 seconds out of view, while Brave kept all pages loaded. The price is that a sleeping tab loads again when you open it.
+The versions, and Brave's extensions and settings, were not recorded. Your numbers will differ with the pages and their ads.
 
 ## Documentation
 
