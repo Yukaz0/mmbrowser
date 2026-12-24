@@ -26,7 +26,7 @@ use crate::{config::Config, homepage, procstat, sanitize, search, store::Store, 
 
 const HOME: &str = "about:home";
 const TICK: Duration = Duration::from_secs(5);
-/// Pinned sites shown in the sidebar; the new tab page lists the rest.
+/// Pinned sites shown in the sidebar; the new tab page lists all.
 const SIDEBAR_PINS: usize = 6;
 
 mod downloads;
@@ -38,6 +38,7 @@ mod library;
 mod passwords;
 mod popup;
 mod settings;
+mod sites;
 mod tabs;
 mod ui;
 
@@ -165,6 +166,7 @@ pub fn run() {
     app.restore_extensions();
     app.apply_passwords();
     app.restore();
+    app.open_icons();
     let auto = app.store.kv_get(update::KEY);
     update::start(update::enabled(auto.as_deref()));
     let mut open = Some(app);

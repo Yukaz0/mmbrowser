@@ -31,4 +31,10 @@ prefixed `mmb_`). A colour changes in both. The Windows toolbar and sidebar are
 - Only surfaces that float (menus, find bar) have both an edge and a shadow.
 - A settings row is a label on the left and its control on the right (`panel::row`).
 - Focus is a 2px accent ring on every control.
-- No motion.
+- Windows only: a tab and a site show the site's own icon, or its first letter on `rule`. Pins, and
+  the grid "Your sites" on the new tab page, use the same mark. The memory figure stays the largest thing.
+- The current tab carries the accent bar at its left edge.
+- The main action on a bar that floats is filled with ink; the others are plain. The accent stays for state.
+- Motion only shows a change (owner, 2026-12-23, was "No motion"): a new tab, the current tab, a bar or a
+  page appearing 140 ms, hover 120 ms, and a turning mark while a tab loads. Only `transform`, `opacity`
+  and hover colours move. None of it with Windows' animation effects off. The GTK window has none.

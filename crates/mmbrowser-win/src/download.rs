@@ -8,8 +8,9 @@ use webview2_com::{
     Microsoft::Web::WebView2::Win32::{
         COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_USER_CANCELED,
         COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_USER_PAUSED, COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED,
-        COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS, ICoreWebView2_4, ICoreWebView2Deferral,
-        ICoreWebView2DownloadOperation, ICoreWebView2DownloadStartingEventArgs,
+        COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS, ICoreWebView2_4, ICoreWebView2_9,
+        ICoreWebView2Deferral, ICoreWebView2DownloadOperation,
+        ICoreWebView2DownloadStartingEventArgs,
     },
     StateChangedEventHandler, take_pwstr,
 };
@@ -122,4 +123,14 @@ pub fn listen(v: &WebView, proxy: &Proxy, id: i64) -> Result<()> {
             .cast::<ICoreWebView2_4>()?
             .add_DownloadStarting(&starting, &mut 0)
     }
+}
+
+/// WebView2's own download list, over the page.
+pub fn show_downloads(v: &WebView) -> wry::Result<()> {
+    unsafe {
+        v.webview()
+            .cast::<ICoreWebView2_9>()?
+            .OpenDefaultDownloadDialog()
+    }
+    .map_err(Into::into)
 }

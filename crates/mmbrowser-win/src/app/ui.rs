@@ -51,6 +51,7 @@ impl App {
             Ev::Popup => return self.open_popup(),
             Ev::Download => return self.start_download(),
             Ev::Downloaded(id, file, end) => return self.downloaded(id, file, end),
+            Ev::Icon(site, png) => return self.add_icon(&site, &png),
             Ev::Closed(id) => return self.close(id),
             Ev::Install(id) => return self.install_extension(id),
             Ev::Ext(e) => return self.on_extension(e),
@@ -77,6 +78,7 @@ impl App {
         match cmd {
             "ready" => {
                 self.ready = true;
+                self.send_icons();
                 self.show_home();
             }
             "go" => self.go(&self.typed(arg)),
@@ -139,7 +141,7 @@ impl App {
                         "forward" => v.go_forward(),
                         "reload" => v.reload(),
                         "print" => v.print(),
-                        "downloads" => view::show_downloads(v),
+                        "downloads" => crate::download::show_downloads(v),
                         "stop" => unsafe { v.webview().Stop() }.map_err(Into::into),
                         _ => Ok(()),
                     };
@@ -176,12 +178,11 @@ impl App {
         };
         let mut sleeping = self.store.all().unwrap_or_default();
         sleeping.retain(|r| asleep(r.id));
-        let pins = self.store.pinned_list().unwrap_or_default();
-        let in_sidebar = if self.sidebar { SIDEBAR_PINS } else { 0 };
         let (engine_name, engine_template) = self.engine();
         let t = unsafe { GetLocalTime() };
         let html = homepage::render(&homepage::Home {
-            pinned: &pins[in_sidebar.min(pins.len())..],
+            pinned: &[],
+            sites: &self.sites(),
             sleeping: &sleeping,
             awake: self.tabs.len() - sleeping.len(),
             ram_mb: procstat::memory_mb(&self.shell),
@@ -211,6 +212,8 @@ impl App {
                 .map(|t| Row {
                     id: t.id,
                     title: &t.title,
+                    url: if t.is_home() { "" } else { &t.url },
+                    loading: t.loading,
                     asleep: t.view.is_none() && !t.is_home(),
                     audio: t.audio,
                 })

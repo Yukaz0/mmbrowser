@@ -209,6 +209,7 @@ impl App {
         if let Err(e) = done {
             eprintln!("[history] {e}");
         }
+        self.prune_icons();
         self.js("find()");
     }
 
@@ -227,6 +228,7 @@ impl App {
             if let Err(e) = self.store.clear_history() {
                 eprintln!("[history] {e}");
             }
+            self.prune_icons();
             self.js("find()");
         }
     }

@@ -35,6 +35,7 @@ fn home<'a>(
 ) -> String {
     render(&Home {
         pinned,
+        sites: &[],
         sleeping,
         awake: 2,
         ram_mb: 230,
@@ -88,6 +89,18 @@ fn sleeping_tabs_are_listed_newest_first_and_escaped() {
     assert!(at("<h3>Last 24 hours</h3>") < at("mmb-tab:3"));
     assert_eq!(html.matches("<ul").count(), html.matches("</ul>").count());
     assert!(html.contains("style=\"flex:2\"></i><i style=\"flex:3\"></i>"));
+}
+
+#[test]
+fn sites_are_escaped_and_only_web_addresses() {
+    let own = |u: &str, l: &str| (u.to_string(), l.to_string());
+    let html = render_sites(&[
+        own("https://a.test/", "<a>"),
+        own("javascript:alert(1)", "Evil"),
+    ]);
+    assert!(html.contains("<a href=\"https://a.test/\"><span>&lt;a&gt;</span></a>"));
+    assert!(!html.contains("javascript"));
+    assert!(render_sites(&[]).is_empty());
 }
 
 /// Writes the page to $MMB_DUMP_HOME for design checks in a browser.

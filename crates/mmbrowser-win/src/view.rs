@@ -12,7 +12,7 @@ use webview2_com::{
         COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN, COREWEBVIEW2_PROCESS_FAILED_KIND,
         COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
         COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED,
-        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT, ICoreWebView2, ICoreWebView2_8, ICoreWebView2_9,
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT, ICoreWebView2, ICoreWebView2_8,
     },
     NavigationStartingEventHandler, ProcessFailedEventHandler, SourceChangedEventHandler,
     WebResourceRequestedEventHandler, take_pwstr,
@@ -43,6 +43,8 @@ pub enum Ev {
     Download,
     /// A download from this tab ended.
     Downloaded(i64, std::path::PathBuf, crate::download::End),
+    /// The icon of a site, as PNG in base64.
+    Icon(String, String),
     /// The page in this tab closed itself.
     Closed(i64),
     /// The scroll position read before a tab is put to sleep.
@@ -155,6 +157,7 @@ pub fn tab(
     finish(&v, proxy)?;
     crate::popup::listen(&v, proxy, id)?;
     crate::download::listen(&v, proxy, id)?;
+    crate::icon::listen(&v, proxy)?;
     block_ads(&v, ads)?;
 
     let wv = v.webview();
@@ -272,14 +275,4 @@ fn finish(v: &WebView, proxy: &Proxy) -> wry::Result<()> {
         SetWindowLongPtrW(v.hwnd(), GWL_STYLE, style | WS_CLIPSIBLINGS.0 as isize);
     }
     Ok(())
-}
-
-/// WebView2's own download list, over the page.
-pub fn show_downloads(v: &WebView) -> wry::Result<()> {
-    unsafe {
-        v.webview()
-            .cast::<ICoreWebView2_9>()?
-            .OpenDefaultDownloadDialog()
-    }
-    .map_err(Into::into)
 }

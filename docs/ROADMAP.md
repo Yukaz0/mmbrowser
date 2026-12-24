@@ -894,6 +894,9 @@ Organisation:
 - [ ] 10.39 Downloads: pick the place, notice at the end (owner 2026-12-23). DONE except: look on a real
       Windows PC. Verify: `scripts/runlabs.sh BIN OUT downloads`; Windows function-tested under Wine 11.
 
+- [ ] 10.40 Windows: site icons, "Your sites", motion for changes (owner 2026-12-23). DONE except: look on a
+      real Windows PC. Verify: `cargo test` in crates/mmbrowser-win under Wine; function-tested under Wine 11.
+
 ## Explicit non-goals (v1)
 
 ~~Extensions/add-on system~~ (Windows only, moved to 10.37, D16; WebKitGTK has no such API). Sync. ~~Password manager~~ (moved to Phase 8 via OS

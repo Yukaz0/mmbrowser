@@ -18,12 +18,18 @@ const CSS: &str = concat!(
     include_str!("../assets/home.css")
 );
 
+#[path = "homepage_sites.rs"]
+mod sites;
+use sites::{render_pinned, render_sites};
+
 /// Links of this scheme focus an open tab; only honoured on the homepage (web_policy.rs).
 const TAB_SCHEME: &str = "mmb-tab:";
 const MAX_SLEEPING: usize = 8;
 
 pub(crate) struct Home<'a> {
     pub pinned: &'a [PinnedSite],
+    /// Address and label of the sites shown as a grid. Windows only: the grid needs site icons.
+    pub sites: &'a [(String, String)],
     /// Every sleeping tab, any order.
     pub sleeping: &'a [TabRow],
     pub awake: usize,
@@ -69,6 +75,7 @@ pub(crate) fn load_homepage(app: &Rc<BrowserApp>, view: &webkit2gtk::WebView) {
     let clock = webkit2gtk::glib::DateTime::now_local().and_then(|d| d.format("%H:%M"));
     let html = render(&Home {
         pinned: &pinned,
+        sites: &[],
         sleeping: &sleeping,
         awake,
         ram_mb: crate::procstat::task_rows()
@@ -89,6 +96,7 @@ pub(crate) fn render(h: &Home) -> String {
     let form_html = render_search_form(h.engine_name, h.engine_template);
     let sleeping_html = render_sleeping(h);
     let pinned_html = render_pinned(h.pinned);
+    let sites_html = render_sites(h.sites);
     let (ram, awake, asleep, clock) = (h.ram_mb, h.awake, h.sleeping.len(), h.clock);
     let asleep_bar = match asleep {
         0 => String::new(),
@@ -109,7 +117,7 @@ pub(crate) fn render(h: &Home) -> String {
 {pinned_html}
 </section>
 <section class=ledger>
-<h2>Sleeping tabs</h2>
+{sites_html}<h2>Sleeping tabs</h2>
 {sleeping_html}
 </section>
 </main>
@@ -242,21 +250,6 @@ pub(crate) fn is_allowed_pin_url(url: &str) -> bool {
         .is_some_and(|s| s.eq_ignore_ascii_case("http://"))
         || u.get(..8)
             .is_some_and(|s| s.eq_ignore_ascii_case("https://"))
-}
-
-fn render_pinned(pinned: &[PinnedSite]) -> String {
-    let items: String = pinned
-        .iter()
-        .filter(|s| is_allowed_pin_url(&s.url))
-        .map(|s| {
-            let (url, label) = (escape_attr(&s.url), escape_html_inline(&s.label));
-            format!("<a href=\"{url}\">{label}</a>")
-        })
-        .collect();
-    if items.is_empty() {
-        return String::new();
-    }
-    format!("<nav class=pins aria-label=\"Pinned sites\"><h2>Pinned</h2>{items}</nav>")
 }
 
 fn escape_html_inline(s: &str) -> String {

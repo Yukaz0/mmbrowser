@@ -33,6 +33,9 @@ pub fn js_str(s: &str) -> String {
 pub struct Row<'a> {
     pub id: i64,
     pub title: &'a str,
+    /// Empty for the new tab page.
+    pub url: &'a str,
+    pub loading: bool,
     pub asleep: bool,
     pub audio: bool,
 }
@@ -56,7 +59,17 @@ pub fn state_js(s: &State) -> String {
     let tabs: Vec<String> = s
         .tabs
         .iter()
-        .map(|t| format!("[{},{},{},{}]", t.id, js_str(t.title), t.asleep, t.audio))
+        .map(|t| {
+            format!(
+                "[{},{},{},{},{},{}]",
+                t.id,
+                js_str(t.title),
+                t.asleep,
+                t.audio,
+                js_str(t.url),
+                t.loading
+            )
+        })
         .collect();
     let pins: Vec<String> = s
         .pins
@@ -142,6 +155,8 @@ mod tests {
         let row = |id, title, asleep, audio| Row {
             id,
             title,
+            url: "https://a.test/",
+            loading: id == 2,
             asleep,
             audio,
         };
@@ -172,6 +187,7 @@ mod tests {
         };
         let home = crate::homepage::render(&crate::homepage::Home {
             pinned: &[],
+            sites: &[("https://github.com/".into(), "GitHub".into())],
             sleeping: &[],
             awake: 2,
             ram_mb: 210,

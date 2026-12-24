@@ -43,6 +43,7 @@ mod adblock;
 mod app;
 mod crx;
 mod download;
+mod icon;
 mod popup;
 mod procstat;
 mod shell;

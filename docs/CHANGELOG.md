@@ -1,5 +1,14 @@
 # CHANGELOG — mmbrowser
 
+## Phase 10.40 — Windows: site icons, a fuller new tab page, a little motion
+
+- Tabs, pins, bookmarks, history and address suggestions show the site's icon, or its first letter.
+  Icons are stored on the computer only, and go when the site leaves the tabs, pins, bookmarks and history.
+- The new tab page has "Your sites": the pinned ones, then the ones visited most.
+- The current tab has the accent bar, a loading tab a turning mark, a playing tab a speaker.
+- "Open" stands out on the download bar.
+- Short motion where something changes (140 ms); none when Windows' animation effects are off.
+
 ## Phase 10.39 — Downloads: pick the place, and say when it is done
 
 - Windows: every download opens the "Save as" dialog, which starts in the folder picked last. Before,
