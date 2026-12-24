@@ -11,6 +11,12 @@ Target (docs/DECISIONS.md D0): 10 tabs open, ≤5 active → ≤500MB sustained,
 vs >1GB in Brave with memory-saver on.
 On a Windows PC, 4 minutes after opening 10 pages: **272 to 322 MB, Brave 1506 to 1528 MB** ([how it was measured](#measure-the-memory-on-windows)).
 
+On Windows, with the sleeping tabs dimmed:
+
+![A Wikipedia page in mmbrowser on Windows, with ten tabs in the sidebar](docs/images/windows.png)
+
+On Linux:
+
 ![A Wikipedia page in mmbrowser on Linux, with the tabs in the sidebar](docs/images/tabs.png)
 
 The new tab page shows how much memory the browser uses and which tabs are asleep:
