@@ -1,5 +1,19 @@
 # CHANGELOG — mmbrowser
 
+## Phase 10.42 — Windows: sites that never go to sleep
+
+- Menu > "Keep This Site Awake" for music, chat or a page that has to keep running. It also counts for
+  the subdomains of the site. Settings > Memory lists the sites and removes them.
+- Tabs of the last session still start asleep, whatever the list says.
+
+## Phase 10.41 — Windows: private tabs
+
+- Menu > New Private Tab, or Ctrl+Shift+N. No history, no site icon, not brought back at the next start.
+  Cookies and site data are apart from the other tabs and go when the last private tab closes.
+- What a private tab opens is private too. The toolbar says "Private" and the tab has its own mark.
+- Private tabs do not go to sleep, because that would sign you out (D18).
+- The repository has a `LICENSE` file (MIT, as the crates already said).
+
 ## Phase 10.40 — Windows: site icons, a fuller new tab page, a little motion
 
 - Tabs, pins, bookmarks, history and address suggestions show the site's icon, or its first letter.

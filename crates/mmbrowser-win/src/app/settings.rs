@@ -2,15 +2,16 @@
 use windows::Win32::Foundation::POINT;
 use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, DestroyMenu, MF_GRAYED, MF_SEPARATOR, MF_STRING,
+    AppendMenuW, CreatePopupMenu, DestroyMenu, MF_CHECKED, MF_GRAYED, MF_SEPARATOR, MF_STRING,
     SetForegroundWindow, TPM_RETURNCMD, TPM_RIGHTALIGN, TrackPopupMenu,
 };
 
 use super::*;
 
 /// Command, label, and whether it needs a web page. An empty command is a divider.
-const MENU: [(&str, &str, bool); 17] = [
+const MENU: [(&str, &str, bool); 19] = [
     ("newtab", "New Tab\tCtrl+T", false),
+    ("newprivate", "New Private Tab\tCtrl+Shift+N", false),
     ("", "", false),
     ("zoomin", "Zoom In\tCtrl++", true),
     ("zoomout", "Zoom Out\tCtrl+-", true),
@@ -23,6 +24,7 @@ const MENU: [(&str, &str, bool); 17] = [
     ("extensions", "Extensions", false),
     ("", "", false),
     ("pin", "Pin or Unpin This Site", true),
+    ("keepawake", "Keep This Site Awake", true),
     ("sidebar", "Toggle Sidebar\tCtrl+B", false),
     ("settings", "Settings\tCtrl+,", false),
     ("", "", false),
@@ -93,12 +95,18 @@ impl App {
             y: (y * scale) as i32,
         };
         let page = self.active_view().is_some();
+        let awake = self.active_awake();
         let picked = unsafe {
             let Ok(menu) = CreatePopupMenu() else { return };
             for (i, (cmd, label, needs_page)) in MENU.iter().enumerate() {
-                let kind = match (cmd.is_empty(), *needs_page && !page) {
-                    (true, _) => MF_SEPARATOR,
+                let kind = match (*cmd, *needs_page && !page) {
+                    ("", _) => MF_SEPARATOR,
                     (_, true) => MF_STRING | MF_GRAYED,
+                    ("keepawake", _) => match awake {
+                        None => MF_STRING | MF_GRAYED,
+                        Some(true) => MF_STRING | MF_CHECKED,
+                        Some(false) => MF_STRING,
+                    },
                     _ => MF_STRING,
                 };
                 let _ = AppendMenuW(menu, kind, i + 1, &HSTRING::from(*label));
@@ -131,14 +139,16 @@ impl App {
             Some(v) => format!("{v} is installed. Restart mmbrowser to use it."),
             None => env!("CARGO_PKG_VERSION").to_string(),
         };
+        let awake: Vec<String> = self.awake_sites().iter().map(|s| js_str(s)).collect();
         let engines: Vec<String> = search::ENGINES.iter().map(|(n, _)| js_str(n)).collect();
         format!(
-            "settings({{engines:[{}],engine:{},custom:{},sleep:{},live:{},adblock:{},lists:{},passwords:{},update:{},version:{}}})",
+            "settings({{engines:[{}],engine:{},custom:{},sleep:{},live:{},awake:[{}],adblock:{},lists:{},passwords:{},update:{},version:{}}})",
             engines.join(","),
             js_str(engine.as_deref().unwrap_or(search::DEFAULT_ENGINE)),
             js_str(custom.as_deref().unwrap_or("")),
             self.cfg.suspend_after_secs,
             self.cfg.max_live_tabs,
+            awake.join(","),
             self.cfg.adblock,
             !self.ads.is_empty(),
             self.save_passwords(),
@@ -187,6 +197,7 @@ impl App {
                 self.cfg.adblock = on;
                 self.ads.on.set(on);
             }
+            "maysleep" => self.let_sleep(value)?,
             "update" => {
                 let on = value.parse().map_err(|_| bad())?;
                 self.store

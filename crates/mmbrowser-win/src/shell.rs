@@ -102,6 +102,7 @@ pub fn shortcut(vk: u32, ctrl: bool, shift: bool, alt: bool) -> Option<&'static 
     // AltGr arrives as Ctrl+Alt and types characters.
     match (ctrl && !alt, shift, key) {
         (true, false, b'T') => Some("newtab"),
+        (true, true, b'N') => Some("newprivate"),
         (true, false, b'W') => Some("closeactive"),
         (true, false, b'L') => Some("focusurl"),
         (true, false, b'R') => Some("reload"),
@@ -133,6 +134,7 @@ mod tests {
     #[test]
     fn altgr_and_page_keys_are_left_alone() {
         assert_eq!(shortcut(b'T'.into(), true, false, false), Some("newtab"));
+        assert_eq!(shortcut(b'N'.into(), true, true, false), Some("newprivate"));
         assert_eq!(shortcut(b'L'.into(), true, false, true), None);
         assert_eq!(shortcut(b'M'.into(), false, false, true), Some("askmenu"));
         assert_eq!(shortcut(b'M'.into(), true, false, true), None);

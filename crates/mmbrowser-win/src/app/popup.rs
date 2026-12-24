@@ -19,7 +19,8 @@ impl App {
         } else {
             &asked.url
         };
-        let Some(id) = self.add_tab(url, Some((asked.opener, asked.sized))) else {
+        let private = asked.opener < 0;
+        let Some(id) = self.add_tab(url, Some((asked.opener, asked.sized)), private) else {
             return;
         };
         self.make_way(id);

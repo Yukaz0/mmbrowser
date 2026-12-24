@@ -53,7 +53,8 @@ impl App {
     /// Drops the icons of sites that are shown nowhere: an icon tells that its site was visited.
     pub(super) fn prune_icons(&mut self) {
         let (pins, marks) = (self.store.pinned_list(), self.store.bookmark_list());
-        let tabs = self.tabs.iter().map(|t| t.url.clone());
+        let tabs = self.tabs.iter().filter(|t| !t.is_private());
+        let tabs = tabs.map(|t| t.url.clone());
         let urls = tabs
             .chain(pins.unwrap_or_default().into_iter().map(|p| p.url))
             .chain(marks.unwrap_or_default().into_iter().map(|b| b.url))

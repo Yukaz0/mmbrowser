@@ -29,6 +29,7 @@ const TICK: Duration = Duration::from_secs(5);
 /// Pinned sites shown in the sidebar; the new tab page lists all.
 const SIDEBAR_PINS: usize = 6;
 
+mod awake;
 mod downloads;
 mod ext_install;
 pub mod extensions;
@@ -43,6 +44,7 @@ mod tabs;
 mod ui;
 
 struct Tab {
+    /// Below zero for a private tab, which is never written to the store.
     id: i64,
     url: String,
     title: String,
@@ -65,6 +67,10 @@ impl Tab {
     fn is_home(&self) -> bool {
         self.url == HOME
     }
+
+    fn is_private(&self) -> bool {
+        self.id < 0
+    }
 }
 
 struct App {
@@ -79,6 +85,8 @@ struct App {
     cfg: Config,
     ads: Rc<Blocklist>,
     active: i64,
+    /// The id of the newest private tab; they count down from -1.
+    last_private: i64,
     sidebar: bool,
     fullscreen: bool,
     maximized: bool,
@@ -155,6 +163,7 @@ pub fn run() {
         ads: Rc::new(ads),
         tabs: Vec::new(),
         active: 0,
+        last_private: 0,
         sidebar,
         fullscreen: false,
         maximized: false,
@@ -254,7 +263,7 @@ impl App {
             });
         }
         let url = std::env::args().nth(1).map(|a| self.typed(&a));
-        self.new_tab(url.as_deref().unwrap_or(HOME), true);
+        self.new_tab(url.as_deref().unwrap_or(HOME), true, false);
     }
 
     fn save(&mut self) {

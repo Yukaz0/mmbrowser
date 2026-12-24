@@ -119,6 +119,8 @@ pub enum Show<'a> {
     PopupOf(&'a WebView),
 }
 
+/// A tab with an id below zero is private: the engine keeps its data in memory, apart from the rest,
+/// until the last private view is gone.
 pub fn tab(
     w: &Window,
     ctx: &mut WebContext,
@@ -135,6 +137,7 @@ pub fn tab(
         b = b.with_environment(opener.environment());
     }
     let v = b
+        .with_incognito(id < 0)
         .with_devtools(true)
         .with_hotkeys_zoom(true)
         .with_initialization_script(include_str!("../assets/store.js"))
@@ -157,7 +160,10 @@ pub fn tab(
     finish(&v, proxy)?;
     crate::popup::listen(&v, proxy, id)?;
     crate::download::listen(&v, proxy, id)?;
-    crate::icon::listen(&v, proxy)?;
+    // Icons are stored, and would tell which sites were open.
+    if id >= 0 {
+        crate::icon::listen(&v, proxy)?;
+    }
     block_ads(&v, ads)?;
 
     let wv = v.webview();

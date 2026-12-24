@@ -1,5 +1,14 @@
 # DECISIONS — architecture decision records (newest first)
 
+## D18 — Private tabs on Windows stay awake (owner 2026-12-24, ROADMAP 10.41)
+**Why:** sleep closes the view, and WebView2 forgets an InPrivate session with its last view. A private
+tab that slept would come back signed out, without a word.
+**Resolution:** private tabs have an id below zero, as on Linux, are never written to the store, and count
+as `keep_alive` for the scheduler. In the background they get the low memory level.
+**Cost:** RAM: each private tab keeps its process until it is closed, and takes a place in
+`max_live_tabs`, so other tabs sleep earlier.
+**Rejected:** a hidden private view that holds the session (a process for nothing most of the time).
+
 ## D17 — Popups keep their opener; Windows passwords stay in WebView2 (owner 2026-12-23)
 **Why:** sign-in windows answer through `window.opener`. Only popups with a size keep their opener
 awake: plain new tabs would otherwise hold two tabs in memory each (D0).

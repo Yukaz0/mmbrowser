@@ -86,8 +86,11 @@ impl App {
                 let q = sanitize::url_encode_query(arg.trim());
                 self.go(&search::search_url(&self.engine().1, &q));
             }
-            "open" => self.new_tab(&self.typed(arg), false),
-            "newtab" => self.new_tab(HOME, true),
+            // A link opened from a private tab stays private.
+            "open" => self.new_tab(&self.typed(arg), false, self.active < 0),
+            "newtab" => self.new_tab(HOME, true, false),
+            "newprivate" => self.new_tab(HOME, true, true),
+            "keepawake" => self.toggle_awake(),
             "tab" => self.activate(id),
             "close" => self.close(id),
             // On a shell page these two leave it; the tab behind it is not touched.

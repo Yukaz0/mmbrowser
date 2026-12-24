@@ -39,7 +39,7 @@ impl App {
     pub(super) fn record_visit(&mut self, id: i64) {
         let Some(i) = self.pos(id) else { return };
         let t = &mut self.tabs[i];
-        if is_web(&t.url) && other_page(&t.url, &t.visited) {
+        if !t.is_private() && is_web(&t.url) && other_page(&t.url, &t.visited) {
             t.visited.clone_from(&t.url);
             if let Err(e) = self.store.record_history(&t.url, None, now_ms()) {
                 eprintln!("[history] {e}");
@@ -50,7 +50,7 @@ impl App {
     pub(super) fn record_title(&mut self, id: i64) {
         let Some(i) = self.pos(id) else { return };
         let t = &self.tabs[i];
-        if !is_address(&t.title, &t.url) {
+        if !t.is_private() && !is_address(&t.title, &t.url) {
             let _ = self.store.set_history_title(&t.url, &t.title);
         }
     }

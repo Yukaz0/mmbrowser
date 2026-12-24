@@ -2,6 +2,15 @@
 use super::*;
 use crate::view::Show;
 
+/// What a tab is called until its page has a title.
+fn first_title(id: i64, url: &str) -> String {
+    match (url == HOME, id < 0) {
+        (true, true) => "New Private Tab".into(),
+        (true, false) => "New Tab".into(),
+        _ => url.to_string(),
+    }
+}
+
 impl App {
     pub(super) fn go(&mut self, url: &str) {
         let Some(i) = self.pos(self.active) else {
@@ -17,11 +26,7 @@ impl App {
         let t = &mut self.tabs[i];
         t.url = url.to_string();
         t.scroll_y = 0;
-        t.title = if url == HOME {
-            "New Tab".into()
-        } else {
-            url.to_string()
-        };
+        t.title = first_title(id, url);
         if url == HOME {
             t.view = None;
             (t.loading, t.audio) = (false, false);
@@ -33,8 +38,8 @@ impl App {
         self.activate(id);
     }
 
-    pub(super) fn new_tab(&mut self, url: &str, focus: bool) {
-        let Some(id) = self.add_tab(url, None) else {
+    pub(super) fn new_tab(&mut self, url: &str, focus: bool, private: bool) {
+        let Some(id) = self.add_tab(url, None, private) else {
             return;
         };
         if focus {
@@ -44,19 +49,24 @@ impl App {
         }
     }
 
-    pub(super) fn add_tab(&mut self, url: &str, opener: Option<(i64, bool)>) -> Option<i64> {
-        let id = self
-            .store
-            .insert(url, now_ms())
-            .map_err(|e| eprintln!("[store] {e}"))
-            .ok()?;
+    pub(super) fn add_tab(
+        &mut self,
+        url: &str,
+        opener: Option<(i64, bool)>,
+        private: bool,
+    ) -> Option<i64> {
+        let id = if private {
+            self.last_private -= 1;
+            self.last_private
+        } else {
+            self.store
+                .insert(url, now_ms())
+                .map_err(|e| eprintln!("[store] {e}"))
+                .ok()?
+        };
         self.tabs.push(Tab {
             id,
-            title: if url == HOME {
-                "New Tab".into()
-            } else {
-                url.to_string()
-            },
+            title: first_title(id, url),
             url: url.to_string(),
             visited: String::new(),
             view: None,
@@ -154,7 +164,7 @@ impl App {
         let opener = self.tabs.remove(i).opener.map(|(o, _)| o);
         let _ = self.store.close(id);
         if self.tabs.is_empty() {
-            self.new_tab(HOME, true);
+            self.new_tab(HOME, true, false);
         } else if let Some(o) = opener.filter(|o| id == self.active && self.pos(*o).is_some()) {
             self.activate(o);
         } else if id == self.active {
@@ -190,7 +200,7 @@ impl App {
     }
 
     pub(super) fn metas(&self) -> Vec<TabMeta> {
-        let in_use = self.tabs_in_use();
+        let (in_use, awake) = (self.tabs_in_use(), self.awake_sites());
         self.tabs
             .iter()
             .filter(|t| !t.is_home())
@@ -204,7 +214,12 @@ impl App {
                 TabMeta::new(
                     t.id,
                     state,
-                    t.keep_alive || in_use.contains(&t.id),
+                    // The engine forgets private cookies with the last private view, so a
+                    // private tab that went to sleep would come back signed out.
+                    t.keep_alive
+                        || t.is_private()
+                        || in_use.contains(&t.id)
+                        || awake::covers(&awake, &t.url),
                     t.id == self.active,
                     t.focus_ms,
                     t.audio,

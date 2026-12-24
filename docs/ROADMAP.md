@@ -870,7 +870,7 @@ Organisation:
       compare Task Manager on the owner's PC before and after.
 - [ ] 10.32 Windows: menu, Settings page, toolbar as title bar (owner 2026-12-22). DONE except: look on a
       real Windows PC (drag, snap, resize at the top edge, menu colours). Still missing against Linux:
-      passwords, private tabs, workspaces, split view, per-site settings.
+      workspaces, split view, per-site settings.
 - [x] 10.33 Automatic update with a switch in Settings (owner 2026-12-22, D15).
       Verify: `cargo test update::`, then an installed copy with `MMB_UPDATE_URL` set to a local copy
       of the releases folder.
@@ -896,6 +896,13 @@ Organisation:
 
 - [ ] 10.40 Windows: site icons, "Your sites", motion for changes (owner 2026-12-23). DONE except: look on a
       real Windows PC. Verify: `cargo test` in crates/mmbrowser-win under Wine; function-tested under Wine 11.
+
+- [ ] 10.41 Windows: private tabs (owner 2026-12-24, D18), and `LICENSE`. DONE except: look on a real Windows
+      PC. Function-tested under Wine 11 with WebView2 159: cookies apart both ways, popup and link stay
+      private, awake past the sleep time, empty session after the last one closes, nothing in `state.db`
+      or the data folder, nothing after a restart.
+- [ ] 10.42 Windows: sites that never go to sleep (owner 2026-12-24). DONE except: look on a real Windows PC.
+      Verify: `cargo test awake` in crates/mmbrowser-win under Wine; function-tested under Wine 11.
 
 ## Explicit non-goals (v1)
 

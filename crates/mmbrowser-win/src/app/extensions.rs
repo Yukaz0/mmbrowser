@@ -76,8 +76,8 @@ impl App {
     pub(super) fn extension_command(&mut self, cmd: &str, arg: &str) {
         match cmd {
             "extensions" => self.toggle_page(Page::Extensions),
-            "extstore" => self.new_tab("https://chromewebstore.google.com/", true),
-            "extopen" if arg.starts_with("chrome-extension://") => self.new_tab(arg, true),
+            "extstore" => self.new_tab("https://chromewebstore.google.com/", true, false),
+            "extopen" if arg.starts_with("chrome-extension://") => self.new_tab(arg, true, false),
             "extswitch" => self.switch_extension(arg),
             "extremove" => self.remove_extension(arg),
             _ => {}

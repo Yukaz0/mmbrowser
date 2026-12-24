@@ -54,6 +54,8 @@ li.asleep .mark { opacity: 0.5; }
 #tabs .name span:not(.mark) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #tabs .name svg { flex: none; }
 #tabs .sound { margin-left: var(--space-xs); color: var(--color-accent); }
+#tabs .hush { margin-right: var(--space-xs); stroke-width: 1.5; }
+#private { flex: none; color: var(--color-accent); font-weight: 600; }
 /* Motion only shows a change; see DESIGN.md. --at is how long ago it began: the list is rebuilt
  * on every change, and would start over otherwise. */
 @keyframes turn { to { transform: rotate(1turn); } }
@@ -127,6 +129,7 @@ span.mark { background: var(--color-rule); color: var(--color-ink); font-size: 0
 <button id=forward title="Forward (Alt+Right)" aria-label=Forward><svg aria-hidden=true viewBox="0 0 16 16"><path d="M5.5 3l5 5-5 5"/></svg></button>
 <button id=reload><svg aria-hidden=true viewBox="0 0 16 16"><g id=go-again><path d="M13 8.5A5 5 0 1 1 8 3.5"/><path class=solid d="M8 0v7l4.5-3.5z"/></g><path id=halt d="M4 4l8 8M12 4l-8 8"/></svg></button>
 <form id=bar><input id=url placeholder="Search or type a URL (Ctrl+L)" aria-label="Search or type a URL" autocomplete=off spellcheck=false role=combobox aria-autocomplete=list aria-controls=hints aria-expanded=false></form>
+<span id=private title="No history. Cookies are deleted when the last private tab closes." hidden>Private</span>
 <button id=bookmark><svg aria-hidden=true viewBox="0 0 16 16"><path d="M4 2h8v11L8 9.5 4 13z"/></svg></button>
 <button id=pin><svg aria-hidden=true viewBox="0 0 16 16"><path class=solid d="M5 1h6v6H5z"/><path d="M3 8h10M8 8v7"/></svg></button>
 <button id=menu title="Menu (Alt+M)" aria-label=Menu aria-haspopup=menu><svg aria-hidden=true viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12"/></svg></button>
@@ -151,6 +154,8 @@ span.mark { background: var(--color-rule); color: var(--color-ink); font-size: 0
 <h2>Memory</h2>
 <label>Put unused tabs to sleep after <select id=sleep></select></label>
 <label>Most tabs awake at once <input id=live type=number min=1 max=50></label>
+<p id=awakenote></p>
+<ul id=awake aria-labelledby=awakenote></ul>
 <h2>Privacy</h2>
 <label>Block ads and trackers <input id=adblock type=checkbox></label>
 <p id=nolists>The block lists are missing, so nothing is blocked. Run the install line again to download them.</p>
@@ -194,6 +199,8 @@ function icon(of, png) {
 const drawn = (cls, label, inner) => `<svg class=${cls} role=img aria-label="${label}" viewBox="0 0 16 16">${inner}</svg>`;
 const BUSY = drawn('busy', 'Loading', '<path d="M8 2a6 6 0 1 1-6 6"/>');
 const SOUND = drawn('sound', 'Playing sound', '<path class=solid d="M2 6h3l4-3v10l-4-3H2z"/><path d="M11 5.5a3.5 3.5 0 0 1 0 5"/>');
+// In place of the site's icon: those of private tabs are not kept.
+const HUSH = drawn('hush', 'Private', '<path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8zM2.5 13.5l11-11"/>');
 // When each tab appeared, and when the current one became current.
 const born = new Map();
 let turned = 0;
@@ -286,6 +293,8 @@ function state(s) {
   $('shrink').style.display = s.maximized ? '' : 'none';
   $('maximize').title = $('maximize').ariaLabel = s.maximized ? 'Restore' : 'Maximize';
   $('sidebar').ariaPressed = s.sidebar;
+  // Private tabs have an id below zero.
+  $('private').hidden = s.active >= 0;
   $('back').disabled = !s.back;
   $('forward').disabled = !s.forward;
   $('go-again').style.display = s.loading ? 'none' : '';
@@ -315,8 +324,8 @@ function state(s) {
     li.classList.toggle('new', t - born.get(id) < 140);
     li.style.setProperty('--at', `${since - t}ms`);
     const name = el('button', 'name');
-    name.append(loading ? '' : mark(at), el('span', '', title));
-    if (loading) name.insertAdjacentHTML('afterbegin', BUSY);
+    name.append(loading || id < 0 ? '' : mark(at), el('span', '', title));
+    if (loading || id < 0) name.insertAdjacentHTML('afterbegin', loading ? BUSY : HUSH);
     if (audio) name.insertAdjacentHTML('beforeend', SOUND);
     name.firstElementChild.style.setProperty('--at', `${-(t % 800)}ms`);
     name.title = title + (asleep ? ' (asleep)' : '');
@@ -384,6 +393,7 @@ function settings(d) {
   $('custom').value = d.custom;
   $('customrow').hidden = d.engine !== 'Custom';
   $('live').value = d.live;
+  awake(d.awake);
   $('adblock').checked = d.adblock;
   $('nolists').hidden = d.lists;
   $('passwords').checked = d.passwords;
@@ -392,6 +402,24 @@ function settings(d) {
   settingsNote('');
   page.hidden = false;
   $('st').focus();
+}
+// The sites that never go to sleep; the menu adds one.
+function awake(list) {
+  $('awakenote').textContent = list.length ? 'Sites that never go to sleep:'
+    : 'To keep a site from going to sleep, open it and choose "Keep This Site Awake" in the menu.';
+  $('awake').replaceChildren(...list.map(site => {
+    const li = el('li'), drop = el('button', 'shut');
+    drop.innerHTML = '<svg aria-hidden=true viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
+    drop.title = 'Let it sleep again';
+    drop.ariaLabel = drop.title + ': ' + site;
+    drop.onclick = () => {
+      set('maysleep', site);
+      awake(list.filter(s => s !== site));
+      ($('awake').querySelector('button') ?? $('live')).focus();
+    };
+    li.append(el('span', 'name', site), drop);
+    return li;
+  }));
 }
 $('engine').onchange = e => {
   const own = e.target.value === 'Custom';
