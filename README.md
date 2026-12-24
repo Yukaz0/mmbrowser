@@ -10,6 +10,12 @@ one different idea: **a tab you are not reading costs zero RAM.**
 Target (docs/DECISIONS.md D0): 10 tabs open, ≤5 active → ≤500MB sustained,
 vs >1GB in Brave with memory-saver on.
 
+![A Wikipedia page in mmbrowser on Linux, with the tabs in the sidebar](docs/images/tabs.png)
+
+The new tab page shows how much memory the browser uses and which tabs are asleep:
+
+![The new tab page on Linux with the memory in use and one sleeping tab](docs/images/new-tab.png)
+
 ## Install
 
 **Linux** (Ubuntu 24.04 or newer, Fedora, Arch):
@@ -36,6 +42,16 @@ While it is on, the browser downloads the lists every 4 days from easylist.to, u
 
 **Uninstall:** Linux: `rm -rf ~/.local/bin/mmbrowser ~/.local/lib/mmbrowser ~/.local/share/applications/mmbrowser.desktop`.
 Windows: Settings > Apps, or after the PowerShell line delete `%LOCALAPPDATA%\Programs\mmbrowser` and the Start menu shortcut. Your tabs and settings stay.
+
+## Measure the memory on Windows
+
+[scripts/measure-ram.ps1](scripts/measure-ram.ps1) adds up all processes of a browser. Download it, open PowerShell in that folder, and run
+it once for each browser you want to compare. It lists the pages to open and saves the results in `mmbrowser-ram.csv` in your user folder.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File measure-ram.ps1
+powershell -ExecutionPolicy Bypass -File measure-ram.ps1 -Browser brave
+```
 
 ## Documentation
 
