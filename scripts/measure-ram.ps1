@@ -9,6 +9,7 @@ Run it once for each browser, with the same pages. Nothing is sent anywhere.
 
 "Private" is what Task Manager shows as Memory: the part no other process shares.
 "Commit" also counts what Windows has moved to the page file.
+"Pages" is the number of page processes. It is approximate: a frame from another site can add one.
 #>
 param(
     # Process name without .exe: mmbrowser, brave, chrome, msedge, firefox.
@@ -40,7 +41,7 @@ $pages = @(
 # The browser and everything it started. WebView2 runs as msedgewebview2.exe, and other programs
 # use it too, so names alone would count too much.
 function Get-Tree([string]$Name) {
-    $all = @(Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, Name, CreationDate)
+    $all = @(Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, Name, CreationDate, CommandLine)
     $found = @{}
     $next = @($all | Where-Object { $_.Name -eq "$Name.exe" })
     while ($next.Count) {
@@ -54,6 +55,16 @@ function Get-Tree([string]$Name) {
     $found
 }
 
+# Page processes, without extensions and without the one mmbrowser draws its own sidebar with.
+# Empty when it cannot be told, as with Firefox, which names its processes in another way.
+function Get-Pages($Tree, [string]$Name) {
+    $lines = @($Tree.Values | ForEach-Object { $_.CommandLine })
+    if (-not @($lines -match '--type=').Count) { return }
+    $pages = @(@($lines -match '--type=renderer') -notmatch '--extension-process').Count
+    if ($Name -eq 'mmbrowser') { $pages-- }
+    [math]::Max(0, $pages)
+}
+
 function Get-Sample([string]$Name) {
     $tree = Get-Tree $Name
     if (-not $tree.Count) { return }
@@ -63,7 +74,7 @@ function Get-Sample([string]$Name) {
             $private += $m.WorkingSetPrivate; $commit += $m.PrivateBytes; $count++
         }
     }
-    if ($count) { [pscustomobject]@{ Private = $private / 1MB; Commit = $commit / 1MB; Processes = $count } }
+    if ($count) { [pscustomobject]@{ Private = $private / 1MB; Commit = $commit / 1MB; Processes = $count; Pages = Get-Pages $tree $Name } }
 }
 
 function Get-Median($Values) {
@@ -74,11 +85,21 @@ function Get-Median($Values) {
 
 $Browser = $Browser -replace '\.exe$', ''
 if (-not $Now) {
-    Write-Host "Close every other window of $Browser, then open these pages in it, one tab each:`n"
+    Write-Host "Open these pages in $Browser, one tab each, one right after the other:`n"
     $pages | ForEach-Object { Write-Host "  $_" }
-    Read-Host "`nPress Enter when all of them have loaded" | Out-Null
+    Write-Host "`nStay on the last page. Do not open a new tab, and do not close and reopen the browser:"
+    Write-Host 'tabs from an earlier session are asleep and use no memory.'
+    Read-Host "`nPress Enter as soon as the last page has loaded" | Out-Null
 }
-if (-not (Get-Tree $Browser).Count) { throw "$Browser is not running." }
+$tree = Get-Tree $Browser
+if (-not $tree.Count) { throw "$Browser is not running." }
+
+# mmbrowser keeps up to 6 pages awake, other browsers more.
+$open = Get-Pages $tree $Browser
+if ($null -ne $open -and $open -lt 5) {
+    Write-Warning "Only about $open pages are awake, so this would not measure $($pages.Count) open tabs. Click through the tabs to wake them."
+    if (-not $Now) { Read-Host 'Press Enter to measure, or Ctrl+C to stop' | Out-Null }
+}
 
 $samples = New-Object System.Collections.Generic.List[object]
 $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -87,7 +108,7 @@ while ($true) {
     $s = Get-Sample $Browser
     if (-not $s) { throw "$Browser was closed before the end; nothing was saved." }
     $samples.Add($s)
-    Write-Host ('{0,5:N0} s  private {1,6:N0} MB  commit {2,6:N0} MB  {3,3} processes' -f $clock.Elapsed.TotalSeconds, $s.Private, $s.Commit, $s.Processes)
+    Write-Host ('{0,5:N0} s  private {1,6:N0} MB  commit {2,6:N0} MB  {3,3} processes  {4,3} pages' -f $clock.Elapsed.TotalSeconds, $s.Private, $s.Commit, $s.Processes, $s.Pages)
     if ($clock.Elapsed.TotalMinutes -ge $Minutes) { break }
     Start-Sleep -Seconds $Every
 }
@@ -106,10 +127,14 @@ $result = [pscustomobject][ordered]@{
     EndCommitMB    = [math]::Round((Get-Median $last.Commit))
     StartProcesses = [math]::Round((Get-Median $first.Processes))
     EndProcesses   = [math]::Round((Get-Median $last.Processes))
+    StartPages     = $first[0].Pages
+    EndPages       = $last[-1].Pages
     Minutes        = $Minutes
     PcMemoryGB     = [math]::Round($os.TotalVisibleMemorySize / 1MB)
     Windows        = $os.Version
 }
-$result | Export-Csv $Out -Append -NoTypeInformation -Encoding UTF8
+# Written as a whole: -Append would drop the columns that a file from an older version lacks.
+$runs = @(if (Test-Path -LiteralPath $Out) { Import-Csv -LiteralPath $Out }) + $result
+$runs | Select-Object @($result.PSObject.Properties.Name) | Export-Csv -LiteralPath $Out -NoTypeInformation -Encoding UTF8
 Write-Host "`nAll runs so far ($Out):"
-Import-Csv $Out | Format-Table Date, Browser, Note, StartMB, EndMB, EndCommitMB, StartProcesses, EndProcesses -AutoSize | Out-String -Width 160 | Write-Host
+Import-Csv -LiteralPath $Out | Format-Table Date, Browser, Note, StartMB, EndMB, EndCommitMB, StartProcesses, EndProcesses, StartPages, EndPages -AutoSize | Out-String -Width 160 | Write-Host
