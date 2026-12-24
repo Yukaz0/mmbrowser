@@ -5,8 +5,8 @@ use std::rc::Rc;
 
 use tao::{event_loop::EventLoopProxy, window::Window};
 use webview2_com::{
-    AcceleratorKeyPressedEventHandler, ContainsFullScreenElementChangedEventHandler,
-    IsDocumentPlayingAudioChangedEventHandler,
+    AcceleratorKeyPressedEventHandler, AddScriptToExecuteOnDocumentCreatedCompletedHandler,
+    ContainsFullScreenElementChangedEventHandler, IsDocumentPlayingAudioChangedEventHandler,
     Microsoft::Web::WebView2::Win32::{
         COREWEBVIEW2_KEY_EVENT_KIND, COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN,
         COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN, COREWEBVIEW2_PROCESS_FAILED_KIND,
@@ -21,7 +21,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CONTROL, VK_ME
 use windows::Win32::UI::WindowsAndMessaging::{
     GWL_STYLE, GetWindowLongPtrW, SetWindowLongPtrW, WS_CLIPSIBLINGS,
 };
-use windows::core::{BOOL, Interface, PWSTR, w};
+use windows::core::{BOOL, HSTRING, Interface, PWSTR, w};
 use wry::{
     NewWindowResponse, PageLoadEvent, Rect, WebContext, WebView, WebViewBuilder,
     WebViewBuilderExtWindows, WebViewExtWindows,
@@ -52,6 +52,8 @@ pub enum Ev {
     /// The install button on a store page, in this tab.
     Install(i64),
     Ext(crate::app::extensions::ExtEv),
+    /// New block lists, parsed: Blocklist::replace().
+    Filters(Vec<u8>),
     /// The web engine, or the shell page's own process, is gone: the window can no longer work.
     EngineGone,
 }
@@ -165,6 +167,9 @@ pub fn tab(
         crate::icon::listen(&v, proxy)?;
     }
     block_ads(&v, ads)?;
+    // The name belongs to the view this tab had before it slept.
+    ads.scripts.borrow_mut().remove(&id);
+    youtube_ads(&v, id, ads)?;
 
     let wv = v.webview();
     let mut token = 0;
@@ -206,7 +211,38 @@ pub fn tab(
     Ok(v)
 }
 
-/// Refuses scripts and frames from ad hosts, so the frames never get a process.
+/// Puts youtube.js into a view or takes it out, as the Settings switch says. A page that is already
+/// open changes when it is loaded again.
+pub fn youtube_ads(v: &WebView, id: i64, ads: &Rc<Blocklist>) -> windows::core::Result<()> {
+    let wv = v.webview();
+    let old = ads.scripts.borrow_mut().remove(&id);
+    if let Some(old) = old {
+        unsafe { wv.RemoveScriptToExecuteOnDocumentCreated(&HSTRING::from(old)) }?;
+    }
+    if !ads.is_on() {
+        return Ok(());
+    }
+    let ads = Rc::clone(ads);
+    // Waits, because a page loaded before the answer would start without the script.
+    AddScriptToExecuteOnDocumentCreatedCompletedHandler::wait_for_async_operation(
+        Box::new(move |done| unsafe {
+            let js = HSTRING::from(include_str!("../assets/youtube.js"));
+            wv.AddScriptToExecuteOnDocumentCreated(&js, &done)
+                .map_err(Into::into)
+        }),
+        Box::new(move |r, name| {
+            r?;
+            ads.scripts.borrow_mut().insert(id, name);
+            Ok(())
+        }),
+    )
+    .map_err(|e| match e {
+        webview2_com::Error::WindowsError(e) => e,
+        e => windows::core::Error::new(windows::Win32::Foundation::E_FAIL, e.to_string()),
+    })
+}
+
+/// Refuses scripts and frames the lists name, so the frames never get a process.
 fn block_ads(v: &WebView, ads: &Rc<Blocklist>) -> wry::Result<()> {
     let page = |wv: Option<ICoreWebView2>| -> windows::core::Result<String> {
         let mut s = PWSTR::null();
@@ -220,7 +256,7 @@ fn block_ads(v: &WebView, ads: &Rc<Blocklist>) -> wry::Result<()> {
         let Some(args) = args else { return Ok(()) };
         let mut uri = PWSTR::null();
         unsafe { args.Uri(&mut uri) }?;
-        if list.blocks(&take_pwstr(uri), &page(wv)?) {
+        if list.blocks(&take_pwstr(uri), &page(wv)?, "subdocument") {
             unsafe { args.SetCancel(true) }?;
         }
         Ok(())
@@ -231,7 +267,7 @@ fn block_ads(v: &WebView, ads: &Rc<Blocklist>) -> wry::Result<()> {
         let Some(args) = args else { return Ok(()) };
         let mut uri = PWSTR::null();
         unsafe { args.Request()?.Uri(&mut uri) }?;
-        if list.blocks(&take_pwstr(uri), &page(wv)?) {
+        if list.blocks(&take_pwstr(uri), &page(wv)?, "script") {
             let no = unsafe { env.CreateWebResourceResponse(None, 403, w!("Blocked"), w!("")) }?;
             unsafe { args.SetResponse(&no) }?;
         }

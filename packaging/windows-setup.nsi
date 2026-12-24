@@ -44,19 +44,6 @@ VIAddVersionKey LegalCopyright "mmbrowser"
   ${Loop}
 !macroend
 
-; The browser works without the lists, so a failed download is only reported.
-!macro LIST name
-  nsExec::ExecToLog '"$SYSDIR\curl.exe" -sSfL --proto =https --connect-timeout 10 --max-time 60 -o "$LOCALAPPDATA\mmbrowser\filters\${name}.new" "https://easylist.to/easylist/${name}.txt"'
-  Pop $0
-  ${If} $0 == 0
-    Delete "$LOCALAPPDATA\mmbrowser\filters\${name}.txt"
-    Rename "$LOCALAPPDATA\mmbrowser\filters\${name}.new" "$LOCALAPPDATA\mmbrowser\filters\${name}.txt"
-  ${Else}
-    Delete "$LOCALAPPDATA\mmbrowser\filters\${name}.new"
-    DetailPrint "${name} could not be downloaded. Run this setup again to retry."
-  ${EndIf}
-!macroend
-
 Section
   !insertmacro WAIT_CLOSED
   SetOutPath "$INSTDIR"
@@ -71,10 +58,6 @@ Section
   WriteRegStr HKCU "${KEY}" QuietUninstallString '"$INSTDIR\uninstall.exe" /S'
   WriteRegDWORD HKCU "${KEY}" NoModify 1
   WriteRegDWORD HKCU "${KEY}" NoRepair 1
-  DetailPrint "Downloading ad block lists..."
-  CreateDirectory "$LOCALAPPDATA\mmbrowser\filters"
-  !insertmacro LIST easylist
-  !insertmacro LIST easyprivacy
 SectionEnd
 
 ; Tabs, bookmarks and settings stay; only what the setup or the update put here goes.

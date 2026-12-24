@@ -145,8 +145,9 @@ pub fn run() {
         .build(&event_loop)
         .unwrap_or_else(|e| fail(&format!("Cannot open a window: {e}")));
     let cfg = Config::load();
-    let ads = Blocklist::load(&dir.join("filters"));
-    ads.on.set(cfg.adblock);
+    let filters = dir.join("filters");
+    let ads = Blocklist::load(&filters, cfg.adblock);
+    ads.refresh(filters, &proxy);
     let mut ctx = WebContext::new(Some(dir.join("webview2")));
     let shell = view::shell(&window, &mut ctx, bounds(&window, 0.0, 0.0), &proxy)
         .unwrap_or_else(|e| fail(&format!("WebView2 did not start: {e}")));

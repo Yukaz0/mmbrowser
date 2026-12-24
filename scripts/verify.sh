@@ -36,6 +36,8 @@ cargo clippy --manifest-path "$CRATE_DIR/Cargo.toml" --workspace --all-targets -
 echo "=== 6. Python Scripts Unittests ==="
 python3 -m unittest discover -s "$ROOT_DIR/scripts" -p "*test*.py"
 
+node "$ROOT_DIR/scripts/test_youtube_ads.js"
+
 echo "=== 7. CLI Acceptance Smoke Checks ==="
 TARGET_BIN="$CRATE_DIR/target/debug/mmbrowser"
 

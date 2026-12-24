@@ -6,6 +6,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SetForegroundWindow, TPM_RETURNCMD, TPM_RIGHTALIGN, TrackPopupMenu,
 };
 
+use std::sync::atomic::Ordering;
+
 use super::*;
 
 /// Command, label, and whether it needs a web page. An empty command is a divider.
@@ -195,7 +197,12 @@ impl App {
                 let on = value.parse().map_err(|_| bad())?;
                 save_config("adblock", value)?;
                 self.cfg.adblock = on;
-                self.ads.on.set(on);
+                self.ads.on.store(on, Ordering::Relaxed);
+                for t in &self.tabs {
+                    if let Some(v) = &t.view {
+                        view::youtube_ads(v, t.id, &self.ads).map_err(|e| e.to_string())?;
+                    }
+                }
             }
             "maysleep" => self.let_sleep(value)?,
             "update" => {

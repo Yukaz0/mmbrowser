@@ -1,5 +1,22 @@
 # CHANGELOG — mmbrowser
 
+## Phase 10.44 — Windows: Brave's ad block engine
+
+- "Block ads and trackers" now follows whole filter rules (paths, kinds, exceptions) from EasyList,
+  uBlock Origin and Brave, where it only knew whole hosts. It also hides ad boxes named for a site.
+- The browser downloads the lists by itself and renews them every 4 days while the switch is on, from
+  easylist.to, ublockorigin.github.io and raw.githubusercontent.com. The setup and the install line no
+  longer do. This reaches copies that update automatically too.
+- Costs about 8 MB of memory and 2 MB on disk for the program, and 16 MB for the lists.
+
+## Phase 10.43 — Windows: YouTube's own ads
+
+- With "Block ads and trackers" on, YouTube plays without ads and hides the ones between the videos,
+  also in videos inside other pages. It works without the block lists.
+- Turning the switch off or on reaches an open YouTube page when it is loaded again.
+- After choosing another video, YouTube makes the player wait about 5 seconds where the ad would be.
+- YouTube changes often and works against this; it can stop working until the next version.
+
 ## Phase 10.42 — Windows: sites that never go to sleep
 
 - Menu > "Keep This Site Awake" for music, chat or a page that has to keep running. It also counts for

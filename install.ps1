@@ -18,16 +18,5 @@
     $link.TargetPath = "$dest\mmbrowser.exe"
     $link.WorkingDirectory = $dest
     $link.Save()
-    Write-Host 'Downloading ad block lists...'
-    $lists = "$env:LOCALAPPDATA\mmbrowser\filters"
-    New-Item $lists -ItemType Directory -Force | Out-Null
-    try {
-        foreach ($name in 'easylist', 'easyprivacy') {
-            Invoke-WebRequest "https://easylist.to/easylist/$name.txt" -OutFile "$lists\$name.new" -UseBasicParsing
-            Move-Item "$lists\$name.new" "$lists\$name.txt" -Force
-        }
-    } catch {
-        Write-Host 'The lists could not be downloaded; mmbrowser works without them. Run this again to retry.'
-    }
     Write-Host 'Done. Open mmbrowser from the Start menu.'
 }

@@ -31,8 +31,15 @@ impl App {
                 self.record_title(id);
             }
             Ev::Loading(id, on) => {
+                let ads = Rc::clone(&self.ads);
                 let Some(t) = self.tab(id) else { return };
                 t.loading = on;
+                if let (true, Some(v)) = (on, t.view.as_ref()) {
+                    let page = v.url().unwrap_or_default();
+                    if let Some(js) = ads.hide_js(&page) {
+                        let _ = v.evaluate_script(&js);
+                    }
+                }
                 if let (false, y @ 1.., Some(v)) = (on, t.scroll_y, t.view.as_ref()) {
                     let _ = v.evaluate_script(&format!("scrollTo(0,{y})"));
                     t.scroll_y = 0;
@@ -55,6 +62,7 @@ impl App {
             Ev::Closed(id) => return self.close(id),
             Ev::Install(id) => return self.install_extension(id),
             Ev::Ext(e) => return self.on_extension(e),
+            Ev::Filters(bytes) => return self.ads.replace(&bytes),
             Ev::EngineGone => {
                 self.save();
                 fail(

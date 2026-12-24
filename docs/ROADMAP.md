@@ -903,6 +903,13 @@ Organisation:
       or the data folder, nothing after a restart.
 - [ ] 10.42 Windows: sites that never go to sleep (owner 2026-12-24). DONE except: look on a real Windows PC.
       Verify: `cargo test awake` in crates/mmbrowser-win under Wine; function-tested under Wine 11.
+- [ ] 10.43 Windows: YouTube's own ads (owner 2026-12-24, D19). DONE except: use it for a while on a real Windows
+      PC. Verify: `node scripts/test_youtube_ads.js`; on the live site under Wine 11 ads played with the
+      blocker off and none with it on, also after choosing four other videos (each began after about 5 s).
+- [ ] 10.44 Windows: Brave's filter engine (owner 2026-12-24, D19). DONE except: look on a real Windows PC.
+      Verify: `cargo test adblock` in crates/mmbrowser-win under Wine;
+      function-tested under Wine 11: lists downloaded and parsed in 8 s, script by path, frame and element
+      gone with the switch on and back with it off.
 
 ## Explicit non-goals (v1)
 

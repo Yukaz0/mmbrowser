@@ -1,5 +1,21 @@
 # DECISIONS — architecture decision records (newest first)
 
+## D19 — Brave's filter engine on Windows, without list scripts (owner 2026-12-24, ROADMAP 10.43-10.44)
+**Why:** owner asked to block ads the way Brave does. The old matcher only knew whole hosts.
+**Resolution:** the `adblock` crate (MPL-2.0) judges scripts and frames, and names the elements to hide on
+a site. The app downloads ten public lists with the system `curl` and keeps the parsed form in
+`filters/engine.dat`; parsing runs in the background. The lists are never part of our packages
+(uBlock's are GPL). `youtube.js` is our own code and handles YouTube.
+**Rejected:** the lists' scripts (`+js`): a list could then run code in every page, and YouTube's need
+uBlock's GPL scripts. Brave's fix for the YouTube wait: slower in our test, and off in Brave's own list.
+Judging images and fetch calls: each request would wait for the window's thread, video parts included.
+Hiding by class name for all sites: needs a channel from the page to the app (D14).
+**Cost:** 8.4 MB more private memory (28.3 to 36.7 MB for the main process under Wine 11), 2.1 MB more
+program, about 6 MB of downloads every 4 days. It pays back on pages full of ads: detik.com
+took 636 MB with it on and 1124 MB with it off (8 and 17 WebView2 processes), a YouTube video 666 and 692
+(one run each under Wine, PSS, without the copy of the engine Wine gives each process). Blocked scripts get no stand-in, so a site that insists
+on one can break; the switch in Settings turns everything off.
+
 ## D18 — Private tabs on Windows stay awake (owner 2026-12-24, ROADMAP 10.41)
 **Why:** sleep closes the view, and WebView2 forgets an InPrivate session with its last view. A private
 tab that slept would come back signed out, without a word.

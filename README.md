@@ -30,8 +30,9 @@ Neither needs administrator rights. mmbrowser then updates itself: once a day it
 version and installs it for the next start. Settings has a switch for this. Installing again also updates. Or download a package from
 [Releases](https://github.com/Yukaz0/mmbrowser/releases/latest).
 
-The Windows version has tabs, tab sleep, session restore, search, pinned sites, bookmarks (with import from Brave, Chrome and Edge), history, extensions from the Chrome Web Store, Settings and an ad blocker (whole
-hosts only; the lists come with the setup or the install line, not with the zip). It can save passwords, and has private tabs (Ctrl+Shift+N) and a list of sites that never go to sleep.
+The Windows version has tabs, tab sleep, session restore, search, pinned sites, bookmarks (with import from Brave, Chrome and Edge), history, extensions from the Chrome Web Store, Settings and an ad blocker.
+The blocker uses Brave's [adblock-rust](https://github.com/brave/adblock-rust) (MPL-2.0) with the EasyList, uBlock Origin and Brave lists, and also removes YouTube's ads.
+While it is on, the browser downloads the lists every 4 days from easylist.to, ublockorigin.github.io and raw.githubusercontent.com. It can save passwords, and has private tabs (Ctrl+Shift+N) and a list of sites that never go to sleep.
 
 **Uninstall:** Linux: `rm -rf ~/.local/bin/mmbrowser ~/.local/lib/mmbrowser ~/.local/share/applications/mmbrowser.desktop`.
 Windows: Settings > Apps, or after the PowerShell line delete `%LOCALAPPDATA%\Programs\mmbrowser` and the Start menu shortcut. Your tabs and settings stay.
