@@ -109,7 +109,8 @@ pub(crate) fn map_key(keyval: u32, state: u32) -> Option<KeyAction> {
         if keyval == *kc::comma {
             return Some(KeyAction::ShowSettings);
         }
-        if keyval == *kc::Tab {
+        // GTK reports Shift+Tab as ISO_Left_Tab.
+        if keyval == *kc::Tab || keyval == *kc::ISO_Left_Tab {
             return Some(KeyAction::Cycle(if shift { -1 } else { 1 }));
         }
         if keyval == *kc::plus || keyval == *kc::equal {
@@ -236,7 +237,10 @@ mod keymap_tests {
     #[test]
     fn ctrl_tab_cycles_forward_and_shift_backward() {
         assert_eq!(map_key(*kc::Tab, ctrl()), Some(KeyAction::Cycle(1)));
-        assert_eq!(map_key(*kc::Tab, ctrl_shift()), Some(KeyAction::Cycle(-1)));
+        assert_eq!(
+            map_key(*kc::ISO_Left_Tab, ctrl_shift()),
+            Some(KeyAction::Cycle(-1))
+        );
     }
 
     #[test]

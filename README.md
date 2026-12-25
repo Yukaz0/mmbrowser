@@ -165,7 +165,8 @@ user sessions are unavailable or `MMB_NO_SYSTEMD_SCOPE=1` is set.
 | Ctrl+T / Ctrl+W | New / close tab (active pane) |
 | Ctrl+L | URL bar |
 | Ctrl+R, F5 | Reload |
-| Ctrl+Tab, Ctrl+1..9 | Cycle / jump tab |
+| Ctrl+Tab, Ctrl+Shift+Tab | Next, previous tab |
+| Alt+1..9 | Jump to tab |
 | Ctrl++ / Ctrl+- / Ctrl+0 | Zoom |
 | Alt+Left / Alt+Right | Back / Forward |
 | Alt+B | Toggle sidebar |

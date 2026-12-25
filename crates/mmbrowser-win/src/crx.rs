@@ -16,6 +16,8 @@ pub struct Package {
     pub name: String,
     /// What it may do, one per line.
     pub access: String,
+    /// Why it will probably not work here, or empty.
+    pub warning: &'static str,
     pub dir: PathBuf,
 }
 
@@ -146,6 +148,20 @@ fn access(m: &Value) -> String {
     out
 }
 
+/// Tab sound capture needs a click on a toolbar button, which WebView2 does not have (D16).
+fn warning(m: &Value) -> &'static str {
+    let asks = |p: &Value| p == "tabCapture";
+    if m["permissions"]
+        .as_array()
+        .is_some_and(|l| l.iter().any(asks))
+    {
+        "WARNING: this extension will probably not work in mmbrowser. \
+         It captures the sound or picture of a tab, which is not supported here."
+    } else {
+        ""
+    }
+}
+
 /// Downloads extension `id` and unpacks it into `work`, which is emptied first. Blocks.
 pub fn fetch(id: &str, engine: &str, work: &Path) -> Result<Package, String> {
     let text = |e: std::io::Error| e.to_string();
@@ -183,7 +199,7 @@ pub fn fetch(id: &str, engine: &str, work: &Path) -> Result<Package, String> {
     if version.is_empty() || !version.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
         return Err("The package has no valid version number.".into());
     }
-    let (name, access) = (name(&m, &dir), access(&m));
+    let (name, access, warning) = (name(&m, &dir), access(&m), warning(&m));
     // Without the key the id would come from the folder, and settings would be lost on a move.
     m["key"] = base64(key).into();
     std::fs::write(dir.join("manifest.json"), m.to_string()).map_err(text)?;
@@ -192,6 +208,7 @@ pub fn fetch(id: &str, engine: &str, work: &Path) -> Result<Package, String> {
         version,
         name,
         access,
+        warning,
         dir,
     })
 }
@@ -262,5 +279,17 @@ mod tests {
         );
         let all = serde_json::json!({"host_permissions": ["https://*/*", "https://a.test/*"]});
         assert_eq!(access(&all), "Read and change your data on: ALL websites\n");
+    }
+
+    #[test]
+    fn tab_capture_is_warned_about() {
+        let volume = serde_json::json!({"permissions": ["activeTab", "tabCapture"]});
+        assert!(warning(&volume).starts_with("WARNING"));
+        for quiet in [
+            serde_json::json!({"permissions": ["storage", "tabs"]}),
+            serde_json::json!({}),
+        ] {
+            assert_eq!(warning(&quiet), "");
+        }
     }
 }

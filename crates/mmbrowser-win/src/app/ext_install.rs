@@ -32,7 +32,11 @@ impl App {
     pub(super) fn confirm_and_add(&self, p: &Package) -> Result<bool, String> {
         let access: String = p.access.chars().take(900).collect();
         let name: String = p.name.chars().take(100).collect();
-        let question = format!("Add \"{name}\" {}?\n\nIt can:\n{access}", p.version);
+        let mut question = format!("Add \"{name}\" {}?\n\n", p.version);
+        if !p.warning.is_empty() {
+            question += &format!("{}\n\n", p.warning);
+        }
+        question += &format!("It can:\n{access}");
         if !self.ask(&question, MB_YESNO | MB_ICONQUESTION) {
             return Ok(false);
         }

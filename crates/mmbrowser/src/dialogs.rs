@@ -52,7 +52,7 @@ pub(crate) fn build_shortcuts(area: &gtk::Box) {
         ("Alt+K", "Passwords"),
         ("Ctrl+B / Alt+B", "Toggle sidebar"),
         ("Alt+S", "Toggle split view"),
-        ("Ctrl+Tab / Shift+Tab", "Next / previous tab"),
+        ("Ctrl+Tab / Ctrl+Shift+Tab", "Next / previous tab"),
         ("Alt+1..9", "Jump to tab N"),
         ("Ctrl+R / F5", "Reload / Stop"),
         ("Alt+Left / Right", "Back / Forward"),

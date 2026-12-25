@@ -845,11 +845,10 @@ Disk and process hygiene (owner 2026-11-29):
       Verify: `scripts/runlabs.sh BIN OUT pages`, plus `scripts/verify.sh`.
 - [x] 10.28 Interface redesign with the Hallmark skill, `DESIGN.md` (owner 2026-12-22).
       Verify: `cargo test homepage`, `scripts/runlabs.sh BIN OUT pages settings`, `scripts/verify.sh`.
-- [ ] 10.29 Windows build, first version (owner 2026-12-22, D14): tabs, address field, new tab page,
-      pinned sites, tab sleep, session restore. DONE except the last check: `crates/mmbrowser-win`,
+- [x] 10.29 Windows build, first version (owner 2026-12-22, D14): tabs, address field, new tab page,
+      pinned sites, tab sleep, session restore. DONE: `crates/mmbrowser-win`,
       `scripts/build-windows.sh`. Function-tested under Wine 11 with WebView2 159. Wine does not
-      paint WebView2, so OPEN: look at it once on a real Windows PC (text, page over the shell,
-      resize, video full screen, sound keeps a tab awake).
+      paint WebView2. Checked by the owner on a real Windows PC 2026-12-25.
 
 Organisation:
 - [x] 10.11 Bookmark folders (store column + tree in the dialog); import keeps
@@ -868,37 +867,39 @@ Organisation:
       Verify: `MMB_URL=file://$PWD/dist/mmbrowser-linux-x64.tar.gz sh install.sh` with a temporary HOME.
 - [ ] 10.31 Windows: ad blocker and no page cache, to cut web processes (owner 2026-12-22). DONE except:
       compare Task Manager on the owner's PC before and after.
-- [ ] 10.32 Windows: menu, Settings page, toolbar as title bar (owner 2026-12-22). DONE except: look on a
-      real Windows PC (drag, snap, resize at the top edge, menu colours). Still missing against Linux:
+- [x] 10.32 Windows: menu, Settings page, toolbar as title bar (owner 2026-12-22). DONE.
+      Checked by the owner on a real Windows PC 2026-12-25. Still missing against Linux:
       workspaces, split view, per-site settings.
 - [x] 10.33 Automatic update with a switch in Settings (owner 2026-12-22, D15).
       Verify: `cargo test update::`, then an installed copy with `MMB_UPDATE_URL` set to a local copy
       of the releases folder.
 - [x] 10.34 Windows: bookmarks and history (owner 2026-12-22), with folders, import from Brave, Chrome
       and Edge, and suggestions in the address field. Not there: import and export as an HTML file.
-- [ ] 10.35 Windows: `mmbrowser-setup.exe` in the release (owner 2026-12-22). DONE except: run it on a
-      real Windows PC.
+- [x] 10.35 Windows: `mmbrowser-setup.exe` in the release (owner 2026-12-22). DONE.
+      Checked by the owner on a real Windows PC 2026-12-25.
 - [ ] 10.36 Sound in a Discord window share, Linux and Windows (owner 2026-12-23). DONE except: hear it in
       a real Discord share on both. Verify: `pactl list clients` while a page plays sound shows
       `application.process.id` = the PID of `mmbrowser`; on Windows no process has
       `audio.mojom.AudioService` in its command line.
 
-- [ ] 10.37 Windows: install extensions from the Chrome Web Store (owner 2026-12-23, D16). DONE except: look
-      on a real Windows PC, and compare RAM there with and without one. Function-tested under Wine 11 with
+- [ ] 10.37 Windows: install extensions from the Chrome Web Store (owner 2026-12-23, D16). DONE except:
+      compare RAM on a real Windows PC with and without one. Owner check there 2026-12-25: Dark Reader works,
+      Volume Master 2.4.0 installs but does nothing. Its popup opens as a tab here, so the "active tab" it
+      acts on is itself; it also needs `tabCapture`, which Chrome allows only after a toolbar button click. Function-tested under Wine 11 with
       Dark Reader: install, survives a restart and a crash, settings page, off, remove.
 
 - [ ] 10.38 Sign-in popups on both systems, saved passwords on Windows (owner 2026-12-23, D17). DONE except:
       a real Google sign-in on both, and the password offer on a real Windows PC. Verify:
       `scripts/runlabs.sh BIN OUT scheme-guard`; on Windows function-tested under Wine 11.
 
-- [ ] 10.39 Downloads: pick the place, notice at the end (owner 2026-12-23). DONE except: look on a real
-      Windows PC. Verify: `scripts/runlabs.sh BIN OUT downloads`; Windows function-tested under Wine 11.
+- [x] 10.39 Downloads: pick the place, notice at the end (owner 2026-12-23). DONE.
+      Checked by the owner on a real Windows PC 2026-12-25. Verify: `scripts/runlabs.sh BIN OUT downloads`; Windows function-tested under Wine 11.
 
 - [ ] 10.40 Windows: site icons, "Your sites", motion for changes (owner 2026-12-23). DONE except: look on a
       real Windows PC. Verify: `cargo test` in crates/mmbrowser-win under Wine; function-tested under Wine 11.
 
-- [ ] 10.41 Windows: private tabs (owner 2026-12-24, D18), and `LICENSE`. DONE except: look on a real Windows
-      PC. Function-tested under Wine 11 with WebView2 159: cookies apart both ways, popup and link stay
+- [x] 10.41 Windows: private tabs (owner 2026-12-24, D18), and `LICENSE`. DONE.
+      Checked by the owner on a real Windows PC 2026-12-25. Function-tested under Wine 11 with WebView2 159: cookies apart both ways, popup and link stay
       private, awake past the sleep time, empty session after the last one closes, nothing in `state.db`
       or the data folder, nothing after a restart.
 - [ ] 10.42 Windows: sites that never go to sleep (owner 2026-12-24). DONE except: look on a real Windows PC.
@@ -906,7 +907,8 @@ Organisation:
 - [ ] 10.43 Windows: YouTube's own ads (owner 2026-12-24, D19). DONE except: use it for a while on a real Windows
       PC. Verify: `node scripts/test_youtube_ads.js`; on the live site under Wine 11 ads played with the
       blocker off and none with it on, also after choosing four other videos (each began after about 5 s).
-- [ ] 10.44 Windows: Brave's filter engine (owner 2026-12-24, D19). DONE except: look on a real Windows PC.
+- [x] 10.44 Windows: Brave's filter engine (owner 2026-12-24, D19). DONE.
+      Checked by the owner on a real Windows PC 2026-12-25.
       Verify: `cargo test adblock` in crates/mmbrowser-win under Wine;
       function-tested under Wine 11: lists downloaded and parsed in 8 s, script by path, frame and element
       gone with the switch on and back with it off.

@@ -1,5 +1,12 @@
 # CHANGELOG — mmbrowser
 
+## Unreleased
+
+- Windows: before adding an extension that captures a tab's sound or picture (volume boosters, tab
+  recorders), the question warns that it will probably not work here.
+- Linux: Ctrl+Shift+Tab goes to the previous tab. It moved the focus to a toolbar button instead,
+  because GTK gives that key another name.
+
 ## Phase 10.44 — Windows: Brave's ad block engine
 
 - "Block ads and trackers" now follows whole filter rules (paths, kinds, exceptions) from EasyList,
