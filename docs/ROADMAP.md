@@ -865,8 +865,8 @@ Organisation:
 
 - [x] 10.30 One-line install and release packages (owner 2026-12-22).
       Verify: `MMB_URL=file://$PWD/dist/mmbrowser-linux-x64.tar.gz sh install.sh` with a temporary HOME.
-- [ ] 10.31 Windows: ad blocker and no page cache, to cut web processes (owner 2026-12-22). DONE except:
-      compare Task Manager on the owner's PC before and after.
+- [x] 10.31 Windows: ad blocker and no page cache, to cut web processes (owner 2026-12-22). DONE.
+      Checked by the owner on a real Windows PC 2026-12-28: memory with and without the ad blocker is fine (no figures noted).
 - [x] 10.32 Windows: menu, Settings page, toolbar as title bar (owner 2026-12-22). DONE.
       Checked by the owner on a real Windows PC 2026-12-25. Still missing against Linux:
       workspaces, split view, per-site settings.
@@ -882,36 +882,43 @@ Organisation:
       `application.process.id` = the PID of `mmbrowser`; on Windows no process has
       `audio.mojom.AudioService` in its command line.
 
-- [ ] 10.37 Windows: install extensions from the Chrome Web Store (owner 2026-12-23, D16). DONE except:
-      compare RAM on a real Windows PC with and without one. Owner check there 2026-12-25: Dark Reader works,
+- [x] 10.37 Windows: install extensions from the Chrome Web Store (owner 2026-12-23, D16). DONE.
+      Checked by the owner on a real Windows PC 2026-12-28: memory with and without an
+      extension is fine (no figures noted). Owner check there 2026-12-25: Dark Reader works,
       Volume Master 2.4.0 installs but does nothing. Its popup opens as a tab here, so the "active tab" it
       acts on is itself; it also needs `tabCapture`, which Chrome allows only after a toolbar button click. Function-tested under Wine 11 with
       Dark Reader: install, survives a restart and a crash, settings page, off, remove.
 
-- [ ] 10.38 Sign-in popups on both systems, saved passwords on Windows (owner 2026-12-23, D17). DONE except:
-      a real Google sign-in on both, and the password offer on a real Windows PC. Verify:
+- [x] 10.38 Sign-in popups on both systems, saved passwords on Windows (owner 2026-12-23, D17). DONE.
+      Checked by the owner 2026-12-28: Google sign-in on both, saving a password on a real Windows PC. Verify:
       `scripts/runlabs.sh BIN OUT scheme-guard`; on Windows function-tested under Wine 11.
 
 - [x] 10.39 Downloads: pick the place, notice at the end (owner 2026-12-23). DONE.
       Checked by the owner on a real Windows PC 2026-12-25. Verify: `scripts/runlabs.sh BIN OUT downloads`; Windows function-tested under Wine 11.
 
-- [ ] 10.40 Windows: site icons, "Your sites", motion for changes (owner 2026-12-23). DONE except: look on a
-      real Windows PC. Verify: `cargo test` in crates/mmbrowser-win under Wine; function-tested under Wine 11.
+- [x] 10.40 Windows: site icons, "Your sites", motion for changes (owner 2026-12-23). DONE.
+      Checked by the owner on a real Windows PC 2026-12-28. Verify: `cargo test` in crates/mmbrowser-win under Wine; function-tested under Wine 11.
 
 - [x] 10.41 Windows: private tabs (owner 2026-12-24, D18), and `LICENSE`. DONE.
       Checked by the owner on a real Windows PC 2026-12-25. Function-tested under Wine 11 with WebView2 159: cookies apart both ways, popup and link stay
       private, awake past the sleep time, empty session after the last one closes, nothing in `state.db`
       or the data folder, nothing after a restart.
-- [ ] 10.42 Windows: sites that never go to sleep (owner 2026-12-24). DONE except: look on a real Windows PC.
+- [x] 10.42 Windows: sites that never go to sleep (owner 2026-12-24). DONE.
+      Checked by the owner on a real Windows PC 2026-12-28.
       Verify: `cargo test awake` in crates/mmbrowser-win under Wine; function-tested under Wine 11.
-- [ ] 10.43 Windows: YouTube's own ads (owner 2026-12-24, D19). DONE except: use it for a while on a real Windows
-      PC. Verify: `node scripts/test_youtube_ads.js`; on the live site under Wine 11 ads played with the
+- [x] 10.43 Windows: YouTube's own ads (owner 2026-12-24, D19). DONE.
+      Checked by the owner on a real Windows PC 2026-12-28, after several days of use. Verify: `node scripts/test_youtube_ads.js`; on the live site under Wine 11 ads played with the
       blocker off and none with it on, also after choosing four other videos (each began after about 5 s).
 - [x] 10.44 Windows: Brave's filter engine (owner 2026-12-24, D19). DONE.
       Checked by the owner on a real Windows PC 2026-12-25.
       Verify: `cargo test adblock` in crates/mmbrowser-win under Wine;
       function-tested under Wine 11: lists downloaded and parsed in 8 s, script by path, frame and element
       gone with the switch on and back with it off.
+
+- [x] 10.45 Linux: working exceptions and renewed lists for the ad blocker; tests on GitHub (owner 2026-12-28). DONE.
+      Verify: `python3 -m unittest discover -s scripts -p "*test*.py"`, `cargo test refresh`; then an installed
+      copy with `easylist-rules.json` dated 10 days back logs "new lists" within a minute and compiles them at the
+      next start.
 
 ## Explicit non-goals (v1)
 

@@ -38,13 +38,12 @@ class TestEasyListConvert(unittest.TestCase):
         self.assertEqual(stats["exception"], 1)
         self.assertEqual(len(rules), 2)
 
-        # Exception rule must be emitted first
-        self.assertEqual(rules[0]["action"]["type"], "ignore-previous-rules")
-        self.assertIn("allowlisted", rules[0]["trigger"]["url-filter"])
+        self.assertEqual(rules[0]["action"]["type"], "block")
+        self.assertIn("blocked", rules[0]["trigger"]["url-filter"])
 
-        # Block rule comes after
-        self.assertEqual(rules[1]["action"]["type"], "block")
-        self.assertIn("blocked", rules[1]["trigger"]["url-filter"])
+        # WebKit cancels only the rules before an exception, so it must come last
+        self.assertEqual(rules[1]["action"]["type"], "ignore-previous-rules")
+        self.assertIn("allowlisted", rules[1]["trigger"]["url-filter"])
 
     def test_convert_elemhide_skipped(self):
         lines = [

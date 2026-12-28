@@ -124,7 +124,7 @@ pub(crate) fn build(app: &Rc<BrowserApp>, area: &gtk::Box) {
     let a = Rc::clone(app);
     check(
         area,
-        "Update automatically (checks GitHub once a day)",
+        "Update automatically (checks GitHub at start and once a day)",
         crate::update::enabled(auto.as_deref()),
         move |on| {
             crate::update::set(on);

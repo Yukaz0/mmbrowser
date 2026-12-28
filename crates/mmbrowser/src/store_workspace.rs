@@ -181,6 +181,7 @@ mod tests {
     #[test]
     fn migration_idempotent_and_legacy_tabs_get_default() {
         let dir = std::env::temp_dir().join(format!("mmb-ws-mig-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir); // left by an earlier run with the same PID
         std::fs::create_dir_all(&dir).unwrap();
         let db = dir.join("state.db");
         {

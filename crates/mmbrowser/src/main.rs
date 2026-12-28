@@ -288,6 +288,9 @@ fn main() {
     // 10.33: once a day, for a copy install.sh put in place.
     let auto = app.store.borrow().kv_get(update::KEY);
     update::start(update::enabled(auto.as_deref()));
+    if file_cfg.adblock {
+        adblock::refresh::start();
+    }
     app.run();
     if owns_socket {
         single_instance::cleanup();

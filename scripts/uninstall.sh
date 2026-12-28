@@ -41,7 +41,8 @@ DESKTOP="$PREFIX/share/applications/mmbrowser.desktop"
 
 WEBEXT="$PREFIX/lib/mmbrowser/webext/libmmb_webext.so"
 
-for f in "$BIN" "$ICON" "$DESKTOP" "$WEBEXT" "$LAUNCHER"; do
+for f in "$BIN" "$ICON" "$DESKTOP" "$WEBEXT" "$LAUNCHER" \
+  "$PREFIX"/lib/mmbrowser/{fetch-filters.sh,easylist_convert.py}; do
   if [ -e "$f" ]; then
     rm -f "$f"
     echo "removed $f"

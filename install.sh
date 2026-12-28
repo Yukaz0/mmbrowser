@@ -28,9 +28,13 @@ main() {
   fi
 
   bash scripts/install.sh --no-build >"$tmp/log" 2>&1 || { cat "$tmp/log" >&2; die "installation failed"; }
-  echo "Downloading ad block lists..."
-  bash scripts/fetch-filters.sh >"$tmp/log" 2>&1 \
-    || echo "The ad block lists could not be downloaded; the browser works without them. Run this again to retry."
+  if command -v python3 >/dev/null; then
+    echo "Downloading ad block lists..."
+    bash scripts/fetch-filters.sh >"$tmp/log" 2>&1 \
+      || echo "The ad block lists could not be downloaded; the browser works without them and tries again later."
+  else
+    echo "Ads are not blocked: the ad block lists need python3. Install it; the browser then downloads them itself."
+  fi
   echo "Done. Open mmbrowser from your application menu."
 }
 

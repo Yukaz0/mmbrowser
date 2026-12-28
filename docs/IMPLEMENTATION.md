@@ -203,7 +203,7 @@ scripts/
   record_task10_d0_budget.sh   -- 10-tab/5-live D0 memory sampling
   mem_probe.sh                 -- scoped RSS/PSS sampler
   ab_mem_42.sh                 -- A/B adblock memory probe (legacy, manual)
-  fetch-filters.sh             -- EasyList+EasyPrivacy -> content-blocker JSON
+  fetch-filters.sh             -- EasyList+EasyPrivacy -> content-blocker JSON; an installed copy runs it every 4 days
   easylist_convert.py          -- ABP rules -> WebKit content-blocker JSON
   test_easylist_convert.py     -- stdlib unittest coverage for the converter
   serve_adblock_lab.py         -- local pages for the --lab-adblock lab

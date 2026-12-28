@@ -1,7 +1,16 @@
 # CHANGELOG — mmbrowser
 
-## Unreleased
+## Phase 10.45 — v0.1.6
 
+- Linux: the ad blocker now follows the lists' exceptions. They were written before the block rules, and
+  WebKit cancels only what comes before an exception, so none of them worked and some pages could break.
+- Linux: the browser renews its ad block lists every 4 days while `adblock` is on, and right after an update
+  that changes how they are converted. Before, only the install line downloaded them. New lists are used from
+  the next start; that start compiles them for about 5 seconds, and blocks nothing until then.
+- Linux: the install line says so when `python3`, which the lists need, is missing.
+- README and Settings: the update check also runs shortly after each start, and the README says what the ad
+  blocker on Linux does not do.
+- Tests run on GitHub for every push, on Linux and Windows.
 - Windows: before adding an extension that captures a tab's sound or picture (volume boosters, tab
   recorders), the question warns that it will probably not work here.
 - Linux: Ctrl+Shift+Tab goes to the previous tab. It moved the focus to a toolbar button instead,

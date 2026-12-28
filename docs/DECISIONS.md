@@ -55,11 +55,11 @@ it. The key is matched, but the package signature is not verified; HTTPS is what
 
 **Why:** owner asked for automatic updates that can be turned off.
 
-**Resolution:** `update.rs`, once a day while the browser runs, with the system's own `curl` and `tar`,
+**Resolution:** `update.rs`, shortly after each start and then once a day, with the system's own `curl` and `tar`,
 so no HTTP, TLS or archive crate is added. HTTPS only. The package must match `SHA256SUMS`.
 On by default, `auto_update` = `0` in the state database turns it off.
 
-**Cost:** GitHub sees one request a day (IP address and curl version). Packages are not signed:
+**Cost:** GitHub sees one request per start and per day (IP address and curl version). Packages are not signed:
 the checksum comes from the same release, so it catches a damaged download, not a stolen GitHub account.
 **Rejected:** running the install script from `master` (any push would reach every user at once).
 

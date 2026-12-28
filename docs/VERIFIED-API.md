@@ -116,6 +116,7 @@ Re-run as regression probe: `cargo run --bin spike -- --tabs 3` (20s, auto).
 | save_from_file params (header order): `(store, identifier, GFile*, GCancellable*, GAsyncReadyCallback, gpointer)` | webkit/WebKitUserContentFilterStore.h:79-87 | arg transposition |
 | `webkit_user_content_filter_store_fetch_identifiers_finish(store, res)` — **2 args, NO GError out-param** (returns newly-allocated strv, NULL = no identifiers) | webkit2gtk-sys-2.0.2/src/lib.rs:5460-5466 | adding `&mut GError` -> E0061 |
 | Content-filter blocks are **SILENT**: a blocked subresource neither fires `WebResource::failed`/`resource-load-failed` nor surfaces `WEBKIT_POLICY_ERROR_CANNOT_SHOW_URI` (empirically established by the 4.2 lab A/B: blocked-run counter stayed 0 with zero failed signals while the asset provably never executed, control-run loaded it) | lab run 2026-09-02 (scripts/serve_adblock_lab.py + MM_LAB_BLOCK=none control) | wiring a block counter via PolicyError (dead code — verified: never fired) |
+| `ignore-previous-rules` cancels only the rules **before** it in the JSON, so exceptions go last | WebKitGTK 2.54.5, run 2026-12-28: `/ads/*` with exception `/ads/ok.js`: exception first, `ok.js` never requested; exception last, requested | exceptions that silently do nothing |
 | Block-detection consequence: acceptance labs must read page state (flag set by asset `onload`, via `evaluate_javascript`) instead of GTK error signals | main.rs `--lab-adblock` | verdict from signals that never fire |
 
 ## Tasks 4.3-4.6 facts (grep-proven 2026-09-02)
