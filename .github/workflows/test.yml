@@ -1,0 +1,34 @@
+name: test
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libsecret-1-dev
+      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
+      - run: cargo fmt --all --check
+        working-directory: crates/mmbrowser
+      - run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+        working-directory: crates/mmbrowser
+      - run: cargo test --locked --workspace --all-targets
+        working-directory: crates/mmbrowser
+      - run: python3 -m unittest discover -s scripts -p "*test*.py"
+      - run: node scripts/test_youtube_ads.js
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --component rustfmt && rustup default stable
+      - run: cargo fmt --check
+        working-directory: crates/mmbrowser-win
+      - run: cargo test --locked
+        working-directory: crates/mmbrowser-win

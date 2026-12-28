@@ -1,6 +1,6 @@
 [package]
 name = "mmbrowser-win"
-version = "0.1.5"
+version = "0.1.6"
 edition = "2024"
 description = "mmbrowser for Windows: the same tab policy and design on WebView2"
 license = "MIT"

@@ -7,8 +7,8 @@ Skipped: element hiding (##, #@#, #?#), procedural filters, rules with
 $-options other than third-party / first-party (incl. domain=, script,
 image, ...), and regexes that compile to match-everything.
 
-Exception rules (@@...) are emitted FIRST as ignore-previous-rules so an
-allowlisted URL escapes every later block rule regardless of order.
+Exception rules (@@...) are emitted LAST: WebKit's ignore-previous-rules
+cancels only the rules that come before it.
 
 Usage:
   easylist_convert.py -o out.json easylist.txt [extra-rules.txt ...]
@@ -109,7 +109,7 @@ def convert(lines):
                 "action": {"type": "block"},
             })
             stats["block"] += 1
-    out = ignores + blocks
+    out = blocks + ignores
     return out, stats
 
 

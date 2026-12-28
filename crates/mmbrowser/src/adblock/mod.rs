@@ -1,4 +1,5 @@
 mod engine;
+pub mod refresh;
 mod rules;
 
 pub use engine::ContentFilter;

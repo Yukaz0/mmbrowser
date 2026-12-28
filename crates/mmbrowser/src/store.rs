@@ -540,6 +540,7 @@ mod tests {
     #[test]
     fn migration_adds_zoom_to_legacy_db() {
         let dir = std::env::temp_dir().join(format!("mmb-mig-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir); // left by an earlier run with the same PID
         std::fs::create_dir_all(&dir).unwrap();
         let legacy = "
 CREATE TABLE IF NOT EXISTS tabs (

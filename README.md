@@ -39,13 +39,22 @@ It is not signed, so Windows may show a warning: choose *More info*, then *Run a
 irm https://raw.githubusercontent.com/Yukaz0/mmbrowser/master/install.ps1 | iex
 ```
 
-Neither needs administrator rights. mmbrowser then updates itself: once a day it asks GitHub for a new
+Neither needs administrator rights. mmbrowser then updates itself: shortly after each start, and then once a day, it asks GitHub for a new
 version and installs it for the next start. Settings has a switch for this. Installing again also updates. Or download a package from
 [Releases](https://github.com/Yukaz0/mmbrowser/releases/latest).
 
 The Windows version has tabs, tab sleep, session restore, search, pinned sites, bookmarks (with import from Brave, Chrome and Edge), history, extensions from the Chrome Web Store, Settings and an ad blocker.
-The blocker uses Brave's [adblock-rust](https://github.com/brave/adblock-rust) (MPL-2.0) with the EasyList, uBlock Origin and Brave lists, and also removes YouTube's ads.
-While it is on, the browser downloads the lists every 4 days from easylist.to, ublockorigin.github.io and raw.githubusercontent.com. It can save passwords, and has private tabs (Ctrl+Shift+N) and a list of sites that never go to sleep.
+It can save passwords, and has private tabs (Ctrl+Shift+N) and a list of sites that never go to sleep.
+
+**Ad blocking** is stronger on Windows than on Linux:
+
+- Windows uses Brave's [adblock-rust](https://github.com/brave/adblock-rust) (MPL-2.0) with the EasyList, uBlock Origin and Brave lists. It also hides ad boxes and removes YouTube's ads.
+- Linux blocks addresses from EasyList and EasyPrivacy through WebKit. It does not hide ad boxes or remove YouTube's ads, and it skips the rules that WebKit cannot take over as they are, about 1 in 20. It needs `python3` to prepare the lists.
+
+While the blocker is on, the browser downloads the lists every 4 days from easylist.to, and on Windows also from ublockorigin.github.io and raw.githubusercontent.com.
+Linux uses new lists from the next start.
+
+**Telemetry:** mmbrowser adds no telemetry of its own. On Windows, the Microsoft WebView2 engine may send data to Microsoft.
 
 **Uninstall:** Linux: `rm -rf ~/.local/bin/mmbrowser ~/.local/lib/mmbrowser ~/.local/share/applications/mmbrowser.desktop`.
 Windows: Settings > Apps, or after the PowerShell line delete `%LOCALAPPDATA%\Programs\mmbrowser` and the Start menu shortcut. Your tabs and settings stay.
@@ -114,7 +123,7 @@ cargo build --release --manifest-path crates/mmbrowser/Cargo.toml
 # Build + install binary, icon, and app-menu launcher into ~/.local
 ./scripts/install.sh
 
-# Optional: also download the EasyList/EasyPrivacy filter lists
+# Optional: download the EasyList/EasyPrivacy filter lists now instead of after the first start
 ./scripts/install.sh --with-filters
 
 # System-wide install (needs write access to the prefix)

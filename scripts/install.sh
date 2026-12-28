@@ -12,6 +12,7 @@
 #   <prefix>/bin/mmbrowser
 #   <prefix>/lib/mmbrowser/webext/libmmb_webext.so
 #   <prefix>/lib/mmbrowser/mmbrowser-launch
+#   <prefix>/lib/mmbrowser/{fetch-filters.sh,easylist_convert.py}
 #   <prefix>/share/icons/hicolor/scalable/apps/mmbrowser.svg
 #   <prefix>/share/applications/mmbrowser.desktop
 #
@@ -25,7 +26,7 @@ DO_BUILD=1
 WITH_FILTERS=0
 
 usage() {
-  sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 while [ "$#" -gt 0 ]; do
@@ -82,6 +83,8 @@ mkdir -p "$PREFIX/lib/mmbrowser"
 sed "s|@EXEC@|$BIN_DIR/mmbrowser|g" \
   "$ROOT_DIR/packaging/mmbrowser-launch.sh.in" > "$LAUNCHER"
 chmod 755 "$LAUNCHER"
+# The browser renews its ad block lists with these.
+install -m755 "$ROOT_DIR"/scripts/{fetch-filters.sh,easylist_convert.py} "$PREFIX/lib/mmbrowser/"
 
 echo "[3/5] installing icon -> $ICON_DIR/mmbrowser.svg"
 install -Dm644 "$ROOT_DIR/packaging/mmbrowser.svg" "$ICON_DIR/mmbrowser.svg"
@@ -116,9 +119,9 @@ if [ "$WITH_FILTERS" -eq 1 ]; then
   echo "downloading adblock filter lists"
   bash "$ROOT_DIR/scripts/fetch-filters.sh"
 else
-  echo "note: adblock filter lists are not installed. Run scripts/fetch-filters.sh"
-  echo "      (or re-run this installer with --with-filters) to enable filtering."
-  echo "      Until then the browser starts normally with no filters attached."
+  echo "note: the browser downloads the ad block lists itself (needs python3 and curl) and uses"
+  echo "      them from its next start. --with-filters downloads them now; adblock = false in"
+  echo "      config.toml turns this off."
 fi
 
 echo "installed: $BIN_DIR/mmbrowser"
