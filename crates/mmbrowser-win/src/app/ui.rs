@@ -9,6 +9,16 @@ impl App {
                 let (cmd, arg) = m.split_once('\n').unwrap_or((&m, ""));
                 self.command(cmd, arg);
             }
+            Ev::Open(arg) => {
+                if self.window.is_minimized() {
+                    self.window.set_minimized(false);
+                }
+                self.window.set_focus();
+                if !arg.is_empty() {
+                    self.new_tab(&self.typed(&arg), true, false);
+                }
+                return;
+            }
             Ev::Url(id) => {
                 let Some(t) = self.tab(id) else { return };
                 let url = t

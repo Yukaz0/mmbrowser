@@ -32,6 +32,8 @@ use crate::adblock::Blocklist;
 pub enum Ev {
     /// `command\nargument` from the shell page or a shortcut. Never from a web page.
     Shell(String),
+    /// The argument of a later start, empty when it had none: instance.rs.
+    Open(String),
     Url(i64),
     Title(i64, String),
     Loading(i64, bool),

@@ -920,6 +920,10 @@ Organisation:
       copy with `easylist-rules.json` dated 10 days back logs "new lists" within a minute and compiles them at the
       next start.
 
+- [ ] 10.46 Windows: links from other programs open in the running window (owner 2026-12-29).
+      Function-tested on a real Windows PC with a separate copy: during start, open, minimized, maximized.
+      Verify: `cargo test instance` in crates/mmbrowser-win. Open: the setup does not register mmbrowser as a browser yet.
+
 ## Explicit non-goals (v1)
 
 ~~Extensions/add-on system~~ (Windows only, moved to 10.37, D16; WebKitGTK has no such API). Sync. ~~Password manager~~ (moved to Phase 8 via OS

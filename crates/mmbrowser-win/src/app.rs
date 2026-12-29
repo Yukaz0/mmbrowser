@@ -22,7 +22,7 @@ use crate::adblock::Blocklist;
 use crate::scheduler::{Cmd, SchedCfg, TabMeta, TabState, decide, decide_admission};
 use crate::shell::{Row, SIDEBAR_W, State, TOOLBAR_H, js_str, state_js};
 use crate::view::{self, Ev, Proxy};
-use crate::{config::Config, homepage, procstat, sanitize, search, store::Store, update};
+use crate::{config::Config, homepage, instance, procstat, sanitize, search, store::Store, update};
 
 const HOME: &str = "about:home";
 const TICK: Duration = Duration::from_secs(5);
@@ -114,7 +114,11 @@ pub fn run() {
     // Two copies would share one session database and each write its own tabs into it.
     let _one = unsafe { CreateMutexW(None, false, w!("Local\\mmbrowser")) };
     if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
-        fail("mmbrowser is already running.");
+        let arg = std::env::args().nth(1).unwrap_or_default();
+        if instance::forward(instance::CLASS, &arg) {
+            return;
+        }
+        fail("mmbrowser is already running, but does not answer.");
     }
     if wry::webview_version().is_err() {
         fail(
@@ -135,6 +139,7 @@ pub fn run() {
     let proxy = event_loop.create_proxy();
     let window = WindowBuilder::new()
         .with_title("mmbrowser")
+        .with_window_classname(instance::CLASS)
         .with_theme(Some(Theme::Dark))
         // The toolbar is the title bar; the shadow keeps Windows' own resize edges and snapping.
         .with_decorations(false)
@@ -179,6 +184,10 @@ pub fn run() {
     app.open_icons();
     let auto = app.store.kv_get(update::KEY);
     update::start(update::enabled(auto.as_deref()));
+    let p = app.proxy.clone();
+    instance::listen(HWND(app.window.hwnd() as _), move |arg| {
+        let _ = p.send_event(Ev::Open(arg));
+    });
     let mut open = Some(app);
 
     let mut next_tick = Instant::now() + TICK;

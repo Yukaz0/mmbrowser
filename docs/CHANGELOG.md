@@ -1,5 +1,11 @@
 # CHANGELOG — mmbrowser
 
+## Phase 10.46 — Windows: links from other programs
+
+- Starting mmbrowser with an address while it is open opens a tab in that window and brings it to the front.
+  Before, it only said "mmbrowser is already running", so it could not be the default browser.
+- Starting it without an address brings the open window to the front.
+
 ## Phase 10.45 — v0.1.6
 
 - Linux: the ad blocker now follows the lists' exceptions. They were written before the block rules, and

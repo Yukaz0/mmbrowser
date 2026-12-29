@@ -44,6 +44,7 @@ mod app;
 mod crx;
 mod download;
 mod icon;
+mod instance;
 mod popup;
 mod procstat;
 mod shell;
